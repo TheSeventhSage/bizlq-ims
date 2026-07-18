@@ -8,7 +8,7 @@ $notifCount = count($notifications);
 $important  = array_values(array_filter($notifications, fn($n) => !empty($n['important'])));
 
 // Business-day state drives the persistent header day button. Hidden in continuous mode
-// (Enterprise) — those tenants trade without an open/close day (FR-RECON-10).
+// (Enterprise) which those tenants trade without an open/close day (FR-RECON-10).
 $continuousMode = class_exists('ReconPolicy') && class_exists('Auth') && Auth::check() && ReconPolicy::isContinuous();
 $dayRec   = (!$continuousMode && class_exists('Auth') && Auth::check()) ? BusinessDayModel::today() : null;
 $dayState = $dayRec === null ? 'none' : $dayRec['status'];
@@ -24,43 +24,44 @@ $notifIcons = [
   'sunrise'  => 'M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z',
   'building' => 'M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21',
 ];
+// Notice tone -> left accent bar + icon chip. All semantic tokens (global palette).
 $notifTones = [
-  'red'    => ['accent'=>'border-l-red-500',    'chip'=>'bg-red-100 text-red-600'],
-  'amber'  => ['accent'=>'border-l-amber-500',  'chip'=>'bg-amber-100 text-amber-600'],
-  'green'  => ['accent'=>'border-l-green-500',  'chip'=>'bg-green-100 text-green-600'],
-  'slate'  => ['accent'=>'border-l-slate-400',  'chip'=>'bg-slate-200 text-slate-600'],
-  'indigo' => ['accent'=>'border-l-indigo-500', 'chip'=>'bg-indigo-100 text-indigo-600'],
+  'red'    => ['accent'=>'border-l-danger',    'chip'=>'bg-danger-bg text-danger-fg'],
+  'amber'  => ['accent'=>'border-l-warning',   'chip'=>'bg-warning-bg text-warning-fg'],
+  'green'  => ['accent'=>'border-l-success',   'chip'=>'bg-success-bg text-success-fg'],
+  'slate'  => ['accent'=>'border-l-line-2',    'chip'=>'bg-surface-2 text-ink-2'],
+  'indigo' => ['accent'=>'border-l-secondary', 'chip'=>'bg-secondary-soft text-secondary-strong'],
 ];
 ?>
 <!DOCTYPE html>
-<html lang="en" class="h-full bg-slate-50">
+<html lang="en" class="h-full bg-canvas">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><?= e($pageTitle ?? 'IMS') ?> — Inventory Management System</title>
+  <title><?= e($pageTitle ?? 'Inventory') ?> · BIZLQ Inventory</title>
   <link rel="stylesheet" href="<?= BASE_URL ?>/assets/vendor/app.css">
   <script src="<?= BASE_URL ?>/assets/vendor/chart.umd.min.js"></script>
-  <style>
-    [x-cloak]{display:none!important}
-  </style>
 </head>
-<body class="h-full flex" x-data="{ sidebarOpen: false, notifOpen: false, bannerOpen: true }">
+<body class="h-full flex font-sans text-ink" x-data="{ sidebarOpen: false, notifOpen: false, bannerOpen: true }">
 
-<!-- ── SIDEBAR ──────────────────────────────────────────────────────────────── -->
+<!-- ── SIDEBAR (product shell: green) ───────────────────────────────────────── -->
 <aside id="sidebar"
-  class="fixed inset-y-0 left-0 z-50 w-64 bg-slate-900 flex flex-col transform transition-transform duration-200
-         -translate-x-full lg:translate-x-0 lg:static lg:inset-auto"
+  class="fixed inset-y-0 left-0 z-50 w-64 bg-shell text-shell-fg flex flex-col transform transition-transform duration-200
+         -translate-x-full lg:translate-x-0 lg:static lg:inset-auto border-r border-shell-line"
   :class="{ 'translate-x-0': sidebarOpen, '-translate-x-full': !sidebarOpen }">
 
-  <!-- Logo -->
-  <div class="flex items-center gap-3 px-6 py-5 border-b border-slate-700">
-    <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
-      <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+  <!-- Product lockup: BIZLQ house mark + product name -->
+  <div class="flex items-center gap-3 px-5 py-5 border-b border-shell-line">
+    <div class="w-9 h-9 bg-primary rounded-xl flex items-center justify-center shrink-0 shadow-sm">
+      <svg class="w-5 h-5 text-primary-fg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
           d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10"/>
       </svg>
     </div>
-    <span class="text-white font-bold text-lg tracking-tight">IMS</span>
+    <div class="leading-tight min-w-0">
+      <span class="block text-white font-extrabold text-lg tracking-tight">Inventory</span>
+      <span class="block text-[11px] font-semibold text-shell-muted tracking-wide">BIZLQ ecosystem</span>
+    </div>
   </div>
 
   <!-- Nav -->
@@ -68,7 +69,7 @@ $notifTones = [
     <?php
     // Sectioned navigation. A null label renders as an ungrouped standalone link;
     // labelled sections are collapsible dropdowns (Alpine). The Pro section (FR-PLAN-03)
-    // is ENTIRELY ABSENT from the markup for non-Pro tenants — not rendered-then-hidden.
+    // is ENTIRELY ABSENT from the markup for non-Pro tenants, not rendered-then-hidden.
     $navSections = [
       ['label' => null, 'items' => [
         ['href'=>'index.php', 'icon'=>'home', 'label'=>'Dashboard'],
@@ -79,7 +80,7 @@ $notifTones = [
       ]],
       ['label' => 'Stock', 'items' => [
         ['href'=>'inventory.php',   'icon'=>'layers',  'label'=>'Inventory'],
-        ['href'=>'movements.php',   'icon'=>'history', 'label'=>'Stock Log'],
+        ['href'=>'movements.php',   'icon'=>'history', 'label'=>'Stock Changes'],
         ['href'=>'cycle_count.php', 'icon'=>'refresh', 'label'=>'Cycle Count'],
       ]],
       ['label' => 'Business Day', 'items' => [
@@ -95,21 +96,21 @@ $notifTones = [
         ['href'=>'reports.php', 'icon'=>'chart', 'label'=>'Reports'],
       ]],
     ];
-    // Locations & transfers — Enterprise-tier only (FR-LOC). Absent for SMB (INV-1).
+    // Locations & transfers, Enterprise-tier only (FR-LOC). Absent for SMB (INV-1).
     if (class_exists('Tier') && Auth::check() && Tier::feature('locations') && Permission::can('locations.manage')) {
         $navSections[] = ['label' => 'Locations', 'items' => [
             ['href'=>'locations.php', 'icon'=>'layers',  'label'=>'Locations'],
             ['href'=>'transfers.php', 'icon'=>'refresh', 'label'=>'Transfers'],
         ]];
     }
-    // Customers & receivables — Enterprise-tier only (FR-CUST). Absent for SMB (INV-1).
+    // Customers & receivables, Enterprise-tier only (FR-CUST). Absent for SMB (INV-1).
     if (class_exists('Tier') && Auth::check() && Tier::feature('customers') && Permission::can('customers.manage')) {
         $navSections[] = ['label' => 'Customers', 'items' => [
             ['href'=>'customers.php', 'icon'=>'users',   'label'=>'Customers'],
             ['href'=>'invoices.php',  'icon'=>'receipt', 'label'=>'Invoices'],
         ]];
     }
-    // Returns & tax — Enterprise-tier only (FR-RET, FR-TAX). Absent for SMB (INV-1). Each item
+    // Returns & tax, Enterprise-tier only (FR-RET, FR-TAX). Absent for SMB (INV-1). Each item
     // carries its own permission, so a Cashier can process returns without seeing the VAT report.
     if (class_exists('Tier') && Auth::check() && (Tier::feature('returns') || Tier::feature('tax'))) {
         $taxItems = [];
@@ -118,7 +119,7 @@ $notifTones = [
         if (Tier::feature('tax') && Permission::can('financials.view'))     $taxItems[] = ['href'=>'vat_report.php',  'icon'=>'receipt', 'label'=>'VAT Report'];
         if ($taxItems) $navSections[] = ['label' => 'Returns & Tax', 'items' => $taxItems];
     }
-    // Purchasing — Enterprise-tier only (FR-PUR). Absent for SMB (INV-1).
+    // Purchasing, Enterprise-tier only (FR-PUR). Absent for SMB (INV-1).
     if (class_exists('Tier') && Auth::check() && Tier::feature('purchasing') && Permission::can('purchasing.manage')) {
         $navSections[] = ['label' => 'Purchasing', 'items' => [
             ['href'=>'suppliers.php',       'icon'=>'truck',   'label'=>'Suppliers'],
@@ -126,7 +127,7 @@ $notifTones = [
             ['href'=>'reorder.php',         'icon'=>'trending','label'=>'Reorder Planning'],
         ]];
     }
-    // Platform — audit, notifications, API, exports (FR-AUDIT/NOTIF/API/ANALYTICS). Enterprise only.
+    // Platform: audit, notifications, API, exports (FR-AUDIT/NOTIF/API/ANALYTICS). Enterprise only.
     if (class_exists('Tier') && Auth::check() && Tier::isEnterprise()) {
         $plat = [];
         if (Tier::feature('audit') && Permission::can('audit.view'))    $plat[] = ['href'=>'audit_log.php',    'icon'=>'history', 'label'=>'Audit Log'];
@@ -135,19 +136,19 @@ $notifTones = [
         if (Tier::feature('api') && Permission::can('api.manage'))       $plat[] = ['href'=>'api_tokens.php',    'icon'=>'shield',  'label'=>'API Tokens'];
         if ($plat) $navSections[] = ['label' => 'Platform', 'items' => $plat];
     }
-    // Cash-up & variance approval — Enterprise-tier only (FR-CASH). Absent for SMB (INV-1).
+    // Cash-up & variance approval, Enterprise-tier only (FR-CASH). Absent for SMB (INV-1).
     if (class_exists('Tier') && Auth::check() && Tier::feature('cash_up') && Permission::can('financials.view')) {
         $navSections[] = ['label' => 'Cash-up', 'items' => [
             ['href'=>'cash_up.php', 'icon'=>'trending', 'label'=>'Cash-up'],
         ]];
     }
-    // Units, batches & barcodes — Enterprise-tier only (FR-UOM/BATCH/SKU). Absent for SMB (INV-1).
+    // Units, batches & barcodes, Enterprise-tier only (FR-UOM/BATCH/SKU). Absent for SMB (INV-1).
     if (class_exists('Tier') && Auth::check() && (Tier::feature('uom') || Tier::feature('batches') || Tier::feature('barcodes')) && Permission::can('products.manage')) {
         $ubItems = [['href'=>'product_units.php', 'icon'=>'tag', 'label'=>'Units & Barcodes']];
         if (Tier::feature('batches')) $ubItems[] = ['href'=>'batches.php', 'icon'=>'package', 'label'=>'Batches'];
         $navSections[] = ['label' => 'Units & Batches', 'items' => $ubItems];
     }
-    // Administration (RBAC) — Enterprise-tier only. Entirely absent for SMB (INV-1/FR-RBAC-08).
+    // Administration (RBAC), Enterprise-tier only. Entirely absent for SMB (INV-1/FR-RBAC-08).
     if (class_exists('Tier') && Auth::check() && Tier::feature('rbac') && Permission::can('users.manage')) {
         $navSections[] = ['label' => 'Administration', 'items' => [
             ['href'=>'users.php', 'icon'=>'users', 'label'=>'Users'],
@@ -185,8 +186,8 @@ $notifTones = [
     $renderLink = function (array $item) use ($currentFile, $icons, $linkBase) {
         $isActive  = $currentFile === $item['href'];
         $linkClass = $linkBase . ($isActive
-            ? ' bg-blue-600 text-white'
-            : ' text-slate-300 hover:bg-slate-700 hover:text-white');
+            ? ' bg-primary text-primary-fg shadow-sm'
+            : ' text-shell-muted hover:bg-shell-2 hover:text-white');
         ?>
         <a href="<?= BASE_URL ?>/<?= $item['href'] ?>" class="<?= $linkClass ?>">
           <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -207,11 +208,11 @@ $notifTones = [
       $containsActive = false;
       foreach ($section['items'] as $it) { if ($it['href'] === $currentFile) { $containsActive = true; } }
       $isPro       = !empty($section['pro']);
-      $headerColor = $isPro ? 'text-amber-400 hover:text-amber-300' : 'text-slate-400 hover:text-slate-200';
+      $headerColor = $isPro ? 'text-warning hover:brightness-110' : 'text-shell-muted hover:text-white';
     ?>
     <div x-data="{ open: <?= $containsActive ? 'true' : 'false' ?> }" class="pt-2">
       <button type="button" @click="open = !open"
-              class="w-full flex items-center justify-between px-4 py-2 rounded-lg text-xs font-semibold uppercase tracking-wider hover:bg-slate-800/60 <?= $headerColor ?>">
+              class="w-full flex items-center justify-between px-4 py-2 rounded-lg text-xs font-semibold uppercase tracking-wider hover:bg-shell-2/60 <?= $headerColor ?>">
         <span><?= e($section['label']) ?></span>
         <svg class="w-4 h-4 transition-transform duration-200" :class="{ 'rotate-180': open }"
              fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -226,17 +227,17 @@ $notifTones = [
   </nav>
 
   <!-- User info -->
-  <div class="px-4 py-4 border-t border-slate-700">
+  <div class="px-4 py-4 border-t border-shell-line">
     <div class="flex items-center gap-3">
-      <div class="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center text-white text-sm font-bold">
+      <div class="w-8 h-8 bg-primary rounded-full flex items-center justify-center text-primary-fg text-sm font-bold">
         <?= strtoupper(substr(Auth::user()['username'] ?? 'U', 0, 1)) ?>
       </div>
       <div class="flex-1 min-w-0">
         <p class="text-sm font-medium text-white truncate"><?= e(Auth::user()['username'] ?? '') ?></p>
-        <p class="text-xs text-slate-400">Administrator</p>
+        <p class="text-xs text-shell-muted">Administrator</p>
       </div>
       <a href="<?= BASE_URL ?>/logout.php" title="Logout"
-         class="text-slate-400 hover:text-red-400 transition-colors">
+         class="text-shell-muted hover:text-danger transition-colors">
         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
             d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
@@ -249,29 +250,29 @@ $notifTones = [
 <!-- Overlay for mobile -->
 <div class="fixed inset-0 bg-black/50 z-40 lg:hidden"
      x-show="sidebarOpen" @click="sidebarOpen=false"
-     style="display:none"></div>
+     x-cloak></div>
 
 <!-- ── MAIN CONTENT ──────────────────────────────────────────────────────────── -->
 <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
 
   <!-- Top bar -->
-  <header class="bg-white border-b border-slate-200 px-6 py-4 flex items-center gap-4 flex-shrink-0">
-    <button class="lg:hidden p-2 rounded-lg hover:bg-slate-100" @click="sidebarOpen=true">
+  <header class="bg-surface border-b border-line px-6 py-4 flex items-center gap-4 flex-shrink-0">
+    <button class="lg:hidden p-2 rounded-lg hover:bg-surface-2 text-ink-2" @click="sidebarOpen=true" aria-label="Open menu">
       <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
       </svg>
     </button>
-    <h1 class="text-lg font-semibold text-slate-900 flex-1"><?= e($pageTitle ?? 'Dashboard') ?></h1>
+    <h1 class="text-lg font-semibold text-ink flex-1"><?= e($pageTitle ?? 'Dashboard') ?></h1>
     <?php if (Plan::inTrial()): $tdl = Plan::trialDaysLeft(); ?>
-    <span class="px-3 py-1.5 bg-amber-100 text-amber-800 rounded-lg text-xs font-semibold whitespace-nowrap">
+    <span class="px-3 py-1.5 bg-warning-bg text-warning-fg rounded-lg text-xs font-semibold whitespace-nowrap">
       Trial: <?= (int)$tdl ?> day<?= $tdl == 1 ? '' : 's' ?> left
     </span>
     <?php endif; ?>
-    <?php if (!Plan::isEnterprisePlan()): // top of the ladder hides the CTA (superset: Trial → Pro → Enterprise) ?>
+    <?php if (!Plan::isEnterprisePlan()): // top of the ladder hides the CTA (superset: Trial -> Pro -> Enterprise) ?>
       <?php $goEnt = Plan::isPro(); ?>
       <a href="<?= BASE_URL ?>/upgrade.php"
-         class="px-4 py-2 <?= $goEnt ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-amber-500 hover:bg-amber-600' ?> text-white rounded-lg text-sm font-semibold whitespace-nowrap">
-        <?= $goEnt ? 'Upgrade to Enterprise' : '⭐ Upgrade to Pro' ?>
+         class="px-4 py-2 <?= $goEnt ? 'bg-secondary hover:bg-secondary-strong text-secondary-fg' : 'bg-warning hover:brightness-95 text-white' ?> rounded-lg text-sm font-semibold whitespace-nowrap">
+        <?= $goEnt ? 'Upgrade to Enterprise' : 'Upgrade to Pro' ?>
       </a>
     <?php endif; ?>
 
@@ -279,30 +280,30 @@ $notifTones = [
     <?php if (!$continuousMode): /* daily-mode day button; continuous tenants have no open/close day (FR-RECON-10) */ ?>
     <?php if ($dayState === 'open'): ?>
     <a href="<?= BASE_URL ?>/closing_stock.php?gate=1"
-       class="inline-flex items-center gap-2 px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-sm font-semibold whitespace-nowrap">
+       class="inline-flex items-center gap-2 px-3.5 py-2 bg-ink hover:opacity-90 text-white rounded-lg text-sm font-semibold whitespace-nowrap">
       <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="<?= $notifIcons['lock'] ?>"/></svg>
       <span class="hidden sm:inline">Close Day</span>
     </a>
     <?php elseif ($dayState === 'none'): ?>
     <a href="<?= BASE_URL ?>/opening_stock.php?gate=1"
-       class="inline-flex items-center gap-2 px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-sm font-semibold whitespace-nowrap">
+       class="inline-flex items-center gap-2 px-3.5 py-2 bg-warning hover:brightness-95 text-white rounded-lg text-sm font-semibold whitespace-nowrap">
       <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="<?= $notifIcons['sunrise'] ?>"/></svg>
       <span class="hidden sm:inline">Open Day</span>
     </a>
     <?php else: /* closed */ ?>
-    <span class="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 bg-slate-100 text-slate-500 rounded-lg text-sm font-medium whitespace-nowrap">
+    <span class="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 bg-surface-2 text-ink-3 rounded-lg text-sm font-medium whitespace-nowrap">
       <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="<?= $notifIcons['lock'] ?>"/></svg>
       Day closed
     </span>
     <?php endif; ?>
     <?php endif; /* !$continuousMode */ ?>
 
-    <!-- Notification bell → opens the drawer -->
+    <!-- Notification bell -> opens the drawer -->
     <button type="button" @click="notifOpen = true" aria-label="Notifications"
-            class="relative p-2 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors">
+            class="relative p-2 rounded-lg text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors">
       <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="<?= $notifIcons['bell'] ?>"/></svg>
       <?php if ($notifCount > 0): ?>
-      <span class="absolute -top-0.5 -right-0.5 min-w-[1.15rem] h-[1.15rem] px-1 bg-red-500 text-white text-[0.65rem] font-bold rounded-full flex items-center justify-center ring-2 ring-white">
+      <span class="absolute -top-0.5 -right-0.5 min-w-[1.15rem] h-[1.15rem] px-1 bg-danger text-white text-[0.65rem] font-bold rounded-full flex items-center justify-center ring-2 ring-surface">
         <?= $notifCount > 9 ? '9+' : $notifCount ?>
       </span>
       <?php endif; ?>
@@ -310,26 +311,28 @@ $notifTones = [
     <?php endif; ?>
 
     <?php if (class_exists('Tier') && Auth::check() && Tier::isEnterprise()): ?>
-    <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 bg-indigo-100 text-indigo-700 rounded-lg text-xs font-semibold whitespace-nowrap">
+    <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 bg-secondary-soft text-secondary-strong rounded-lg text-xs font-semibold whitespace-nowrap">
       <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="<?= $notifIcons['building'] ?>"/></svg>
       Enterprise
     </span>
     <?php endif; ?>
 
-    <span class="hidden md:inline text-sm text-slate-500 whitespace-nowrap"><?= date('D, d M Y') ?></span>
+    <span class="hidden md:inline text-sm text-ink-3 whitespace-nowrap"><?= date('D, d M Y') ?></span>
   </header>
 
   <!-- Flash messages -->
-  <?php $flash = Flash::get(); if ($flash): ?>
-  <div id="flash-msg" class="mx-6 mt-4 px-4 py-3 rounded-lg text-sm font-medium flex items-center gap-2
-    <?= $flash['type'] === 'success' ? 'bg-green-50 text-green-800 border border-green-200' :
-        ($flash['type'] === 'error'  ? 'bg-red-50 text-red-800 border border-red-200' :
-                                       'bg-amber-50 text-amber-800 border border-amber-200') ?>">
-    <?= $flash['type'] === 'success' ? '✓' : ($flash['type'] === 'error' ? '✕' : '⚠') ?>
-    <?= e($flash['msg']) ?>
-    <button class="ml-auto" onclick="document.getElementById('flash-msg').remove()">×</button>
+  <?php $flash = Flash::get(); if ($flash):
+    $fcls = $flash['type'] === 'success' ? 'bg-success-bg text-success-fg border-success-border'
+          : ($flash['type'] === 'error' ? 'bg-danger-bg text-danger-fg border-danger-border'
+                                        : 'bg-warning-bg text-warning-fg border-warning-border');
+    $fic  = $flash['type'] === 'success' ? 'check-circle' : ($flash['type'] === 'error' ? 'x' : 'alert');
+  ?>
+  <div x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 5000)"
+       class="mx-6 mt-4 px-4 py-3 rounded-xl text-sm font-medium flex items-center gap-2 border <?= $fcls ?>">
+    <?= ui_icon($fic, 'w-4 h-4', 2) ?>
+    <span><?= e($flash['msg']) ?></span>
+    <button type="button" class="ml-auto opacity-60 hover:opacity-100" @click="show=false" aria-label="Dismiss">&times;</button>
   </div>
-  <script>setTimeout(()=>document.getElementById('flash-msg')?.remove(), 5000)</script>
   <?php endif; ?>
 
   <!-- Page content -->
@@ -341,27 +344,27 @@ $notifTones = [
 <?php if (class_exists('Auth') && Auth::check()): ?>
 <!-- ── NOTIFICATION DRAWER ────────────────────────────────────────────────────
      Slides in from the right; lists every active notification. -->
-<div x-show="notifOpen" x-cloak class="fixed inset-0 z-[60]" style="display:none">
-  <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-[1px]" @click="notifOpen=false"
+<div x-show="notifOpen" x-cloak class="fixed inset-0 z-[60]">
+  <div class="absolute inset-0 bg-black/40 backdrop-blur-[1px]" @click="notifOpen=false"
        x-show="notifOpen"
        x-transition:enter="ease-out duration-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
        x-transition:leave="ease-in duration-150"  x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"></div>
 
-  <div class="absolute inset-y-0 right-0 w-full max-w-sm bg-slate-50 shadow-2xl flex flex-col"
+  <div class="absolute inset-y-0 right-0 w-full max-w-sm bg-canvas shadow-2xl flex flex-col"
        @keydown.escape.window="notifOpen=false"
        x-show="notifOpen"
        x-transition:enter="transform ease-out duration-300" x-transition:enter-start="translate-x-full" x-transition:enter-end="translate-x-0"
        x-transition:leave="transform ease-in duration-200"  x-transition:leave-start="translate-x-0"   x-transition:leave-end="translate-x-full">
 
     <!-- Drawer header -->
-    <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-white flex-shrink-0">
+    <div class="flex items-center justify-between px-5 py-4 border-b border-line bg-surface flex-shrink-0">
       <div class="flex items-center gap-2">
-        <h2 class="text-base font-semibold text-slate-800">Notifications</h2>
+        <h2 class="text-base font-semibold text-ink">Notifications</h2>
         <?php if ($notifCount > 0): ?>
-        <span class="px-2 py-0.5 bg-slate-100 text-slate-600 text-xs font-semibold rounded-full"><?= $notifCount ?></span>
+        <span class="px-2 py-0.5 bg-surface-2 text-ink-2 text-xs font-semibold rounded-full"><?= $notifCount ?></span>
         <?php endif; ?>
       </div>
-      <button @click="notifOpen=false" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors" aria-label="Close">
+      <button @click="notifOpen=false" class="p-1.5 rounded-lg text-ink-3 hover:text-ink hover:bg-surface-2 transition-colors" aria-label="Close">
         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
       </button>
     </div>
@@ -370,24 +373,24 @@ $notifTones = [
     <div class="flex-1 overflow-y-auto p-4 space-y-3">
       <?php if ($notifCount === 0): ?>
       <div class="text-center py-20">
-        <div class="w-14 h-14 mx-auto rounded-full bg-green-100 text-green-600 flex items-center justify-center mb-4">
+        <div class="w-14 h-14 mx-auto rounded-full bg-success-bg text-success-fg flex items-center justify-center mb-4">
           <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="<?= $notifIcons['check'] ?>"/></svg>
         </div>
-        <p class="text-sm font-medium text-slate-600">You're all caught up</p>
-        <p class="text-xs text-slate-400 mt-1">No notifications right now.</p>
+        <p class="text-sm font-medium text-ink-2">You're all caught up</p>
+        <p class="text-xs text-ink-3 mt-1">No notifications right now.</p>
       </div>
       <?php else: foreach ($notifications as $n): $t = $notifTones[$n['tone']]; ?>
-      <div class="flex items-start gap-3 rounded-xl border border-slate-200 border-l-4 <?= $t['accent'] ?> bg-white p-3.5 shadow-sm">
+      <div class="flex items-start gap-3 rounded-xl border border-line border-l-4 <?= $t['accent'] ?> bg-surface p-3.5 shadow-sm">
         <div class="flex-shrink-0 w-9 h-9 rounded-lg <?= $t['chip'] ?> flex items-center justify-center">
           <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="<?= $notifIcons[$n['icon']] ?>"/></svg>
         </div>
         <div class="flex-1 min-w-0">
-          <p class="text-sm font-semibold text-slate-800 leading-snug"><?= $n['title'] ?></p>
+          <p class="text-sm font-semibold text-ink leading-snug"><?= $n['title'] ?></p>
           <?php if (!empty($n['body'])): ?>
-          <p class="text-xs text-slate-500 mt-0.5 leading-snug"><?= $n['body'] ?></p>
+          <p class="text-xs text-ink-2 mt-0.5 leading-snug"><?= $n['body'] ?></p>
           <?php endif; ?>
           <?php if (!empty($n['action'])): ?>
-          <a href="<?= $n['action']['href'] ?>" class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors">
+          <a href="<?= $n['action']['href'] ?>" class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary-strong hover:text-primary transition-colors">
             <?= $n['action']['label'] ?>
             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
           </a>
@@ -406,23 +409,23 @@ $notifTones = [
      x-transition:enter="transform ease-out duration-300" x-transition:enter-start="translate-y-full" x-transition:enter-end="translate-y-0"
      x-transition:leave="transform ease-in duration-200"  x-transition:leave-start="translate-y-0"   x-transition:leave-end="translate-y-full"
      class="fixed bottom-0 inset-x-0 lg:left-64 z-40">
-  <div class="m-3 sm:m-4 rounded-xl bg-slate-900 text-white shadow-2xl ring-1 ring-black/20 px-4 py-3 flex items-center gap-3">
+  <div class="m-3 sm:m-4 rounded-xl bg-shell text-white shadow-2xl ring-1 ring-black/20 px-4 py-3 flex items-center gap-3">
     <span class="flex-shrink-0 w-9 h-9 rounded-lg <?= $lt['chip'] ?> flex items-center justify-center">
       <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="<?= $notifIcons[$lead['icon']] ?>"/></svg>
     </span>
     <div class="flex-1 min-w-0">
       <p class="text-sm font-semibold truncate"><?= $lead['title'] ?></p>
-      <p class="text-xs text-slate-300 truncate">
+      <p class="text-xs text-shell-muted truncate">
         <?= strip_tags($lead['body'] ?? '') ?><?php if ($moreCount > 0): ?> &middot; +<?= $moreCount ?> more<?php endif; ?>
       </p>
     </div>
     <?php if (!empty($lead['action'])): ?>
-    <a href="<?= $lead['action']['href'] ?>" class="hidden sm:inline-flex items-center px-3 py-1.5 bg-white text-slate-900 rounded-lg text-xs font-semibold whitespace-nowrap hover:bg-slate-100 transition-colors">
+    <a href="<?= $lead['action']['href'] ?>" class="hidden sm:inline-flex items-center px-3 py-1.5 bg-surface text-ink rounded-lg text-xs font-semibold whitespace-nowrap hover:bg-surface-2 transition-colors">
       <?= $lead['action']['label'] ?>
     </a>
     <?php endif; ?>
     <button @click="notifOpen=true" class="inline-flex items-center px-3 py-1.5 border border-white/25 rounded-lg text-xs font-semibold whitespace-nowrap hover:bg-white/10 transition-colors">View all</button>
-    <button @click="bannerOpen=false" class="flex-shrink-0 p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors" aria-label="Dismiss">
+    <button @click="bannerOpen=false" class="flex-shrink-0 p-1.5 rounded-lg text-shell-muted hover:text-white hover:bg-white/10 transition-colors" aria-label="Dismiss">
       <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
     </button>
   </div>

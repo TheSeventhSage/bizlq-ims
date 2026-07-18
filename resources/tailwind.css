@@ -1,6 +1,101 @@
+/* ============================================================================
+   BIZLQ / IMS front-end build. Produces public/assets/vendor/app.css.
+   Rebuild after changing markup or tokens:  npm run build:css
+   ============================================================================ */
+
+/* ---- Self-hosted brand fonts (no external CDN; CSP allows 'self' only) ----
+   Files live in public/assets/fonts. app.css is served from assets/vendor, so the
+   relative path is ../fonts. If a weight file is missing the browser falls back to
+   the system stack in tailwind.config.js, so nothing breaks. */
+@font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:400;font-display:swap;src:url("../fonts/hanken-grotesk-400.woff2") format("woff2")}
+@font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:500;font-display:swap;src:url("../fonts/hanken-grotesk-500.woff2") format("woff2")}
+@font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:600;font-display:swap;src:url("../fonts/hanken-grotesk-600.woff2") format("woff2")}
+@font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:700;font-display:swap;src:url("../fonts/hanken-grotesk-700.woff2") format("woff2")}
+@font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:800;font-display:swap;src:url("../fonts/hanken-grotesk-800.woff2") format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:400;font-display:swap;src:url("../fonts/jetbrains-mono-400.woff2") format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:600;font-display:swap;src:url("../fonts/jetbrains-mono-600.woff2") format("woff2")}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Alpine cloak: hide x-cloak elements until Alpine initialises (was inline on the CDN pages). */
-[x-cloak] { display: none !important; }
+/* ============================================================================
+   DESIGN TOKENS  ·  SINGLE SOURCE OF TRUTH FOR ALL COLOR (whole BIZLQ system)
+   ----------------------------------------------------------------------------
+   Names are semantic (by ROLE), never by hue, so the same token means the same
+   thing in every BIZLQ product. A product changes ONLY --primary* and --shell*;
+   everything else (secondary, neutrals, semantic state) is global and shared.
+     primary   = the PRODUCT color (this product, Inventory, is green)
+     secondary = BIZLQ house color (indigo), the ecosystem accent
+     success / warning / danger / info = global semantic state, identical everywhere
+   Light is the default. Dark is an opt-in option applied via [data-theme="dark"].
+   To restyle the whole app, edit values here only.
+   ============================================================================ */
+:root{
+  color-scheme:light;
+
+  /* neutrals: page + raised surfaces */
+  --canvas:#F6F7FA; --surface:#FFFFFF; --surface-2:#EEF0F5; --surface-3:#E4E7EF;
+  /* neutrals: text (primary -> faint) */
+  --text:#14161F; --text-2:#4B4F5E; --text-3:#7A7F91;
+  /* neutrals: borders / dividers */
+  --border:#E4E7EF; --border-2:#D3D8E2;
+
+  /* PRIMARY = product color (Inventory jade). A future product overrides these. */
+  --primary:#0E9F6E; --primary-strong:#0A6E4C; --primary-soft:#E4F5EE; --primary-border:#C6E9D9; --on-primary:#FFFFFF;
+  /* product shell (green as a main surface: the sidebar). Product overrides these too. */
+  --shell:#08281F; --shell-2:#0F3A2B; --shell-line:#1E5040; --on-shell:#FFFFFF; --on-shell-muted:#9FBCB0;
+
+  /* SECONDARY = BIZLQ house indigo (shared ecosystem accent) */
+  --secondary:#4B45E0; --secondary-strong:#322D9E; --secondary-soft:#ECEBFB; --secondary-border:#D5D3F5; --on-secondary:#FFFFFF;
+
+  /* SEMANTIC STATE (global, identical in every product) */
+  --success:#16A34A; --success-fg:#15803D; --success-bg:#E7F6EC; --success-border:#C4E9CF;
+  --warning:#D9820A; --warning-fg:#92600A; --warning-bg:#FBEED9; --warning-border:#F1D6A6;
+  --danger:#DC2626;  --danger-fg:#B91C1C;  --danger-bg:#FBE7E4;  --danger-border:#F1C7C1;
+  --info:#2563EB;    --info-fg:#1D4ED8;    --info-bg:#E7EEFD;    --info-border:#C7D9F8;
+
+  /* utility tokens */
+  --ring:var(--primary); --overlay:rgba(8,20,15,.42);
+  --shadow-sm:0 1px 2px rgba(20,22,31,.06),0 1px 1px rgba(20,22,31,.04);
+  --shadow-md:0 2px 4px rgba(20,22,31,.05),0 10px 26px -14px rgba(20,22,31,.22);
+  --shadow-lg:0 30px 70px -24px rgba(15,17,30,.4);
+}
+
+/* DARK = opt-in option. Overrides of the same names above; never auto-forced by the OS. */
+[data-theme="dark"]{
+  color-scheme:dark;
+  --canvas:#0A0B12; --surface:#12131C; --surface-2:#191B26; --surface-3:#232634;
+  --text:#EBEDF5; --text-2:#9A9EB0; --text-3:#6C7085;
+  --border:#242736; --border-2:#30344A;
+
+  --primary:#22C08A; --primary-strong:#4CD7A7; --primary-soft:#10261F; --primary-border:#1C4635; --on-primary:#052017;
+  --shell:#04140E; --shell-2:#0B241B; --shell-line:#173328; --on-shell:#FFFFFF; --on-shell-muted:#8AA79B;
+
+  --secondary:#7E79F1; --secondary-strong:#ADA9F8; --secondary-soft:#1C1B3A; --secondary-border:#27264F; --on-secondary:#0A0920;
+
+  --success:#34D07F; --success-fg:#4ADE80; --success-bg:#0E2A18; --success-border:#1C4A2E;
+  --warning:#E5A13A; --warning-fg:#F0B45C; --warning-bg:#2A2013; --warning-border:#3E2F16;
+  --danger:#F26D5B;  --danger-fg:#FB8A7A;  --danger-bg:#2A1613;  --danger-border:#40201B;
+  --info:#6E9CF0;    --info-fg:#8FB3F5;    --info-bg:#14203A;    --info-border:#24365E;
+
+  --overlay:rgba(0,0,0,.6);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.4);
+  --shadow-md:0 2px 4px rgba(0,0,0,.3),0 12px 30px -14px rgba(0,0,0,.6);
+  --shadow-lg:0 34px 80px -26px rgba(0,0,0,.75);
+}
+
+@layer base{
+  body{ background-color:var(--canvas); color:var(--text); -webkit-font-smoothing:antialiased; }
+  ::selection{ background:var(--primary-soft); color:var(--primary-strong); }
+  :focus-visible{ outline:2px solid var(--ring); outline-offset:2px; border-radius:4px; }
+  /* tabular figures wherever digits line up (money, quantities, IDs) */
+  .tnum{ font-variant-numeric:tabular-nums; }
+}
+
+/* Alpine cloak: hide x-cloak elements until Alpine initialises. */
+[x-cloak]{ display:none !important; }
+
+@media (prefers-reduced-motion:reduce){
+  *,::before,::after{ animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+}

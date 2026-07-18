@@ -3,6 +3,11 @@
  * Render a view inside the main layout.
  * $vars must include 'content' (pre-rendered HTML string) and 'pageTitle'.
  */
+
+// Shared BIZLQ UI components (ui_btn, ui_badge, ui_page_header, ui_panel_*, ui_stat,
+// ui_table_*, ui_filter_chip, ui_empty, ui_field, ui_icon). Available on every rendered page.
+require_once __DIR__ . '/components.php';
+
 if (!function_exists('renderView')) {
     function renderView(string $view, array $vars = []): void
     {
