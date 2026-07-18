@@ -1,0 +1,400 @@
+<?php
+class SaleModel
+{
+    public static function all(array $filters = [], int $page = 1, ?int $tenantId = null): array
+    {
+        $tenantId ??= Tenant::id();
+        $where  = ['s.tenant_id = ?'];
+        $params = [$tenantId];
+
+        if (!empty($filters['from'])) {
+            $where[]  = 's.sale_date >= ?';
+            $params[] = $filters['from'];
+        }
+        if (!empty($filters['to'])) {
+            $where[]  = 's.sale_date <= ?';
+            $params[] = $filters['to'];
+        }
+        if (!empty($filters['status'])) {
+            $where[]  = 's.status = ?';
+            $params[] = $filters['status'];
+        }
+
+        $whereStr = 'WHERE ' . implode(' AND ', $where);
+        $total    = (int)Database::fetchValue("SELECT COUNT(*) FROM sales s {$whereStr}", $params);
+        $pg       = paginate($total, $page);
+
+        $rows = Database::fetchAll(
+            "SELECT s.* FROM sales s
+             {$whereStr}
+             ORDER BY s.created_at DESC
+             LIMIT ? OFFSET ?",
+            array_merge($params, [$pg['perPage'], $pg['offset']])
+        );
+        return ['data' => $rows, 'pagination' => $pg];
+    }
+
+    public static function find(int $id, ?int $tenantId = null): ?array
+    {
+        $tenantId ??= Tenant::id();
+        return Database::fetchOne('SELECT * FROM sales WHERE id=? AND tenant_id=?', [$id, $tenantId]);
+    }
+
+    public static function items(int $saleId, ?int $tenantId = null): array
+    {
+        $tenantId ??= Tenant::id();
+        return Database::fetchAll(
+            "SELECT si.*, p.name AS product_name, p.unit
+             FROM sale_items si
+             JOIN products p ON p.id=si.product_id
+             WHERE si.sale_id=? AND si.tenant_id=?",
+            [$saleId, $tenantId]
+        );
+    }
+
+    /**
+     * Create a sale with line items.
+     * $items = [['product_id'=>, 'quantity'=>, 'unit_price'=>], ...]
+     * $opts  = optional Enterprise extras:
+     *            ['customer_id'=>int, 'credit'=>bool, 'due_date'=>?string,   (FR-CUST)
+     *             'order_discount'=>float]                                    (FR-TAX-04)
+     *          Line-level discounts ride on each $item as 'discount'.
+     *          Empty for SMB / anonymous cash sales — the path below is then byte-identical (INV-1).
+     *
+     * MONEY MODEL (FR-TAX-03): `revenue` is NET — after discount, excluding tax. VAT is collected
+     * for the tax authority, so it is never revenue. `gross_total` (= revenue + tax) is what the
+     * customer pays and what a credit invoice is raised for. With no tax class and no discount
+     * (always true for SMB) tax = 0 and discount = 0, so revenue == gross == qty × price and every
+     * figure equals the pre-Phase-6 behaviour exactly (FR-TAX-06).
+     */
+    public static function create(string $date, array $items, string $notes = '', array $opts = []): array
+    {
+        $tenantId = Tenant::id();
+
+        // FR-RECON-04: sales post only to the current (open) business day. Backdating
+        // would bypass an already-finalized day's reconciliation.
+        if ($date !== date('Y-m-d')) {
+            return ['success' => false, 'error' => 'Sales can only be recorded for the current business day.'];
+        }
+
+        // FR-CUST-02/03: an Enterprise sale MAY be attributed to a customer, and MAY be a
+        // credit sale (which raises a receivable). Resolved only when the feature is on; for
+        // SMB $customerId stays null and $credit false, so nothing below changes.
+        $custEnabled = class_exists('Tier') && Tier::feature('customers');
+        $customerId  = null; $credit = false; $dueDate = null;
+        if ($custEnabled && !empty($opts['customer_id'])) {
+            $cust = CustomerModel::find((int)$opts['customer_id'], $tenantId);
+            if (!$cust) return ['success' => false, 'error' => 'Selected customer not found.'];
+            $customerId = (int)$cust['id'];
+            $credit  = !empty($opts['credit']);
+            $dueDate = $opts['due_date'] ?? null;
+        }
+
+        // FR-PUR-05: Enterprise tenants cost sales from FIFO cost lots; SMB keeps the static
+        // product cost (INV-1 — nothing here changes for SMB).
+        $useFifo = class_exists('Tier') && Tier::feature('purchasing');
+        // FR-UOM-01: alternate units are honoured only when the feature is on; otherwise every
+        // quantity is already a base quantity (factor 1).
+        $uomEnabled = class_exists('Tier') && Tier::feature('uom');
+
+        Database::beginTransaction();
+        try {
+            $totalRevenue   = 0;
+            $totalCogs      = 0;
+            $totalDiscount  = 0;
+            $totalTax       = 0;
+            $listSubtotal   = 0; // Σ qty × price, before any discount
+
+            // Validate stock and price each line at list, capturing any line discount.
+            foreach ($items as &$item) {
+                $product = ProductModel::find((int)$item['product_id'], $tenantId);
+                if (!$product) throw new RuntimeException("Product #{$item['product_id']} not found.");
+
+                // FR-UOM-01: the operator may enter the quantity in an alternate unit (2 Cartons),
+                // priced per that unit. Convert to BASE units here, at the boundary — everything
+                // downstream (stock, ledger, FIFO, batches, returns) works in base units only.
+                // With no UoM the factor is 1, so this is a no-op and SMB is byte-identical.
+                $uomId  = ($uomEnabled && !empty($item['uom_id'])) ? (int)$item['uom_id'] : null;
+                $factor = UomModel::factor($uomId, (int)$item['product_id'], $tenantId);
+                $uomQty = (float)$item['quantity'];          // as typed, in the chosen unit
+                $baseQty = round($uomQty * $factor, 4);      // what actually leaves the shelf
+
+                $available = InventoryModel::getQuantity((int)$item['product_id'], $tenantId);
+                if ($baseQty > $available) {
+                    throw new RuntimeException(
+                        "Insufficient stock for {$product['name']}. Available: {$available} {$product['unit']}."
+                    );
+                }
+
+                $item['unit_cost']  = $product['cost_price'];              // always per BASE unit
+                $item['unit_price'] = $item['unit_price'] ?? $product['selling_price'];
+                // Money comes from what was typed (exact); stock comes from the base conversion.
+                // Deriving list_total from uomQty × price avoids any per-unit rounding drift.
+                $item['list_total'] = round($uomQty * (float)$item['unit_price'], 2);
+
+                $item['uom_id']       = $uomId;
+                $item['uom_factor']   = $factor;
+                $item['uom_quantity'] = $uomId ? $uomQty : null;
+                $item['quantity']     = $baseQty;   // BASE from here on — the one stock unit
+                if ($uomId) {
+                    // Re-express the price per base unit so `quantity × unit_price == line_revenue`
+                    // still holds for every downstream reader. Only touched when a UoM is in play.
+                    $item['unit_price'] = $baseQty > 0 ? round($item['list_total'] / $baseQty, 2) : 0;
+                }
+
+                // FR-TAX-04: a line discount can never exceed the line itself.
+                $item['discount_amount'] = min(max(round((float)($item['discount'] ?? 0), 2), 0), $item['list_total']);
+                $item['line_cogs']  = round($baseQty * (float)$item['unit_cost'], 2);
+                $listSubtotal += $item['list_total'];
+            }
+            unset($item);
+
+            // FR-TAX-04: an order-level discount is allocated across the lines pro-rata to what
+            // each still owes after its own line discount, so it lands BEFORE tax is computed.
+            $orderDiscount = max(round((float)($opts['order_discount'] ?? 0), 2), 0);
+            if ($orderDiscount > 0) {
+                $afterLine = array_sum(array_map(fn($i) => $i['list_total'] - $i['discount_amount'], $items));
+                $orderDiscount = min($orderDiscount, $afterLine);
+                if ($afterLine > 0 && $orderDiscount > 0) {
+                    $allocated = 0; $last = count($items) - 1;
+                    foreach ($items as $idx => &$item) {
+                        $base = $item['list_total'] - $item['discount_amount'];
+                        // Give the last line the rounding remainder so the allocation sums exactly.
+                        $share = $idx === $last
+                            ? round($orderDiscount - $allocated, 2)
+                            : round($orderDiscount * ($base / $afterLine), 2);
+                        $share = min($share, $base);
+                        $item['discount_amount'] = round($item['discount_amount'] + $share, 2);
+                        $allocated = round($allocated + $share, 2);
+                    }
+                    unset($item);
+                }
+            }
+
+            // Net, tax and gross per line (FR-TAX-03). rateForProduct() returns 0 for SMB.
+            foreach ($items as &$item) {
+                $item['line_revenue']      = round($item['list_total'] - $item['discount_amount'], 2);
+                $item['tax_rate']          = TaxModel::rateForProduct((int)$item['product_id'], $tenantId);
+                $item['tax_amount']        = round($item['line_revenue'] * $item['tax_rate'] / 100, 2);
+                $item['line_gross_profit'] = round($item['line_revenue'] - $item['line_cogs'], 2);
+                $totalRevenue  += $item['line_revenue'];
+                $totalCogs     += $item['line_cogs'];
+                $totalDiscount += $item['discount_amount'];
+                $totalTax      += $item['tax_amount'];
+            }
+            unset($item);
+
+            $totalRevenue  = round($totalRevenue, 2);
+            $totalCogs     = round($totalCogs, 2);
+            $totalDiscount = round($totalDiscount, 2);
+            $totalTax      = round($totalTax, 2);
+            $grossTotal    = round($totalRevenue + $totalTax, 2);
+            $grossProfit   = round($totalRevenue - $totalCogs, 2);
+
+            // Insert sale header
+            Database::query(
+                'INSERT INTO sales (tenant_id, sale_date, revenue, discount_total, tax_total, gross_total, cogs, gross_profit, status, notes)
+                 VALUES (?,?,?,?,?,?,?,?,"completed",?)',
+                [$tenantId, $date, $totalRevenue, $totalDiscount, $totalTax, $grossTotal, $totalCogs, $grossProfit, $notes]
+            );
+            $saleId = (int)Database::lastInsertId();
+
+            // Insert line items + deduct inventory
+            $actualCogs = 0;
+            foreach ($items as $item) {
+                Database::query(
+                    'INSERT INTO sale_items
+                     (tenant_id,sale_id,product_id,uom_id,uom_factor,uom_quantity,quantity,unit_price,
+                      discount_amount,tax_rate,tax_amount,
+                      unit_cost,line_revenue,line_cogs,line_gross_profit)
+                     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                    [
+                        $tenantId, $saleId, $item['product_id'],
+                        $item['uom_id'], $item['uom_factor'], $item['uom_quantity'],
+                        $item['quantity'],
+                        $item['unit_price'], $item['discount_amount'], $item['tax_rate'], $item['tax_amount'],
+                        $item['unit_cost'],
+                        $item['line_revenue'], $item['line_cogs'], $item['line_gross_profit'],
+                    ]
+                );
+                $saleItemId = (int)Database::lastInsertId();
+
+                // Deduct inventory + log movement via the append-only, row-locking
+                // primitive (FR-RECON-05/08). Its FOR UPDATE lock is the real oversell
+                // guard under concurrency; the pre-check above is just for a nice message.
+                // $item['quantity'] is a BASE quantity (UoM already converted above).
+                InventoryModel::postMovement(
+                    (int)$item['product_id'], -(float)$item['quantity'], 'sale', $saleId, "Sale #{$saleId}", $tenantId
+                );
+
+                // FR-BATCH-02: for a batch-tracked product, draw the stock from real batches
+                // FEFO (soonest expiry first) and record which ones, so a void/return puts it
+                // back exactly where it came from. Inert for untracked products and for SMB.
+                if (BatchModel::isTracked((int)$item['product_id'], $tenantId)) {
+                    BatchModel::consumeFefo($saleId, $saleItemId, (int)$item['product_id'], (float)$item['quantity'], $tenantId);
+                }
+
+                if ($useFifo) {
+                    // Consume FIFO cost lots for the actual COGS (falls back to the static
+                    // cost for any quantity that pre-dates purchasing). Rewrite the line.
+                    $lineCogs = CostLotModel::consumeFifo(
+                        $saleId, $saleItemId, (int)$item['product_id'],
+                        (float)$item['quantity'], (float)$item['unit_cost'], $tenantId
+                    );
+                    $unitCost = $item['quantity'] > 0 ? round($lineCogs / $item['quantity'], 2) : 0;
+                    Database::query(
+                        'UPDATE sale_items SET unit_cost=?, line_cogs=?, line_gross_profit=? WHERE id=?',
+                        [$unitCost, $lineCogs, round($item['line_revenue'] - $lineCogs, 2), $saleItemId]
+                    );
+                    $actualCogs += $lineCogs;
+                } else {
+                    $actualCogs += $item['line_cogs'];
+                }
+            }
+
+            // Final COGS: FIFO-derived for Enterprise, static for SMB (identical to $totalCogs).
+            $finalCogs = round($actualCogs, 2);
+            if ($useFifo && abs($finalCogs - $totalCogs) > 0.001) {
+                Database::query(
+                    'UPDATE sales SET cogs=?, gross_profit=? WHERE id=? AND tenant_id=?',
+                    [$finalCogs, round($totalRevenue - $finalCogs, 2), $saleId, $tenantId]
+                );
+            }
+
+            // Financial ledger entries (COGS uses the final, possibly FIFO-derived value).
+            Database::query(
+                'INSERT INTO financial_ledger (tenant_id, type, amount, reference_id, reference_type, ledger_date, description)
+                 VALUES (?,"revenue",?,?,"sale",?,?)',
+                [$tenantId, $totalRevenue, $saleId, $date, "Revenue from Sale #{$saleId}"]
+            );
+            Database::query(
+                'INSERT INTO financial_ledger (tenant_id, type, amount, reference_id, reference_type, ledger_date, description)
+                 VALUES (?,"cogs",?,?,"sale",?,?)',
+                [$tenantId, $finalCogs, $saleId, $date, "COGS from Sale #{$saleId}"]
+            );
+
+            // FR-CUST-02/03: attribute the sale to a customer and, for a credit sale, raise a
+            // receivable — all inside this transaction. Revenue is still recognised above
+            // (accrual); the invoice is the AR side and never re-posts to the ledger. No-op
+            // for SMB (both null/false), so the SMB row is written exactly as before.
+            $invoiceId = null;
+            if ($customerId !== null) {
+                Database::query(
+                    'UPDATE sales SET customer_id = ?, payment_type = ? WHERE id = ? AND tenant_id = ?',
+                    [$customerId, $credit ? 'credit' : 'cash', $saleId, $tenantId]
+                );
+                if ($credit) {
+                    // The receivable is the GROSS amount — the customer owes revenue + tax.
+                    $invoiceId = InvoiceModel::createForSale($saleId, $customerId, $grossTotal, $date, $dueDate, $tenantId);
+                    // FR-RET-03: settle any standing credit (from an earlier credit note) against
+                    // this fresh invoice, so a customer's credit isn't left sitting unused.
+                    if (class_exists('CreditNoteModel')) {
+                        CreditNoteModel::applyStandingCreditInTransaction($customerId, $tenantId);
+                    }
+                }
+            }
+
+            Database::commit();
+            return ['success' => true, 'sale_id' => $saleId, 'invoice_id' => $invoiceId];
+        } catch (Exception $e) {
+            Database::rollback();
+            Logger::error('Sale creation failed: ' . $e->getMessage());
+            return ['success' => false, 'error' => $e->getMessage()];
+        }
+    }
+
+    public static function void(int $saleId): array
+    {
+        $tenantId = Tenant::id();
+        $sale = self::find($saleId, $tenantId);
+        if (!$sale) return ['success' => false, 'error' => 'Sale not found.'];
+        if ($sale['status'] === 'cancelled') return ['success' => false, 'error' => 'Sale already cancelled.'];
+        if ($sale['sale_date'] !== date('Y-m-d')) {
+            return ['success' => false, 'error' => 'Sales can only be voided on the same day.'];
+        }
+        // FR-RECON-03/11: once the period is reconciled, adding a sale's stock back would
+        // over-count. In daily mode that means today's day is closed; in continuous mode it
+        // means the sale's date is on/before the period lock. Either way, block the void and
+        // route the correction through an adjustment. ReconPolicy keeps SMB behaviour identical.
+        if (ReconPolicy::isLocked($sale['sale_date'], $tenantId)) {
+            return ['success' => false, 'error' => ReconPolicy::lockedReason($tenantId)];
+        }
+
+        Database::beginTransaction();
+        try {
+            $items = self::items($saleId, $tenantId);
+            foreach ($items as $item) {
+                // Restore inventory via the append-only primitive (FR-RECON-08).
+                InventoryModel::postMovement(
+                    (int)$item['product_id'], (float)$item['quantity'], 'void', $saleId, "Void of Sale #{$saleId}", $tenantId
+                );
+            }
+            // Return any FIFO cost lots the sale consumed (FR-PUR-05). No-op for SMB.
+            CostLotModel::restoreForSale($saleId, $tenantId);
+            // Put the exact batches back too (FR-BATCH-02). No-op unless the sale drew batches.
+            if (class_exists('BatchModel')) {
+                BatchModel::restoreForSale($saleId, $tenantId);
+            }
+            // FR-CUST: void the sale's receivable too (refuses if it already has payments —
+            // that path needs a return/credit note, Phase 6). No-op for a cash/SMB sale.
+            if (class_exists('InvoiceModel')) {
+                [$vok, $verr] = InvoiceModel::voidForSale($saleId, $tenantId);
+                if (!$vok) throw new RuntimeException($verr);
+            }
+            Database::query("UPDATE sales SET status='cancelled' WHERE id=? AND tenant_id=?", [$saleId, $tenantId]);
+            // FR-RECON-08: reverse the ledger with contra entries — never DELETE. The
+            // original revenue/cogs rows stay; these negate them so the ledger nets to
+            // zero while preserving the full audit trail.
+            Database::query(
+                'INSERT INTO financial_ledger (tenant_id, type, amount, reference_id, reference_type, ledger_date, description)
+                 VALUES (?,"revenue",?,?,"sale",?,?)',
+                [$tenantId, -(float)$sale['revenue'], $saleId, $sale['sale_date'], "Reversal (void) of Sale #{$saleId}"]
+            );
+            Database::query(
+                'INSERT INTO financial_ledger (tenant_id, type, amount, reference_id, reference_type, ledger_date, description)
+                 VALUES (?,"cogs",?,?,"sale",?,?)',
+                [$tenantId, -(float)$sale['cogs'], $saleId, $sale['sale_date'], "Reversal (void) of Sale #{$saleId}"]
+            );
+            Database::commit();
+            return ['success' => true];
+        } catch (Exception $e) {
+            Database::rollback();
+            Logger::error('Sale void failed: ' . $e->getMessage());
+            return ['success' => false, 'error' => $e->getMessage()];
+        }
+    }
+
+    public static function todayRevenue(?int $tenantId = null): float
+    {
+        $tenantId ??= Tenant::id();
+        return (float)Database::fetchValue(
+            "SELECT COALESCE(SUM(revenue),0) FROM sales WHERE sale_date=? AND status='completed' AND tenant_id=?",
+            [date('Y-m-d'), $tenantId]
+        );
+    }
+
+    public static function todayGrossProfit(?int $tenantId = null): float
+    {
+        $tenantId ??= Tenant::id();
+        return (float)Database::fetchValue(
+            "SELECT COALESCE(SUM(gross_profit),0) FROM sales WHERE sale_date=? AND status='completed' AND tenant_id=?",
+            [date('Y-m-d'), $tenantId]
+        );
+    }
+
+    public static function trend(int $days = 30, ?int $tenantId = null): array
+    {
+        $tenantId ??= Tenant::id();
+        return Database::fetchAll(
+            "SELECT sale_date AS date,
+                    COALESCE(SUM(revenue),0) AS revenue,
+                    COALESCE(SUM(gross_profit),0) AS gross_profit
+             FROM sales
+             WHERE sale_date >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
+               AND status='completed' AND tenant_id=?
+             GROUP BY sale_date
+             ORDER BY sale_date",
+            [$days, $tenantId]
+        );
+    }
+}

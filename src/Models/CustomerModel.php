@@ -1,0 +1,123 @@
+<?php
+/**
+ * CustomerModel — customer master records (FR-CUST-01), tenant-scoped. Enterprise-tier only.
+ *
+ * A customer's balance is derived, never stored: Σ(total − amount_paid) over its open
+ * invoices (FR-CUST-03). Aged receivables (FR-CUST-06) bucket that same outstanding amount
+ * by how overdue each invoice is.
+ */
+class CustomerModel
+{
+    public static function all(?int $tenantId = null, bool $activeOnly = false): array
+    {
+        $tenantId ??= Tenant::id();
+        $sql = "SELECT c.*,
+                       (SELECT COALESCE(SUM(i.total - i.amount_paid),0)
+                          FROM invoices i
+                         WHERE i.customer_id = c.id
+                           AND i.status IN ('unpaid','partial')) AS balance
+                FROM customers c WHERE c.tenant_id = ?";
+        if ($activeOnly) $sql .= ' AND c.is_active = 1';
+        $sql .= ' ORDER BY c.name';
+        return Database::fetchAll($sql, [$tenantId]);
+    }
+
+    public static function find(int $id, ?int $tenantId = null): ?array
+    {
+        $tenantId ??= Tenant::id();
+        return Database::fetchOne('SELECT * FROM customers WHERE id = ? AND tenant_id = ?', [$id, $tenantId]);
+    }
+
+    /** A customer's outstanding balance: Σ(total − amount_paid) over open invoices. */
+    public static function balance(int $id, ?int $tenantId = null): float
+    {
+        $tenantId ??= Tenant::id();
+        return (float)Database::fetchValue(
+            "SELECT COALESCE(SUM(total - amount_paid),0) FROM invoices
+             WHERE customer_id = ? AND tenant_id = ? AND status IN ('unpaid','partial')",
+            [$id, $tenantId]
+        );
+    }
+
+    public static function create(array $d, ?int $tenantId = null): array
+    {
+        $tenantId ??= Tenant::id();
+        $name = trim($d['name'] ?? '');
+        if ($name === '') return [false, 'Customer name is required.'];
+        if (Database::fetchOne('SELECT id FROM customers WHERE tenant_id = ? AND name = ?', [$tenantId, $name])) {
+            return [false, 'A customer with that name already exists.'];
+        }
+        Database::query(
+            'INSERT INTO customers (tenant_id, name, email, phone, address, credit_limit, notes)
+             VALUES (?,?,?,?,?,?,?)',
+            [$tenantId, $name, ($d['email'] ?? '') ?: null, ($d['phone'] ?? '') ?: null,
+             ($d['address'] ?? '') ?: null, (float)($d['credit_limit'] ?? 0), ($d['notes'] ?? '') ?: null]
+        );
+        return [true, (int)Database::lastInsertId()];
+    }
+
+    public static function update(int $id, array $d, ?int $tenantId = null): array
+    {
+        $tenantId ??= Tenant::id();
+        if (!self::find($id, $tenantId)) return [false, 'Customer not found.'];
+        $name = trim($d['name'] ?? '');
+        if ($name === '') return [false, 'Customer name is required.'];
+        $clash = Database::fetchOne('SELECT id FROM customers WHERE tenant_id = ? AND name = ? AND id <> ?', [$tenantId, $name, $id]);
+        if ($clash) return [false, 'Another customer already uses that name.'];
+        Database::query(
+            'UPDATE customers SET name=?, email=?, phone=?, address=?, credit_limit=?, notes=?, is_active=?
+             WHERE id=? AND tenant_id=?',
+            [$name, ($d['email'] ?? '') ?: null, ($d['phone'] ?? '') ?: null, ($d['address'] ?? '') ?: null,
+             (float)($d['credit_limit'] ?? 0), ($d['notes'] ?? '') ?: null,
+             !empty($d['is_active']) ? 1 : 0, $id, $tenantId]
+        );
+        return [true, ''];
+    }
+
+    /** Delete a customer only if it has no invoices (protect history). */
+    public static function delete(int $id, ?int $tenantId = null): array
+    {
+        $tenantId ??= Tenant::id();
+        if (!self::find($id, $tenantId)) return [false, 'Customer not found.'];
+        $used = (int)Database::fetchValue('SELECT COUNT(*) FROM invoices WHERE customer_id = ? AND tenant_id = ?', [$id, $tenantId]);
+        if ($used > 0) return [false, "This customer has {$used} invoice(s). Deactivate it instead."];
+        Database::query('DELETE FROM customers WHERE id = ? AND tenant_id = ?', [$id, $tenantId]);
+        return [true, ''];
+    }
+
+    /**
+     * Aged-receivables report (FR-CUST-06). Every open invoice's outstanding amount is
+     * bucketed by days past its due date (falling back to invoice_date when no due date):
+     * current (not yet due), 1–30, 31–60, 61–90, 90+.
+     */
+    public static function agedReceivables(?int $tenantId = null): array
+    {
+        $tenantId ??= Tenant::id();
+        $rows = Database::fetchAll(
+            "SELECT i.customer_id, c.name AS customer_name,
+                    i.total - i.amount_paid AS outstanding,
+                    DATEDIFF(CURDATE(), COALESCE(i.due_date, i.invoice_date)) AS days_over
+               FROM invoices i
+               JOIN customers c ON c.id = i.customer_id
+              WHERE i.tenant_id = ? AND i.status IN ('unpaid','partial')",
+            [$tenantId]
+        );
+
+        $buckets = fn() => ['current' => 0.0, 'd30' => 0.0, 'd60' => 0.0, 'd90' => 0.0, 'd90plus' => 0.0, 'total' => 0.0];
+        $byCustomer = [];
+        $totals = $buckets();
+
+        foreach ($rows as $r) {
+            $cid = (int)$r['customer_id'];
+            $byCustomer[$cid] ??= ['name' => $r['customer_name']] + $buckets();
+            $amt = (float)$r['outstanding'];
+            $d   = (int)$r['days_over'];
+            $b = $d <= 0 ? 'current' : ($d <= 30 ? 'd30' : ($d <= 60 ? 'd60' : ($d <= 90 ? 'd90' : 'd90plus')));
+            $byCustomer[$cid][$b] += $amt;
+            $byCustomer[$cid]['total'] += $amt;
+            $totals[$b] += $amt;
+            $totals['total'] += $amt;
+        }
+        return ['by_customer' => $byCustomer, 'totals' => $totals];
+    }
+}

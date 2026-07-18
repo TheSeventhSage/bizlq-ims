@@ -1,0 +1,288 @@
+<?php
+/**
+ * Logger — writes to logs/app.log
+ */
+class Logger
+{
+    public static function error(string $msg): void   { self::write('ERROR', $msg); }
+    public static function warning(string $msg): void { self::write('WARNING', $msg); }
+    public static function info(string $msg): void    { self::write('INFO', $msg); }
+
+    private static function write(string $level, string $msg): void
+    {
+        // Ensure the log directory exists — without this, file_put_contents silently
+        // fails and nothing is ever logged (the original "no logs anywhere" bug).
+        if (!is_dir(LOG_PATH)) { @mkdir(LOG_PATH, 0775, true); }
+
+        $ctx  = '';
+        if (PHP_SAPI !== 'cli') {
+            $uri  = $_SERVER['REQUEST_URI'] ?? '';
+            $tid  = $_SESSION['tenant_id'] ?? '-';
+            $ctx  = " [tenant:{$tid}] [{$uri}]";
+        }
+        $line = sprintf("[%s] [%s]%s %s\n", date('Y-m-d H:i:s'), $level, $ctx, $msg);
+        @file_put_contents(LOG_PATH . '/app.log', $line, FILE_APPEND | LOCK_EX);
+    }
+}
+
+/**
+ * Auth — session-based authentication.
+ */
+class Auth
+{
+    public static function start(): void
+    {
+        if (session_status() === PHP_SESSION_NONE) {
+            // Harden the session cookie: not readable by JS, sent same-site, and only
+            // over HTTPS when the request itself is HTTPS (so local http dev still works).
+            session_set_cookie_params([
+                'lifetime' => 0,
+                'path'     => '/',
+                'httponly' => true,
+                'samesite' => 'Lax',
+                'secure'   => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
+            ]);
+            session_name('IMS_SESSION');
+            session_start();
+        }
+        // Check idle timeout
+        if (isset($_SESSION['last_activity'])) {
+            if (time() - $_SESSION['last_activity'] > SESSION_TIMEOUT) {
+                self::logout();
+                return;
+            }
+        }
+        if (self::check()) {
+            $_SESSION['last_activity'] = time();
+        }
+    }
+
+    public static function check(): bool
+    {
+        return !empty($_SESSION['user_id']);
+    }
+
+    public static function require(): void
+    {
+        if (!self::check()) {
+            header('Location: ' . BASE_URL . '/login.php');
+            exit;
+        }
+
+        // Gate 1 — email must be verified.
+        $user = Database::fetchOne('SELECT email_verified FROM users WHERE id = ?', [$_SESSION['user_id']]);
+        if (!$user || (int)$user['email_verified'] !== 1) {
+            self::logout();
+            header('Location: ' . BASE_URL . '/login.php?error=unverified');
+            exit;
+        }
+
+        // Gate 2 — hard paywall with free trial: every page except the payment flow
+        // redirects to upgrade.php unless the tenant has access (Pro OR active trial).
+        // Whitelist is matched on basename($_SERVER['PHP_SELF']); the payment-flow files
+        // live in subdirs but their basenames are unique, so filename matching is safe.
+        $whitelist   = ['upgrade.php', 'initiate.php', 'callback.php', 'logout.php'];
+        $currentPage = basename($_SERVER['PHP_SELF']);
+        if (!in_array($currentPage, $whitelist, true) && !Plan::hasAccess()) {
+            header('Location: ' . BASE_URL . '/upgrade.php');
+            exit;
+        }
+    }
+
+    public static function attempt(string $username, string $password): bool|string
+    {
+        $user = Database::fetchOne(
+            'SELECT * FROM users WHERE username = ?',
+            [$username]
+        );
+        if (!$user) return 'Invalid credentials.';
+
+        // Check lockout
+        if ($user['locked_until'] && strtotime($user['locked_until']) > time()) {
+            $remaining = ceil((strtotime($user['locked_until']) - time()) / 60);
+            return "Account locked. Try again in {$remaining} minute(s).";
+        }
+
+        if (!password_verify($password, $user['password_hash'])) {
+            $attempts = $user['failed_attempts'] + 1;
+            if ($attempts >= MAX_LOGIN_ATTEMPTS) {
+                $lockUntil = date('Y-m-d H:i:s', time() + LOCKOUT_DURATION);
+                Database::query(
+                    'UPDATE users SET failed_attempts=?, locked_until=? WHERE id=?',
+                    [$attempts, $lockUntil, $user['id']]
+                );
+                return 'Too many failed attempts. Account locked for 15 minutes.';
+            }
+            Database::query(
+                'UPDATE users SET failed_attempts=? WHERE id=?',
+                [$attempts, $user['id']]
+            );
+            return 'Invalid credentials.';
+        }
+
+        // Deactivated accounts (FR-RBAC-07) cannot sign in even with valid credentials.
+        if (isset($user['is_active']) && (int)$user['is_active'] === 0) {
+            return 'This account has been deactivated. Contact your administrator.';
+        }
+
+        // Success — reset counters and stamp last login (FR-SA-02).
+        Database::query(
+            'UPDATE users SET failed_attempts=0, locked_until=NULL, last_login_at=NOW() WHERE id=?',
+            [$user['id']]
+        );
+        if (session_status() === PHP_SESSION_ACTIVE) session_regenerate_id(true);
+        $_SESSION['user_id']       = $user['id'];
+        $_SESSION['username']      = $user['username'];
+        $_SESSION['tenant_id']     = (int)$user['tenant_id']; // FR-TEN-04: bind the session to a tenant
+        $_SESSION['last_activity'] = time();
+        return true;
+    }
+
+    public static function logout(): void
+    {
+        $_SESSION = [];
+        if (ini_get('session.use_cookies')) {
+            $p = session_get_cookie_params();
+            setcookie(session_name(), '', time() - 42000,
+                $p['path'], $p['domain'], $p['secure'], $p['httponly']);
+        }
+        session_destroy();
+    }
+
+    public static function user(): ?array
+    {
+        if (!self::check()) return null;
+        return ['id' => $_SESSION['user_id'], 'username' => $_SESSION['username']];
+    }
+}
+
+/**
+ * CSRF — token generation and validation.
+ */
+class CSRF
+{
+    public static function token(): string
+    {
+        if (empty($_SESSION['csrf_token'])) {
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        }
+        return $_SESSION['csrf_token'];
+    }
+
+    public static function field(): string
+    {
+        return '<input type="hidden" name="csrf_token" value="' . self::token() . '">';
+    }
+
+    public static function verify(): bool
+    {
+        $token = $_POST['csrf_token'] ?? '';
+        return hash_equals(self::token(), $token);
+    }
+
+    public static function require(): void
+    {
+        if (!self::verify()) {
+            http_response_code(403);
+            die('Invalid request token.');
+        }
+    }
+}
+
+/**
+ * Flash — one-time session messages.
+ */
+class Flash
+{
+    public static function set(string $type, string $msg): void
+    {
+        $_SESSION['flash'] = ['type' => $type, 'msg' => $msg];
+    }
+    public static function success(string $msg): void { self::set('success', $msg); }
+    public static function error(string $msg): void   { self::set('error', $msg); }
+    public static function warning(string $msg): void { self::set('warning', $msg); }
+
+    public static function get(): ?array
+    {
+        if (isset($_SESSION['flash'])) {
+            $f = $_SESSION['flash'];
+            unset($_SESSION['flash']);
+            return $f;
+        }
+        return null;
+    }
+}
+
+/**
+ * Sanitizer — input cleaning.
+ */
+class Sanitize
+{
+    public static function string(mixed $v, int $maxLen = 1000): string
+    {
+        return mb_substr(trim(strip_tags((string)$v)), 0, $maxLen);
+    }
+    public static function decimal(mixed $v): float
+    {
+        return round((float)$v, 2);
+    }
+    public static function int(mixed $v): int
+    {
+        return (int)$v;
+    }
+    public static function date(mixed $v): ?string
+    {
+        $d = DateTime::createFromFormat('Y-m-d', (string)$v);
+        if ($d && $d->format('Y-m-d') === (string)$v) {
+            return $v;
+        }
+        return null;
+    }
+}
+
+/**
+ * Redirect helper.
+ */
+function redirect(string $path): never
+{
+    header('Location: ' . BASE_URL . '/' . ltrim($path, '/'));
+    exit;
+}
+
+/**
+ * JSON response helper (for AJAX endpoints).
+ */
+function jsonResponse(array $data, int $code = 200): never
+{
+    http_response_code($code);
+    header('Content-Type: application/json');
+    echo json_encode($data);
+    exit;
+}
+
+/**
+ * Format currency.
+ */
+function money(float $v): string
+{
+    return CURRENCY_SYMBOL . number_format($v, 2);
+}
+
+/**
+ * Escape HTML output.
+ */
+function e(string $v): string
+{
+    return htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+/**
+ * Pagination helper.
+ */
+function paginate(int $total, int $page, int $perPage = ITEMS_PER_PAGE): array
+{
+    $totalPages = max(1, (int)ceil($total / $perPage));
+    $page       = max(1, min($page, $totalPages));
+    $offset     = ($page - 1) * $perPage;
+    return compact('total', 'page', 'perPage', 'totalPages', 'offset');
+}

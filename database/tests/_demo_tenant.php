@@ -1,0 +1,82 @@
+<?php
+/**
+ * Demo tenant seeder — a disposable, ready-to-click account for front-end testing.
+ *
+ *   php database/tests/_demo_tenant.php create    # (re)create, prints login + tenant id
+ *   php database/tests/_demo_tenant.php destroy   # remove it and all its data
+ *
+ * Business name is '__DEMO__ BIZLQ'; login is demo / demopass123. Pro plan + Enterprise
+ * eligibility are pre-set so you can walk the upgrade wizard. NEVER touches tenant #1.
+ */
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit('CLI only'); }
+define('IMS_NO_TENANT_SESSION', true);
+require __DIR__ . '/../../src/bootstrap.php';
+
+const DEMO_NAME = '__DEMO__ BIZLQ';
+$mode = $argv[1] ?? '';
+
+/** Wipe the demo tenant (all tables, FK-safe order). */
+function destroyDemo(): void
+{
+    $t = Database::fetchOne('SELECT id FROM tenants WHERE business_name = ?', [DEMO_NAME]);
+    if (!$t) { fwrite(STDOUT, "No demo tenant to remove.\n"); return; }
+    $id = (int)$t['id'];
+    foreach ([
+        'role_permissions','roles','password_resets','tier_snapshots','upgrade_sessions',
+        'stock_by_location','locations','financial_ledger','sale_items','sales','stock_movements',
+        'closing_stock_records','opening_stock_records','business_days','expenses','inventory',
+        'products','categories','email_verifications','users','tenants',
+    ] as $tbl) {
+        $col = $tbl === 'tenants' ? 'id' : 'tenant_id';
+        try { Database::query("DELETE FROM `{$tbl}` WHERE `{$col}` = ?", [$id]); } catch (Throwable $e) {}
+    }
+    fwrite(STDOUT, "Removed demo tenant #{$id}.\n");
+}
+
+if ($mode === 'destroy') { destroyDemo(); exit; }
+
+if ($mode === 'create') {
+    destroyDemo(); // idempotent
+
+    Database::query(
+        "INSERT INTO tenants (business_name, email, plan, plan_source, tier, enterprise_eligible)
+         VALUES (?, 'demo@bizlq.local', 'pro', 'override', 'smb', 1)",
+        [DEMO_NAME]
+    );
+    $tid = (int)Database::lastInsertId();
+
+    Database::query(
+        "INSERT INTO users (tenant_id, role, is_active, username, email, email_verified, password_hash)
+         VALUES (?, 'tenant_admin', 1, 'demo', 'demo@bizlq.local', 1, ?)",
+        [$tid, password_hash('demopass123', PASSWORD_BCRYPT)]
+    );
+
+    // Two categories + products (some low / out of stock so notifications show).
+    $catalog = [
+        'Beverages' => [['Coca-Cola 50cl', 40, 10], ['Bottled Water', 3, 10], ['Orange Juice', 0, 5]],
+        'Snacks'    => [['Potato Chips', 25, 5], ['Digestive Biscuits', 8, 10]],
+    ];
+    foreach ($catalog as $cat => $products) {
+        Database::query('INSERT INTO categories (tenant_id, name) VALUES (?, ?)', [$tid, $cat]);
+        $cid = (int)Database::lastInsertId();
+        foreach ($products as [$name, $qty, $reorder]) {
+            Database::query(
+                "INSERT INTO products (tenant_id, category_id, name, cost_price, selling_price, unit, reorder_level)
+                 VALUES (?, ?, ?, ?, ?, 'pieces', ?)",
+                [$tid, $cid, $name, 100, 150, $reorder]
+            );
+            $pid = (int)Database::lastInsertId();
+            Database::query('INSERT INTO inventory (tenant_id, product_id, quantity) VALUES (?, ?, ?)', [$tid, $pid, $qty]);
+        }
+    }
+
+    fwrite(STDOUT, "\n✅ Demo tenant #{$tid} ready.\n");
+    fwrite(STDOUT, "   URL:      http://localhost/ims/public/login.php\n");
+    fwrite(STDOUT, "   Username: demo\n");
+    fwrite(STDOUT, "   Password: demopass123\n");
+    fwrite(STDOUT, "   Plan: Pro · Tier: SMB · Enterprise-eligible: yes\n");
+    exit;
+}
+
+fwrite(STDERR, "Usage: php database/tests/_demo_tenant.php [create|destroy]\n");
+exit(1);

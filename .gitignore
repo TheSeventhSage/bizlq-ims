@@ -1,0 +1,19 @@
+# Secrets — never commit the live config (DB + Paystack keys). Use config.example.php.
+/config/config.php
+
+# Logs
+/logs/*.log
+
+# Database backups (may contain production data)
+/database/backups/
+
+# Uploaded files
+/public/uploads/*
+!/public/uploads/.htaccess
+
+# Front-end build deps (the BUILT output public/assets/vendor/app.css IS committed; node_modules is not)
+/node_modules/
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db

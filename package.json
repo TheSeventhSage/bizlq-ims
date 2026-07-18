@@ -1,0 +1,12 @@
+{
+  "name": "bizlq-ims",
+  "private": true,
+  "version": "1.0.0",
+  "description": "BIZLQ / IMS front-end build (Tailwind). Produces public/assets/vendor/app.css.",
+  "scripts": {
+    "build:css": "tailwindcss -i ./resources/tailwind.css -o ./public/assets/vendor/app.css --minify"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  }
+}

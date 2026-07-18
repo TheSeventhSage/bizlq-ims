@@ -1,0 +1,7 @@
+Options -Indexes
+
+# Block direct access to source, config, and logs directories
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(src|config|logs|database)/ - [F,L]
+</IfModule>

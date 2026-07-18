@@ -1,0 +1,274 @@
+<?php
+class InventoryModel
+{
+    public static function all(int $page = 1, ?int $tenantId = null): array
+    {
+        $tenantId ??= Tenant::id();
+        $total = (int)Database::fetchValue(
+            'SELECT COUNT(*) FROM products p
+             LEFT JOIN inventory i ON i.product_id=p.id
+             WHERE p.is_deleted=0 AND p.tenant_id=?',
+            [$tenantId]
+        );
+        $pg = paginate($total, $page);
+
+        $rows = Database::fetchAll(
+            "SELECT p.id AS product_id, p.name, p.unit, p.cost_price, p.selling_price,
+                    p.reorder_level, c.name AS category_name,
+                    COALESCE(i.quantity,0) AS quantity,
+                    COALESCE(i.quantity,0) * p.cost_price AS inventory_value,
+                    CASE
+                      WHEN COALESCE(i.quantity,0) = 0 THEN 'Out of Stock'
+                      WHEN COALESCE(i.quantity,0) <= p.reorder_level THEN 'Low'
+                      ELSE 'OK'
+                    END AS stock_status
+             FROM products p
+             LEFT JOIN categories c ON c.id=p.category_id
+             LEFT JOIN inventory i ON i.product_id=p.id
+             WHERE p.is_deleted=0 AND p.tenant_id=?
+             ORDER BY p.name
+             LIMIT ? OFFSET ?",
+            [$tenantId, $pg['perPage'], $pg['offset']]
+        );
+        return ['data' => $rows, 'pagination' => $pg];
+    }
+
+    public static function totalValue(?int $tenantId = null): float
+    {
+        $tenantId ??= Tenant::id();
+        return (float)Database::fetchValue(
+            "SELECT COALESCE(SUM(i.quantity * p.cost_price),0)
+             FROM inventory i
+             JOIN products p ON p.id=i.product_id
+             WHERE p.is_deleted=0 AND p.tenant_id=?",
+            [$tenantId]
+        );
+    }
+
+    public static function totalProducts(?int $tenantId = null): int
+    {
+        $tenantId ??= Tenant::id();
+        return (int)Database::fetchValue(
+            'SELECT COUNT(*) FROM products WHERE is_deleted=0 AND tenant_id=?',
+            [$tenantId]
+        );
+    }
+
+    public static function lowStockProducts(?int $tenantId = null): array
+    {
+        $tenantId ??= Tenant::id();
+        return Database::fetchAll(
+            "SELECT p.id, p.name, p.reorder_level, p.unit,
+                    COALESCE(i.quantity,0) AS quantity
+             FROM products p
+             LEFT JOIN inventory i ON i.product_id=p.id
+             WHERE p.is_deleted=0 AND p.tenant_id=?
+               AND COALESCE(i.quantity,0) <= p.reorder_level
+             ORDER BY quantity ASC",
+            [$tenantId]
+        );
+    }
+
+    public static function getQuantity(int $productId, ?int $tenantId = null): float
+    {
+        $tenantId ??= Tenant::id();
+        return (float)Database::fetchValue(
+            'SELECT COALESCE(quantity,0) FROM inventory WHERE product_id=? AND tenant_id=?',
+            [$productId, $tenantId]
+        );
+    }
+
+    /**
+     * Canonical RELATIVE stock mutation (FR-RECON-05/08) — the only sanctioned way to
+     * change on-hand by a delta (sales, voids, manual adjustments). Row-locks the
+     * inventory row (SELECT … FOR UPDATE), applies the delta, and appends an immutable
+     * stock_movements row recording that delta. MUST be called inside the caller's
+     * open transaction so the row lock is held for the duration.
+     *
+     * @return float the new on-hand quantity
+     * @throws RuntimeException if the movement would drive on-hand below zero
+     */
+    public static function postMovement(int $productId, float $delta, string $type,
+                                        ?int $referenceId, string $notes, ?int $tenantId = null): float
+    {
+        $tenantId ??= Tenant::id();
+        $current = self::lockRow($productId, $tenantId);
+        $new     = $current + $delta;
+        if ($new < -0.0000001) {
+            throw new RuntimeException('Insufficient stock: movement would drive quantity below zero.');
+        }
+        Database::query(
+            'UPDATE inventory SET quantity=? WHERE product_id=? AND tenant_id=?',
+            [$new, $productId, $tenantId]
+        );
+        Database::query(
+            'INSERT INTO stock_movements (tenant_id, product_id, movement_type, quantity, reference_id, notes)
+             VALUES (?,?,?,?,?,?)',
+            [$tenantId, $productId, $type, $delta, $referenceId, $notes]
+        );
+        return $new;
+    }
+
+    /**
+     * Canonical ABSOLUTE stock count (FR-RECON-01/09) for opening / closing / cycle
+     * counts: sets on-hand to $target and records the CHANGE as a delta movement, so the
+     * ledger stays append-only and on-hand always equals SUM(movements). Locks the row.
+     * A zero delta logs no movement. MUST be called inside the caller's open transaction.
+     *
+     * @return float the delta applied (target - previous on-hand)
+     */
+    public static function postCount(int $productId, float $target, string $type,
+                                     ?int $referenceId, string $notes, ?int $tenantId = null): float
+    {
+        $tenantId ??= Tenant::id();
+        $current = self::lockRow($productId, $tenantId);
+        $delta   = $target - $current;
+        Database::query(
+            'UPDATE inventory SET quantity=? WHERE product_id=? AND tenant_id=?',
+            [$target, $productId, $tenantId]
+        );
+        if (abs($delta) > 0.0000001) {
+            Database::query(
+                'INSERT INTO stock_movements (tenant_id, product_id, movement_type, quantity, reference_id, notes)
+                 VALUES (?,?,?,?,?,?)',
+                [$tenantId, $productId, $type, $delta, $referenceId, $notes]
+            );
+        }
+        return $delta;
+    }
+
+    /** Lock the inventory row FOR UPDATE (creating it at 0 if missing); return current qty. */
+    private static function lockRow(int $productId, int $tenantId): float
+    {
+        $row = Database::fetchOne(
+            'SELECT quantity FROM inventory WHERE product_id=? AND tenant_id=? FOR UPDATE',
+            [$productId, $tenantId]
+        );
+        if ($row === null) {
+            Database::query(
+                'INSERT INTO inventory (tenant_id, product_id, quantity) VALUES (?,?,0)',
+                [$tenantId, $productId]
+            );
+            return 0.0;
+        }
+        return (float)$row['quantity'];
+    }
+
+    /**
+     * Manual stock adjustment. Opens its own transaction and routes through the
+     * append-only primitive. Returns false if it would drive on-hand negative.
+     */
+    public static function adjust(int $productId, float $delta, string $note): bool
+    {
+        $tenantId = Tenant::id();
+        Database::beginTransaction();
+        try {
+            self::postMovement($productId, $delta, 'adjustment', null, $note, $tenantId);
+            Database::commit();
+            return true;
+        } catch (Throwable $e) {
+            Database::rollback();
+            Logger::error('Inventory adjust failed: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    public static function movements(int $productId, array $filters = [], int $page = 1, ?int $tenantId = null): array
+    {
+        $tenantId ??= Tenant::id();
+        $where  = ['sm.product_id = ?', 'sm.tenant_id = ?'];
+        $params = [$productId, $tenantId];
+
+        if (!empty($filters['type'])) {
+            $where[]  = 'sm.movement_type = ?';
+            $params[] = $filters['type'];
+        }
+        if (!empty($filters['from'])) {
+            $where[]  = 'DATE(sm.created_at) >= ?';
+            $params[] = $filters['from'];
+        }
+        if (!empty($filters['to'])) {
+            $where[]  = 'DATE(sm.created_at) <= ?';
+            $params[] = $filters['to'];
+        }
+        $whereStr = implode(' AND ', $where);
+        $total    = (int)Database::fetchValue(
+            "SELECT COUNT(*) FROM stock_movements sm WHERE {$whereStr}",
+            $params
+        );
+        $pg = paginate($total, $page);
+
+        $rows = Database::fetchAll(
+            "SELECT sm.*, p.name AS product_name
+             FROM stock_movements sm
+             JOIN products p ON p.id=sm.product_id
+             WHERE {$whereStr}
+             ORDER BY sm.created_at DESC
+             LIMIT ? OFFSET ?",
+            array_merge($params, [$pg['perPage'], $pg['offset']])
+        );
+        return ['data' => $rows, 'pagination' => $pg];
+    }
+
+    /** IN/OUT/net totals for a single product's movements over the filtered period. */
+    public static function movementSummary(int $productId, array $filters = [], ?int $tenantId = null): array
+    {
+        $tenantId ??= Tenant::id();
+        $where  = ['sm.product_id = ?', 'sm.tenant_id = ?'];
+        $params = [$productId, $tenantId];
+        if (!empty($filters['type'])) { $where[] = 'sm.movement_type = ?'; $params[] = $filters['type']; }
+        if (!empty($filters['from'])) { $where[] = 'DATE(sm.created_at) >= ?'; $params[] = $filters['from']; }
+        if (!empty($filters['to']))   { $where[] = 'DATE(sm.created_at) <= ?'; $params[] = $filters['to']; }
+        $whereStr = implode(' AND ', $where);
+        $row = Database::fetchOne(
+            "SELECT COALESCE(SUM(CASE WHEN quantity > 0 THEN quantity ELSE 0 END),0) AS total_in,
+                    COALESCE(SUM(CASE WHEN quantity < 0 THEN quantity ELSE 0 END),0) AS total_out,
+                    COALESCE(SUM(quantity),0) AS net
+             FROM stock_movements sm WHERE {$whereStr}",
+            $params
+        );
+        return $row ?? ['total_in' => 0, 'total_out' => 0, 'net' => 0];
+    }
+
+    /** Cross-product movement log (Stock Log page). Paginates at 50 per page. */
+    public static function allMovements(int $tenantId, array $filters = [], int $page = 1): array
+    {
+        $where  = ['sm.tenant_id = ?'];
+        $params = [$tenantId];
+
+        if (!empty($filters['product_id'])) {
+            $where[]  = 'sm.product_id = ?';
+            $params[] = (int)$filters['product_id'];
+        }
+        if (!empty($filters['type'])) {
+            $where[]  = 'sm.movement_type = ?';
+            $params[] = $filters['type'];
+        }
+        if (!empty($filters['from'])) {
+            $where[]  = 'DATE(sm.created_at) >= ?';
+            $params[] = $filters['from'];
+        }
+        if (!empty($filters['to'])) {
+            $where[]  = 'DATE(sm.created_at) <= ?';
+            $params[] = $filters['to'];
+        }
+
+        $whereStr = implode(' AND ', $where);
+        $total    = (int)Database::fetchValue(
+            "SELECT COUNT(*) FROM stock_movements sm WHERE {$whereStr}",
+            $params
+        );
+        $pg = paginate($total, $page, 50);
+
+        $rows = Database::fetchAll(
+            "SELECT sm.*, p.name AS product_name, p.unit
+             FROM stock_movements sm
+             JOIN products p ON p.id = sm.product_id
+             WHERE {$whereStr}
+             ORDER BY sm.created_at DESC
+             LIMIT ? OFFSET ?",
+            array_merge($params, [$pg['perPage'], $pg['offset']])
+        );
+        return ['data' => $rows, 'pagination' => $pg];
+    }
+}
