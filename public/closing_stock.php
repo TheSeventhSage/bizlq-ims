@@ -8,7 +8,13 @@ $gate = isset($_GET['gate']);
 // ─── DATA ENTRY (POST) ─────────────────────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     CSRF::require();
-    $date    = date('Y-m-d'); // closing always targets today
+    // Closing can target today OR a past day left open (FR-RECON-06 remediation) -
+    // the form's hidden record_date carries whichever date the gated view was opened for.
+    $date = Sanitize::date($_POST['record_date'] ?? '') ?? date('Y-m-d');
+    if (!BusinessDayModel::isOpenOn($date)) {
+        Flash::error('That business day is not open, so it cannot be closed.');
+        redirect('closing_stock.php');
+    }
     $entries = [];
     foreach ($_POST['physical_qty'] ?? [] as $pid => $qty) {
         $pid       = (int)$pid;
@@ -23,13 +29,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     try {
         ClosingStockModel::saveBulk($date, $entries);
-        BusinessDayModel::closeDay();
+        BusinessDayModel::closeDay($date);
         Flash::success('Business day closed successfully.');
         redirect('index.php');
     } catch (Exception $e) {
         Logger::error('Close day failed: ' . $e->getMessage());
         Flash::error('Failed to close the business day.');
-        redirect('closing_stock.php?gate=1');
+        redirect('closing_stock.php?gate=1&date=' . $date);
     }
 }
 
@@ -39,6 +45,7 @@ if (!$gate) {
     $date = Sanitize::date($_GET['date'] ?? date('Y-m-d')) ?? date('Y-m-d');
     if ($date > date('Y-m-d')) $date = date('Y-m-d');
     $products = ClosingStockModel::getForDate($date);
+    $canClose = BusinessDayModel::isOpenOn($date);
 
     ob_start(); ?>
     <div class="flex flex-wrap gap-3 items-center mb-5">
@@ -48,7 +55,14 @@ if (!$gate) {
                class="px-3 py-2 border border-slate-300 rounded-lg text-sm" onchange="this.form.submit()">
       </form>
       <span class="text-sm text-slate-500">Closing stock history for <strong><?= date('D, d M Y', strtotime($date)) ?></strong></span>
+      <?php if ($canClose): ?>
+      <a href="<?= BASE_URL ?>/closing_stock.php?gate=1&date=<?= $date ?>"
+         class="ml-auto px-4 py-2 bg-slate-700 hover:bg-slate-800 text-white text-sm font-medium rounded-lg">
+        Close This Day
+      </a>
+      <?php else: ?>
       <span class="ml-auto text-xs text-slate-400">Read-only · close the day from the dashboard to record stock</span>
+      <?php endif; ?>
     </div>
 
     <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-6">
@@ -77,12 +91,12 @@ if (!$gate) {
               <td class="px-4 py-3 text-right font-mono"><?= number_format($p['opening_qty'],2) ?></td>
               <td class="px-4 py-3 text-right font-mono text-red-600"><?= number_format($p['sold_qty'],2) ?></td>
               <td class="px-4 py-3 text-right font-mono font-medium"><?= number_format($p['expected_qty'],2) ?></td>
-              <td class="px-4 py-3 text-right font-mono"><?= $p['physical_quantity'] !== null ? number_format($p['physical_quantity'],2) : '—' ?></td>
+              <td class="px-4 py-3 text-right font-mono"><?= $p['physical_quantity'] !== null ? number_format($p['physical_quantity'],2) : '-' ?></td>
               <td class="px-4 py-3 text-right font-mono <?= $variance === null ? '' : ($variance > 0 ? 'text-green-600' : ($variance < 0 ? 'text-red-600' : 'text-slate-500')) ?>">
-                <?= $variance !== null ? ($variance > 0 ? '+' : '') . number_format($variance,2) : '—' ?>
+                <?= $variance !== null ? ($variance > 0 ? '+' : '') . number_format($variance,2) : '-' ?>
               </td>
               <td class="px-4 py-3 text-slate-600">
-                <?= e($p['notes'] ?? '') ?: '<span class="text-slate-300">—</span>' ?>
+                <?= e($p['notes'] ?? '') ?: '<span class="text-slate-300">-</span>' ?>
                 <?php if (!empty($p['edit_reason'])): ?>
                 <div class="mt-1.5">
                   <span class="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200">
@@ -108,13 +122,15 @@ if (!$gate) {
 }
 
 // ─── GATED DATA ENTRY VIEW ──────────────────────────────────────────────────────
-// Closing data entry requires an open business day for today.
-if (!BusinessDayModel::isOpen()) {
-    Flash::error('No open business day to close. Open the day from the dashboard first.');
+// Closing data entry requires an open business day - today by default, but the
+// tenant may also target a specific past day left open (FR-RECON-06 remediation).
+$date = Sanitize::date($_GET['date'] ?? date('Y-m-d')) ?? date('Y-m-d');
+if ($date > date('Y-m-d')) $date = date('Y-m-d');
+if (!BusinessDayModel::isOpenOn($date)) {
+    Flash::error('No open business day for that date to close. Open the day from the dashboard first.');
     redirect('index.php');
 }
 
-$date     = date('Y-m-d');
 $products = ClosingStockModel::getForDate($date);
 $reasons  = ['Unrecorded Sale', 'Spoilage / Damage', 'Internal Use', 'Counting Error'];
 ob_start(); ?>
@@ -162,7 +178,7 @@ ob_start(); ?>
             </td>
             <td class="px-4 py-3 text-right font-mono variance-display
               <?= $variance === null ? '' : ($variance > 0 ? 'text-green-600' : ($variance < 0 ? 'text-red-600' : 'text-slate-500')) ?>">
-              <?= $variance !== null ? ($variance > 0 ? '+' : '') . number_format($variance,2) : '—' ?>
+              <?= $variance !== null ? ($variance > 0 ? '+' : '') . number_format($variance,2) : '-' ?>
             </td>
             <td class="px-4 py-3">
               <input type="text" name="notes[<?= $p['product_id'] ?>]" maxlength="500"
@@ -227,7 +243,7 @@ ob_start(); ?>
         </div>
         <div class="min-w-0">
           <h3 class="text-base font-semibold text-slate-900">Close this business day?</h3>
-          <p class="text-sm text-slate-500 mt-1">Please confirm — this action has consequences:</p>
+          <p class="text-sm text-slate-500 mt-1">Please confirm - this action has consequences:</p>
           <ul class="mt-3 space-y-2 text-sm text-slate-600">
             <li class="flex gap-2">
               <span class="text-amber-500 mt-0.5">•</span>
@@ -235,7 +251,7 @@ ob_start(); ?>
             </li>
             <li class="flex gap-2">
               <span class="text-amber-500 mt-0.5">•</span>
-              <span>Once closed, <strong>today's day is final — it can't be reopened</strong>. Sales stay locked until you open a <strong>new day</strong> (next calendar day).</span>
+              <span>Once closed, <strong>today's day is final - it can't be reopened</strong>. Sales stay locked until you open a <strong>new day</strong> (next calendar day).</span>
             </li>
           </ul>
         </div>

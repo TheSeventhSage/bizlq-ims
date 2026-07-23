@@ -1,6 +1,6 @@
 <?php
 /**
- * BusinessDayModel — tracks the open/closed lifecycle of each business day,
+ * BusinessDayModel - tracks the open/closed lifecycle of each business day,
  * scoped per tenant (one record per tenant per calendar date).
  */
 class BusinessDayModel
@@ -29,6 +29,17 @@ class BusinessDayModel
         return $row !== null && $row['status'] === 'closed';
     }
 
+    /** True if a record for the given (possibly past) date exists and is open. */
+    public static function isOpenOn(string $date, ?int $tenantId = null): bool
+    {
+        $tenantId ??= Tenant::id();
+        $row = Database::fetchOne(
+            'SELECT status FROM business_days WHERE `date` = ? AND tenant_id = ? LIMIT 1',
+            [$date, $tenantId]
+        );
+        return $row !== null && $row['status'] === 'open';
+    }
+
     /** True if any record exists for today, regardless of status. */
     public static function hasAnyToday(?int $tenantId = null): bool
     {
@@ -46,14 +57,14 @@ class BusinessDayModel
         );
     }
 
-    /** Close today's business day. */
-    public static function closeDay(): void
+    /** Close a business day (today by default, but any past open date the tenant owns). */
+    public static function closeDay(?string $date = null): void
     {
         Database::query(
             'UPDATE business_days
              SET `status`="closed", `closed_at`=NOW()
              WHERE `date` = ? AND tenant_id = ?',
-            [date('Y-m-d'), Tenant::id()]
+            [$date ?? date('Y-m-d'), Tenant::id()]
         );
     }
 

@@ -1,6 +1,6 @@
 <?php
 /**
- * UpgradeModel — the SMB→Enterprise upgrade wizard engine (FR-UPG) and the SINGLE
+ * UpgradeModel - the SMB→Enterprise upgrade wizard engine (FR-UPG) and the SINGLE
  * writer of tier='enterprise' (FR-TIER-04 / INV-3).
  *
  * The wizard is resumable (FR-UPG-02): progress lives in `upgrade_sessions` and the
@@ -77,7 +77,7 @@ class UpgradeModel
         );
     }
 
-    // ── Catalog (pulled up for enrichment + preview) — FR-UPG-04 ─────────────────
+    // ── Catalog (pulled up for enrichment + preview) - FR-UPG-04 ─────────────────
 
     /** Active catalog grouped by category, each with its products and on-hand qty. */
     public static function catalog(?int $tenantId = null): array
@@ -122,7 +122,7 @@ class UpgradeModel
         return array_merge(is_array($cat) ? $cat : [], is_array($over) ? $over : []);
     }
 
-    // ── Preview (dry-run) — FR-UPG-06 ────────────────────────────────────────────
+    // ── Preview (dry-run) - FR-UPG-06 ────────────────────────────────────────────
 
     /** Summary of everything the commit will create/change, for confirmation. */
     public static function preview(?int $tenantId = null): array
@@ -156,7 +156,7 @@ class UpgradeModel
         ];
     }
 
-    // ── Commit — the single tier='enterprise' writer (FR-TIER-04, FR-UPG-08) ─────
+    // ── Commit - the single tier='enterprise' writer (FR-TIER-04, FR-UPG-08) ─────
 
     /**
      * Atomically activate Enterprise for the current tenant. Snapshots state, backfills
@@ -184,7 +184,7 @@ class UpgradeModel
             // 1) Snapshot current state for recoverability (FR-UPG-08 / NFR-REL-03).
             self::snapshot($tenantId, 'upgrade', $data, 'Pre-commit snapshot');
 
-            // 2) Main Location — reuse if a re-upgrade left one behind (hide-don't-delete).
+            // 2) Main Location - reuse if a re-upgrade left one behind (hide-don't-delete).
             $loc = Database::fetchOne(
                 'SELECT id FROM locations WHERE tenant_id = ? AND is_main = 1 LIMIT 1',
                 [$tenantId]
@@ -231,9 +231,12 @@ class UpgradeModel
                 );
             }
 
-            // 5) Flip tier — the ONLY write of tier='enterprise' in the codebase (FR-TIER-04).
+            // 5) Flip tier - the ONLY write of tier='enterprise' in the codebase (FR-TIER-04).
+            //    Also default operating_mode to 'continuous' (FR-RECON-10, BUSINESS-DAY-MODEL.md §6):
+            //    Enterprise trades without a day gate out of the box; the tenant can still switch
+            //    back to 'daily' from Cash-up settings if they genuinely want the SMB lifecycle.
             Database::query(
-                "UPDATE tenants SET tier = 'enterprise', tier_activated_at = NOW() WHERE id = ?",
+                "UPDATE tenants SET tier = 'enterprise', tier_activated_at = NOW(), operating_mode = 'continuous' WHERE id = ?",
                 [$tenantId]
             );
 
@@ -253,13 +256,13 @@ class UpgradeModel
         }
     }
 
-    // ── Downgrade — non-destructive (FR-TIER-07/08) ──────────────────────────────
+    // ── Downgrade - non-destructive (FR-TIER-07/08) ──────────────────────────────
 
     /**
      * Enterprise→SMB. Hides enterprise data (never deletes): tier flips to 'smb' and the
      * enterprise rows (locations, stock_by_location) are retained, gated off by Tier. A
      * later re-upgrade reuses them, so nothing is re-entered (FR-TIER-07). Writes 'smb'
-     * only — never 'enterprise' (that stays the commit's exclusive right, FR-TIER-04).
+     * only - never 'enterprise' (that stays the commit's exclusive right, FR-TIER-04).
      */
     public static function downgrade(string $note = '', ?int $tenantId = null): array
     {

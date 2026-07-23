@@ -36,22 +36,22 @@ if (!function_exists('paginationHtml')) {
     {
         if ($pg['totalPages'] <= 1) return '';
         $html = '<div class="flex items-center gap-2 mt-4 text-sm">';
-        $html .= '<span class="text-slate-500">Page ' . $pg['page'] . ' of ' . $pg['totalPages']
+        $html .= '<span class="text-ink-3">Page ' . $pg['page'] . ' of ' . $pg['totalPages']
                . ' (' . number_format($pg['total']) . ' records)</span>';
         $html .= '<div class="flex gap-1 ml-auto">';
         if ($pg['page'] > 1) {
             $prev = $pg['page'] - 1;
-            $html .= "<a href=\"{$baseUrl}&page={$prev}\" class=\"px-3 py-1.5 rounded border border-slate-200 hover:bg-slate-50\">← Prev</a>";
+            $html .= "<a href=\"{$baseUrl}&page={$prev}\" class=\"px-3 py-1.5 rounded border border-line text-ink-2 hover:bg-surface-2\">← Prev</a>";
         }
         $start = max(1, $pg['page'] - 2);
         $end   = min($pg['totalPages'], $pg['page'] + 2);
         for ($i = $start; $i <= $end; $i++) {
-            $active = $i === $pg['page'] ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-200 hover:bg-slate-50';
+            $active = $i === $pg['page'] ? 'bg-primary text-primary-fg border-primary' : 'border-line text-ink-2 hover:bg-surface-2';
             $html .= "<a href=\"{$baseUrl}&page={$i}\" class=\"px-3 py-1.5 rounded border {$active}\">{$i}</a>";
         }
         if ($pg['page'] < $pg['totalPages']) {
             $next = $pg['page'] + 1;
-            $html .= "<a href=\"{$baseUrl}&page={$next}\" class=\"px-3 py-1.5 rounded border border-slate-200 hover:bg-slate-50\">Next →</a>";
+            $html .= "<a href=\"{$baseUrl}&page={$next}\" class=\"px-3 py-1.5 rounded border border-line text-ink-2 hover:bg-surface-2\">Next →</a>";
         }
         $html .= '</div></div>';
         return $html;
@@ -66,13 +66,15 @@ if (!function_exists('movementBadge')) {
     function movementBadge(string $type): string
     {
         $map = [
-            'sale'       => 'bg-red-100 text-red-700',
-            'adjustment' => 'bg-purple-100 text-purple-700',
-            'opening'    => 'bg-green-100 text-green-700',
-            'closing'    => 'bg-blue-100 text-blue-700',
-            'void'       => 'bg-amber-100 text-amber-700',
+            'sale'       => 'bg-danger-bg text-danger-fg',
+            'adjustment' => 'bg-surface-2 text-ink-2',
+            'opening'    => 'bg-success-bg text-success-fg',
+            'closing'    => 'bg-info-bg text-info-fg',
+            'void'       => 'bg-warning-bg text-warning-fg',
+            'purchase'   => 'bg-success-bg text-success-fg',
+            'return'     => 'bg-warning-bg text-warning-fg',
         ];
-        return $map[$type] ?? 'bg-slate-100 text-slate-700';
+        return $map[$type] ?? 'bg-surface-2 text-ink-2';
     }
 }
 
@@ -106,7 +108,7 @@ if (!function_exists('buildNotifications')) {
         $notices = [];
 
         // FR-RECON-10: the business-day notices below are a DAILY-mode concept. A continuous-mode
-        // (Enterprise) tenant has no open/close day, so skip them entirely — cash-up replaces them.
+        // (Enterprise) tenant has no open/close day, so skip them entirely - cash-up replaces them.
         $dailyMode = !class_exists('ReconPolicy') || !ReconPolicy::isContinuous();
 
         // FR-RECON-06: prior business days left open.
@@ -117,15 +119,18 @@ if (!function_exists('buildNotifications')) {
                 fn($d) => date('D, d M', strtotime($d['date'])),
                 array_slice($unclosedPrior, 0, 6)
             ))) . ($n > 6 ? '…' : '');
+            // unclosedPriorDays() is ordered newest-first; the oldest (last element) is the
+            // one to close first, so the action jumps straight to it instead of "today".
+            $oldest = end($unclosedPrior)['date'];
             $notices[] = [
                 'tone' => 'red', 'icon' => 'calendar', 'important' => true,
                 'title' => "{$n} earlier business day" . ($n === 1 ? '' : 's') . ' left open',
-                'body'  => "Close them to keep stock reconciliation accurate — {$days}.",
-                'action'=> ['href' => BASE_URL . '/closing_stock.php', 'label' => 'Review'],
+                'body'  => "Close them to keep stock reconciliation accurate - {$days}.",
+                'action'=> ['href' => BASE_URL . '/closing_stock.php?gate=1&date=' . $oldest, 'label' => 'Close Oldest'],
             ];
         }
 
-        // Business-day status (daily mode only — continuous tenants trade without a day).
+        // Business-day status (daily mode only - continuous tenants trade without a day).
         if ($dailyMode) {
             $dayRecord = BusinessDayModel::today();
             $dayState  = $dayRecord === null ? 'none' : $dayRecord['status'];
@@ -140,7 +145,7 @@ if (!function_exists('buildNotifications')) {
                 $notices[] = [
                     'tone' => 'green', 'icon' => 'check', 'important' => false,
                     'title' => 'Business day is open',
-                    'body'  => date('l, d M Y') . ' — sales are being recorded.',
+                    'body'  => date('l, d M Y') . ' - sales are being recorded.',
                     'action'=> ['href' => BASE_URL . '/closing_stock.php?gate=1', 'label' => 'Close Day'],
                 ];
             } else { // closed
@@ -152,7 +157,7 @@ if (!function_exists('buildNotifications')) {
             }
         }
 
-        // Low stock — important only when something is fully out of stock.
+        // Low stock - important only when something is fully out of stock.
         $low     = InventoryModel::lowStockProducts();
         $outCnt  = count(array_filter($low, fn($i) => (float)$i['quantity'] <= 0));
         $lowOnly = count($low) - $outCnt;
@@ -168,7 +173,7 @@ if (!function_exists('buildNotifications')) {
             ];
         }
 
-        // Near-expiry batches (FR-BATCH-02) — Enterprise, batch-tracked tenants only. Important
+        // Near-expiry batches (FR-BATCH-02) - Enterprise, batch-tracked tenants only. Important
         // when something is already expired. Inert for SMB (feature off → empty).
         if (class_exists('Tier') && Tier::feature('batches')) {
             $exp = BatchModel::expiring(30);
@@ -193,7 +198,7 @@ if (!function_exists('buildNotifications')) {
             $notices[] = [
                 'tone' => 'indigo', 'icon' => 'building', 'important' => false,
                 'title' => 'Your account is eligible for Enterprise',
-                'body'  => 'Unlock multi-location, purchasing, RBAC and more — set up in a few guided steps.',
+                'body'  => 'Unlock multi-location, purchasing, RBAC and more - set up in a few guided steps.',
                 'action'=> ['href' => BASE_URL . '/upgrade_enterprise.php', 'label' => 'Start upgrade'],
             ];
         }
@@ -210,7 +215,7 @@ if (!function_exists('sortLink')) {
     {
         $newDir = ($currentSort === $column && $currentDir === 'asc') ? 'desc' : 'asc';
         $arrow  = $currentSort === $column ? ($currentDir === 'asc' ? ' ↑' : ' ↓') : '';
-        return "<a href=\"{$baseUrl}&sort={$column}&dir={$newDir}\" class=\"hover:text-blue-600\">{$label}{$arrow}</a>";
+        return "<a href=\"{$baseUrl}&sort={$column}&dir={$newDir}\" class=\"hover:text-primary-strong\">{$label}{$arrow}</a>";
     }
 }
 
