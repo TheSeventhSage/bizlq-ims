@@ -24,8 +24,14 @@ class SaleModel
         $total    = (int)Database::fetchValue("SELECT COUNT(*) FROM sales s {$whereStr}", $params);
         $pg       = paginate($total, $page);
 
+        // D/C4: who bought (customer) and who recorded (operator) this sale, for the list's
+        // reference column. Both are plain LEFT JOINs -- null on either side for an
+        // anonymous/SMB sale, so the query and its result shape are unchanged when unused.
         $rows = Database::fetchAll(
-            "SELECT s.* FROM sales s
+            "SELECT s.*, cu.name AS customer_name, u.username AS created_by_username
+             FROM sales s
+             LEFT JOIN customers cu ON cu.id = s.customer_id AND cu.tenant_id = s.tenant_id
+             LEFT JOIN users u ON u.id = s.created_by AND u.tenant_id = s.tenant_id
              {$whereStr}
              ORDER BY s.created_at DESC
              LIMIT ? OFFSET ?",
@@ -37,7 +43,14 @@ class SaleModel
     public static function find(int $id, ?int $tenantId = null): ?array
     {
         $tenantId ??= Tenant::id();
-        return Database::fetchOne('SELECT * FROM sales WHERE id=? AND tenant_id=?', [$id, $tenantId]);
+        return Database::fetchOne(
+            "SELECT s.*, cu.name AS customer_name, u.username AS created_by_username
+             FROM sales s
+             LEFT JOIN customers cu ON cu.id = s.customer_id AND cu.tenant_id = s.tenant_id
+             LEFT JOIN users u ON u.id = s.created_by AND u.tenant_id = s.tenant_id
+             WHERE s.id=? AND s.tenant_id=?",
+            [$id, $tenantId]
+        );
     }
 
     public static function items(int $saleId, ?int $tenantId = null): array
@@ -191,11 +204,13 @@ class SaleModel
             $grossTotal    = round($totalRevenue + $totalTax, 2);
             $grossProfit   = round($totalRevenue - $totalCogs, 2);
 
-            // Insert sale header
+            // Insert sale header. created_by (D2) is the logged-in operator, exactly the same
+            // $_SESSION['user_id'] ?? null stamp already used by PurchaseOrderModel/TransferModel/
+            // ReturnModel -- absent in a CLI/test context, so existing tests are unaffected.
             Database::query(
-                'INSERT INTO sales (tenant_id, sale_date, revenue, discount_total, tax_total, gross_total, cogs, gross_profit, status, notes)
-                 VALUES (?,?,?,?,?,?,?,?,"completed",?)',
-                [$tenantId, $date, $totalRevenue, $totalDiscount, $totalTax, $grossTotal, $totalCogs, $grossProfit, $notes]
+                'INSERT INTO sales (tenant_id, created_by, sale_date, revenue, discount_total, tax_total, gross_total, cogs, gross_profit, status, notes)
+                 VALUES (?,?,?,?,?,?,?,?,?,"completed",?)',
+                [$tenantId, $_SESSION['user_id'] ?? null, $date, $totalRevenue, $totalDiscount, $totalTax, $grossTotal, $totalCogs, $grossProfit, $notes]
             );
             $saleId = (int)Database::lastInsertId();
 

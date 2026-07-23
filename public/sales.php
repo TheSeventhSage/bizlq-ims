@@ -138,9 +138,9 @@ if ($action === 'new') {
         <!-- FR-CUST-02/03: attribute to a customer + optional credit terms (Enterprise). -->
         <div class="grid grid-cols-2 gap-4 mb-6" x-data="{ pay: 'cash' }">
           <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">Customer <span class="text-slate-400 font-normal">(optional)</span></label>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Customer <span class="text-slate-400 font-normal">(recommended - who's this sale for?)</span></label>
             <select name="customer_id" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
-              <option value="">Walk-in / cash (no customer)</option>
+              <option value="">Walk-in customer (not attributed)</option>
               <?php foreach ($customers as $c): ?><option value="<?= $c['id'] ?>"><?= e($c['name']) ?></option><?php endforeach; ?>
             </select>
             <?php if (!$customers): ?><p class="text-xs text-slate-400 mt-1">No customers yet - <a href="<?= BASE_URL ?>/customers.php" class="text-indigo-600 hover:underline">add one</a>.</p><?php endif; ?>
@@ -421,8 +421,11 @@ if ($action === 'view' && isset($_GET['id'])) {
     <div class="max-w-2xl bg-white rounded-xl border border-slate-100 shadow-sm p-6">
       <div class="flex items-start justify-between mb-6">
         <div>
-          <h2 class="text-lg font-bold text-slate-900">Sale #<?= $sale['id'] ?></h2>
-          <p class="text-sm text-slate-500"><?= $sale['sale_date'] ?> · <?= $sale['created_at'] ?></p>
+          <h2 class="text-lg font-bold text-slate-900">Sale #<?= $sale['id'] ?><?= $sale['customer_name'] ? ' · ' . e($sale['customer_name']) : '' ?></h2>
+          <p class="text-sm text-slate-500">
+            <?= $sale['sale_date'] ?> · <?= $sale['created_at'] ?>
+            <?php if ($sale['created_by_username']): ?>· recorded by <?= e($sale['created_by_username']) ?><?php endif; ?>
+          </p>
           <?php
           if (!empty($sale['customer_id']) && Tier::feature('customers')):
               $saleCustomer = CustomerModel::find((int)$sale['customer_id']);
@@ -546,6 +549,8 @@ ob_start(); ?>
         <tr>
           <th class="text-left px-4 py-3 font-medium text-slate-600">Sale #</th>
           <th class="text-left px-4 py-3 font-medium text-slate-600">Date</th>
+          <th class="text-left px-4 py-3 font-medium text-slate-600">Customer</th>
+          <th class="text-left px-4 py-3 font-medium text-slate-600">Recorded by</th>
           <th class="text-right px-4 py-3 font-medium text-slate-600">Revenue</th>
           <th class="text-right px-4 py-3 font-medium text-slate-600">Cost</th>
           <th class="text-right px-4 py-3 font-medium text-slate-600">Gross Profit</th>
@@ -555,11 +560,13 @@ ob_start(); ?>
       </thead>
       <tbody class="divide-y divide-slate-100">
         <?php if (empty($sales)): ?>
-        <tr><td colspan="7" class="px-4 py-10 text-center text-slate-400">No sales found.</td></tr>
+        <tr><td colspan="9" class="px-4 py-10 text-center text-slate-400">No sales found.</td></tr>
         <?php else: foreach ($sales as $s): ?>
         <tr class="hover:bg-slate-50 <?= $s['status']==='cancelled'?'opacity-60':'' ?>">
           <td class="px-4 py-3 font-mono font-medium">#<?= $s['id'] ?></td>
           <td class="px-4 py-3 text-slate-600"><?= $s['sale_date'] ?></td>
+          <td class="px-4 py-3 text-slate-600"><?= $s['customer_name'] ? e($s['customer_name']) : '<span class="text-slate-300">Walk-in</span>' ?></td>
+          <td class="px-4 py-3 text-slate-600"><?= $s['created_by_username'] ? e($s['created_by_username']) : '<span class="text-slate-300">-</span>' ?></td>
           <td class="px-4 py-3 text-right font-medium"><?= money($s['revenue']) ?></td>
           <td class="px-4 py-3 text-right text-red-600"><?= money($s['cogs']) ?></td>
           <td class="px-4 py-3 text-right text-green-700 font-medium"><?= money($s['gross_profit']) ?></td>
