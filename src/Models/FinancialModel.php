@@ -8,29 +8,34 @@ class ExpenseModel
     public static function all(array $filters = [], int $page = 1, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
-        $where  = ['tenant_id = ?'];
+        $where  = ['e.tenant_id = ?'];
         $params = [$tenantId];
 
         if (!empty($filters['from'])) {
-            $where[]  = 'expense_date >= ?';
+            $where[]  = 'e.expense_date >= ?';
             $params[] = $filters['from'];
         }
         if (!empty($filters['to'])) {
-            $where[]  = 'expense_date <= ?';
+            $where[]  = 'e.expense_date <= ?';
             $params[] = $filters['to'];
         }
         if (!empty($filters['category'])) {
-            $where[]  = 'category = ?';
+            $where[]  = 'e.category = ?';
             $params[] = $filters['category'];
         }
 
         $whereStr = 'WHERE ' . implode(' AND ', $where);
-        $total    = (int)Database::fetchValue("SELECT COUNT(*) FROM expenses {$whereStr}", $params);
+        $total    = (int)Database::fetchValue("SELECT COUNT(*) FROM expenses e {$whereStr}", $params);
         $pg       = paginate($total, $page);
 
+        // F2: who recorded this expense, for the list's "Recorded by" column. A plain LEFT
+        // JOIN -- null for an expense predating this column, so nothing else changes.
         $rows = Database::fetchAll(
-            "SELECT * FROM expenses {$whereStr}
-             ORDER BY expense_date DESC, id DESC
+            "SELECT e.*, u.username AS created_by_username
+             FROM expenses e
+             LEFT JOIN users u ON u.id = e.created_by AND u.tenant_id = e.tenant_id
+             {$whereStr}
+             ORDER BY e.expense_date DESC, e.id DESC
              LIMIT ? OFFSET ?",
             array_merge($params, [$pg['perPage'], $pg['offset']])
         );
@@ -40,17 +45,43 @@ class ExpenseModel
     public static function find(int $id, ?int $tenantId = null): ?array
     {
         $tenantId ??= Tenant::id();
-        return Database::fetchOne('SELECT * FROM expenses WHERE id=? AND tenant_id=?', [$id, $tenantId]);
+        return Database::fetchOne(
+            'SELECT e.*, u.username AS created_by_username
+             FROM expenses e
+             LEFT JOIN users u ON u.id = e.created_by AND u.tenant_id = e.tenant_id
+             WHERE e.id=? AND e.tenant_id=?',
+            [$id, $tenantId]
+        );
     }
 
-    public static function create(string $category, float $amount, string $date, string $desc): int
+    /** Receipt image upload (backlog F1) -- same validation as ProductModel::uploadImage. */
+    public static function uploadReceipt(array $file): ?string
+    {
+        if ($file['error'] !== UPLOAD_ERR_OK) return null;
+        if ($file['size'] > MAX_UPLOAD_SIZE) return null;
+
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $mime  = $finfo->file($file['tmp_name']);
+        if (!in_array($mime, ALLOWED_IMAGE_TYPES)) return null;
+
+        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+        if (!in_array($ext, ALLOWED_IMAGE_EXTENSIONS)) return null;
+
+        $filename = 'receipt_' . uniqid() . '.' . $ext;
+        $dest     = UPLOAD_PATH . '/' . $filename;
+        if (!move_uploaded_file($file['tmp_name'], $dest)) return null;
+
+        return 'uploads/' . $filename;
+    }
+
+    public static function create(string $category, float $amount, string $date, string $desc, ?string $receiptPath = null): int
     {
         $tenantId = Tenant::id();
         Database::beginTransaction();
         try {
             Database::query(
-                'INSERT INTO expenses (tenant_id, category, amount, expense_date, description) VALUES (?,?,?,?,?)',
-                [$tenantId, $category, $amount, $date, $desc]
+                'INSERT INTO expenses (tenant_id, created_by, category, amount, expense_date, description, receipt_path) VALUES (?,?,?,?,?,?,?)',
+                [$tenantId, $_SESSION['user_id'] ?? null, $category, $amount, $date, $desc, $receiptPath]
             );
             $id = (int)Database::lastInsertId();
             Database::query(
@@ -67,15 +98,17 @@ class ExpenseModel
         }
     }
 
-    public static function update(int $id, string $category, float $amount, string $date, string $desc): void
+    public static function update(int $id, string $category, float $amount, string $date, string $desc, ?string $receiptPath = null): void
     {
         $tenantId = Tenant::id();
         Database::beginTransaction();
         try {
             $old = self::find($id, $tenantId);
+            // A new receipt replaces the old one; leaving it null (no re-upload) keeps
+            // whatever was already on file via COALESCE.
             Database::query(
-                'UPDATE expenses SET category=?,amount=?,expense_date=?,description=? WHERE id=? AND tenant_id=?',
-                [$category, $amount, $date, $desc, $id, $tenantId]
+                'UPDATE expenses SET category=?,amount=?,expense_date=?,description=?,receipt_path=COALESCE(?,receipt_path) WHERE id=? AND tenant_id=?',
+                [$category, $amount, $date, $desc, $receiptPath, $id, $tenantId]
             );
             // FR-RECON-08: append-only ledger - reverse the prior entry with a contra row
             // and post the corrected one, rather than mutating history in place.

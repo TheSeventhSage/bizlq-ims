@@ -17,13 +17,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!in_array($cat, ExpenseModel::CATEGORIES)) { Flash::error('Invalid category.'); redirect('expenses.php'); }
         if ($amount <= 0) { Flash::error('Amount must be greater than 0.'); redirect('expenses.php'); }
 
-        if ($postAction === 'create') {
-            ExpenseModel::create($cat, $amount, $date, $desc);
-            Flash::success('Expense recorded.');
-        } else {
-            ExpenseModel::update($id, $cat, $amount, $date, $desc);
-            Flash::success('Expense updated.');
+        // F1: an attached receipt image is optional; a bad/missing upload never blocks
+        // recording the expense itself (same tolerance as the product image upload).
+        $receiptPath    = null;
+        $receiptFailed  = false;
+        if (!empty($_FILES['receipt']['name'])) {
+            $receiptPath   = ExpenseModel::uploadReceipt($_FILES['receipt']);
+            $receiptFailed = $receiptPath === null;
         }
+
+        if ($postAction === 'create') {
+            ExpenseModel::create($cat, $amount, $date, $desc, $receiptPath);
+            $msg = 'Expense recorded.';
+        } else {
+            ExpenseModel::update($id, $cat, $amount, $date, $desc, $receiptPath);
+            $msg = 'Expense updated.';
+        }
+        // Flash holds a single message, so a receipt failure (non-fatal) takes priority
+        // over the success message -- otherwise it would silently overwrite unseen.
+        $receiptFailed
+            ? Flash::error("{$msg} Receipt upload failed (use JPG/PNG/WEBP under 2MB) - saved without it.")
+            : Flash::success($msg);
         redirect('expenses.php');
     }
 
@@ -60,7 +74,7 @@ ob_start(); ?>
   <!-- Form -->
   <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-5">
     <h2 class="text-sm font-semibold text-slate-800 mb-4"><?= $editExp ? 'Edit Expense' : 'Record Expense' ?></h2>
-    <form method="POST" class="space-y-4">
+    <form method="POST" enctype="multipart/form-data" class="space-y-4">
       <?= CSRF::field() ?>
       <input type="hidden" name="action" value="<?= $editExp ? 'update' : 'create' ?>">
       <?php if ($editExp): ?><input type="hidden" name="id" value="<?= $editExp['id'] ?>"><?php endif; ?>
@@ -88,6 +102,16 @@ ob_start(); ?>
         <label class="block text-xs font-medium text-slate-700 mb-1">Description</label>
         <textarea name="description" rows="2" maxlength="1000"
                   class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"><?= e($editExp['description'] ?? '') ?></textarea>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Receipt <span class="text-slate-400 font-normal">(optional)</span></label>
+        <?php if (!empty($editExp['receipt_path'])): ?>
+        <a href="<?= BASE_URL ?>/<?= e($editExp['receipt_path']) ?>" target="_blank" rel="noopener" class="block mb-2">
+          <img src="<?= BASE_URL ?>/<?= e($editExp['receipt_path']) ?>" class="h-16 rounded-lg border border-slate-200">
+        </a>
+        <p class="text-xs text-slate-400 mb-2">Upload a new file to replace the receipt above.</p>
+        <?php endif; ?>
+        <input type="file" name="receipt" accept=".jpg,.jpeg,.png,.webp" class="text-sm text-slate-600">
       </div>
       <div class="flex gap-2">
         <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium">
@@ -141,12 +165,14 @@ ob_start(); ?>
             <th class="text-left px-4 py-3 font-medium text-slate-600">Category</th>
             <th class="text-right px-4 py-3 font-medium text-slate-600">Amount</th>
             <th class="text-left px-4 py-3 font-medium text-slate-600">Description</th>
+            <th class="text-left px-4 py-3 font-medium text-slate-600">Receipt</th>
+            <th class="text-left px-4 py-3 font-medium text-slate-600">Recorded by</th>
             <th class="text-right px-4 py-3 font-medium text-slate-600">Actions</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
           <?php if (empty($expenses)): ?>
-          <tr><td colspan="5" class="px-4 py-10 text-center text-slate-400">No expenses found.</td></tr>
+          <tr><td colspan="7" class="px-4 py-10 text-center text-slate-400">No expenses found.</td></tr>
           <?php else: foreach ($expenses as $exp): ?>
           <tr class="hover:bg-slate-50">
             <td class="px-4 py-3 text-slate-600"><?= $exp['expense_date'] ?></td>
@@ -155,6 +181,14 @@ ob_start(); ?>
             </td>
             <td class="px-4 py-3 text-right font-medium text-red-700"><?= money($exp['amount']) ?></td>
             <td class="px-4 py-3 text-slate-500 text-xs"><?= e(mb_strimwidth($exp['description'] ?? '', 0, 50, '…')) ?></td>
+            <td class="px-4 py-3">
+              <?php if (!empty($exp['receipt_path'])): ?>
+              <a href="<?= BASE_URL ?>/<?= e($exp['receipt_path']) ?>" target="_blank" rel="noopener">
+                <img src="<?= BASE_URL ?>/<?= e($exp['receipt_path']) ?>" class="w-10 h-10 object-cover rounded-lg border border-slate-200">
+              </a>
+              <?php else: ?><span class="text-slate-300 text-xs">-</span><?php endif; ?>
+            </td>
+            <td class="px-4 py-3 text-slate-500 text-xs"><?= $exp['created_by_username'] ? e($exp['created_by_username']) : '<span class="text-slate-300">-</span>' ?></td>
             <td class="px-4 py-3 text-right">
               <a href="?edit=<?= $exp['id'] ?>" class="text-blue-600 hover:underline text-xs mr-3">Edit</a>
               <form method="POST" class="inline" onsubmit="return confirm('Delete this expense?')">
