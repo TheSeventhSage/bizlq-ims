@@ -1,10 +1,10 @@
--- 017_uom_batch_sku.sql — Phase 7: Units, batches & barcodes (FR-UOM, FR-BATCH, FR-SKU).
+-- 017_uom_batch_sku.sql - Phase 7: Units, batches & barcodes (FR-UOM, FR-BATCH, FR-SKU).
 --
 -- Enterprise-tier, and OPT-IN PER PRODUCT: a product with no alternate UoM, no batch tracking and
 -- no barcode behaves exactly as the SMB baseline (FR-*-compat / INV-1).
 --
 -- CORE INVARIANT (do not break): `inventory.quantity` and every `stock_movements` row remain in the
--- product's BASE unit, always. A UoM is a presentation/entry convenience — quantities are converted
+-- product's BASE unit, always. A UoM is a presentation/entry convenience - quantities are converted
 -- to base units at the boundary (sale/PO line) before touching stock, so the perpetual-ledger
 -- invariant (on-hand == Σ movements) and the whole FIFO/returns/VAT stack are untouched.
 --
@@ -24,7 +24,7 @@ ALTER TABLE `products` ADD COLUMN IF NOT EXISTS `is_batch_tracked` TINYINT(1) NO
 
 -- Alternate units of measure (FR-UOM-01). `factor` = how many BASE units in one of this unit
 -- (e.g. base 'piece', unit 'Carton', factor 12). The base unit itself is products.unit with an
--- implicit factor of 1 — it is NOT stored here, so a product with no rows here has no conversions.
+-- implicit factor of 1 - it is NOT stored here, so a product with no rows here has no conversions.
 CREATE TABLE IF NOT EXISTS `product_uoms` (
   `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `tenant_id`  INT UNSIGNED NOT NULL,
@@ -82,7 +82,7 @@ CREATE TABLE IF NOT EXISTS `sale_batches` (
   KEY `idx_sb_tenant` (`tenant_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- UoM presentation on a sale line (FR-UOM-01). `quantity` STAYS in base units — these columns only
+-- UoM presentation on a sale line (FR-UOM-01). `quantity` STAYS in base units - these columns only
 -- record what the operator actually typed, so a receipt can say "2 Carton @ ₦1,200" while stock,
 -- COGS, returns and the ledger all keep working in base units. factor 1 + null uom = pre-Phase-7.
 ALTER TABLE `sale_items` ADD COLUMN IF NOT EXISTS `uom_id`       INT UNSIGNED NULL AFTER `product_id`;

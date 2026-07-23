@@ -1,6 +1,6 @@
 <?php
 /**
- * Forgot password (FR-RBAC-02) — request a reset link. Anti-enumeration: always shows the
+ * Forgot password (FR-RBAC-02) - request a reset link. Anti-enumeration: always shows the
  * same confirmation whether or not the email exists. Rate-limited per IP.
  */
 require_once __DIR__ . '/../src/bootstrap.php';
@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <!DOCTYPE html>
 <html lang="en" class="h-full bg-slate-900">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Reset password — BIZLQ</title><link rel="stylesheet" href="<?= BASE_URL ?>/assets/vendor/app.css"></head>
+<title>Reset password - BIZLQ</title><link rel="stylesheet" href="<?= BASE_URL ?>/assets/vendor/app.css"></head>
 <body class="h-full flex items-center justify-center">
   <div class="w-full max-w-sm">
     <div class="text-center mb-8">

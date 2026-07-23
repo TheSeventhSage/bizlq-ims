@@ -1,12 +1,12 @@
 <?php
 /**
- * InvoiceModel — invoices/receivables and the customer-payment subledger (FR-CUST-03..04).
+ * InvoiceModel - invoices/receivables and the customer-payment subledger (FR-CUST-03..04).
  * Enterprise-tier only.
  *
  * A credit sale creates exactly one invoice for the sale total (createForSale, called inside
  * the sale transaction). Payments reduce the outstanding balance and recompute status. This
  * model NEVER writes to financial_ledger: the revenue/COGS were already recognised when the
- * sale was recorded, so an AR receipt is not new revenue — keeping the P&L reconciliation
+ * sale was recorded, so an AR receipt is not new revenue - keeping the P&L reconciliation
  * uncorrupted (INV-1).
  */
 class InvoiceModel
@@ -86,7 +86,7 @@ class InvoiceModel
     }
 
     /**
-     * Apply a payment to one invoice. **The caller MUST already own a transaction** — this is the
+     * Apply a payment to one invoice. **The caller MUST already own a transaction** - this is the
      * shared core behind recordPayment(), recordCustomerPayment() and credit-note settlement
      * (CreditNoteModel), which each need to bundle several applies into one atomic unit. PDO has
      * no nested transactions, so the transaction boundary lives in the callers, not here.
@@ -147,7 +147,7 @@ class InvoiceModel
 
     /**
      * Apply a lump payment across a customer's open invoices, oldest-due first (FR-CUST-04).
-     * The whole allocation is one transaction — it applies in full or not at all.
+     * The whole allocation is one transaction - it applies in full or not at all.
      * Returns [ok, errorOrAllocatedCount].
      */
     public static function recordCustomerPayment(int $customerId, float $amount, string $method = 'cash',
@@ -210,14 +210,14 @@ class InvoiceModel
 
     /**
      * Void the invoice tied to a voided sale (same-day void path). Refuses if any payment
-     * has already been applied — that must be unwound with a return/credit note (Phase 6),
+     * has already been applied - that must be unwound with a return/credit note (Phase 6),
      * not a silent void. Returns [ok, errorOrEmpty]. Must run inside the sale's transaction.
      */
     public static function voidForSale(int $saleId, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
         $inv = Database::fetchOne('SELECT * FROM invoices WHERE sale_id = ? AND tenant_id = ?', [$saleId, $tenantId]);
-        if (!$inv) return [true, '']; // cash sale — nothing to void
+        if (!$inv) return [true, '']; // cash sale - nothing to void
         if ($inv['status'] === 'void') return [true, ''];
         if ((float)$inv['amount_paid'] > self::EPS) {
             return [false, 'This credit sale has recorded payments; issue a return/credit note instead of voiding.'];

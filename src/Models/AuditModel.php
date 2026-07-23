@@ -1,6 +1,6 @@
 <?php
 /**
- * AuditModel — tenant-side audit log of privileged actions (FR-AUDIT-01/02). Enterprise-tier.
+ * AuditModel - tenant-side audit log of privileged actions (FR-AUDIT-01/02). Enterprise-tier.
  *
  * Records who did what, when, and the before→after state. Deliberately best-effort and
  * non-blocking: a failure to write an audit row must NEVER break the action being audited, so
@@ -11,7 +11,7 @@ class AuditModel
 {
     /**
      * Record a privileged action. $before/$after are arbitrary arrays snapshotted as JSON.
-     * Safe to call unconditionally — it no-ops for a non-Enterprise tenant (INV-1) and never throws.
+     * Safe to call unconditionally - it no-ops for a non-Enterprise tenant (INV-1) and never throws.
      */
     public static function log(string $action, ?string $entityType = null, ?int $entityId = null,
                                ?array $before = null, ?array $after = null, ?int $tenantId = null): void

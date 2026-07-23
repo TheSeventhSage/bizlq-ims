@@ -17,7 +17,7 @@ require_once __DIR__ . '/../../src/bootstrap.php';
 $results = [];
 function check(string $name, bool $ok, string $detail = ''): void {
     global $results; $results[] = compact('name','ok','detail');
-    printf("  [%s] %s%s\n", $ok ? 'PASS' : 'FAIL', $name, $detail !== '' ? "  — {$detail}" : '');
+    printf("  [%s] %s%s\n", $ok ? 'PASS' : 'FAIL', $name, $detail !== '' ? "  - {$detail}" : '');
 }
 
 $made = [];
@@ -67,7 +67,7 @@ $pidZ = makeProduct($T, $cat, 'Book', 1000, 200, 80);     // will override to ze
 TaxModel::setProductClass($pidZ, $zero);
 BusinessDayModel::openDay();
 
-echo "\n=== A: tax class resolution — product override beats category inheritance ===\n";
+echo "\n=== A: tax class resolution - product override beats category inheritance ===\n";
 check('inherited rate is 7.5', abs(TaxModel::rateForProduct($pid) - 7.5) < 0.001, 'rate=' . TaxModel::rateForProduct($pid));
 check('overridden rate is 0', abs(TaxModel::rateForProduct($pidZ) - 0) < 0.001, 'rate=' . TaxModel::rateForProduct($pidZ));
 
@@ -182,7 +182,7 @@ check('returns tax is credited back', abs($rep['returns_tax'] - $expectedReturns
 check('net output = output − returns', abs($rep['net_output_tax'] - ($rep['output_tax'] - $rep['returns_tax'])) < 0.01);
 check('net payable = net output − input', abs($rep['net_payable'] - ($rep['net_output_tax'] - $rep['input_tax'])) < 0.01);
 
-echo "\n=== L: SMB tenant unaffected — no tax, no discount, gross == revenue (FR-TAX-06) ===\n";
+echo "\n=== L: SMB tenant unaffected - no tax, no discount, gross == revenue (FR-TAX-06) ===\n";
 $S = makeTenant('smb', 'smb');
 $_SESSION['tenant_id'] = $S;
 $scat = makeCategory($S, 'Plain');

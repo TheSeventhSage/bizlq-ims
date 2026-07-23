@@ -1,6 +1,6 @@
 <?php
 /**
- * RateLimiter — simple fixed-window throttle backed by the `rate_limits` table.
+ * RateLimiter - simple fixed-window throttle backed by the `rate_limits` table.
  *
  * Complements (does not replace) the per-account login lockout in Auth: this throttles
  * by IP so an attacker can't spread attempts across many accounts, and protects the

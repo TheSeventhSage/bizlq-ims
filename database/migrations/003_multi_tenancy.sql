@@ -1,4 +1,4 @@
--- IMS Migration 003 — Multi-Tenancy
+-- IMS Migration 003 - Multi-Tenancy
 -- Converts the single-tenant v1 schema to multi-tenant with strict per-tenant
 -- isolation, preserving all existing data under a single 'default' tenant
 -- (tenant_id = 1), per SRS Section 8 (Migration Strategy).
@@ -7,7 +7,7 @@
 --     script is designed to run top-to-bottom in one shot; the NOT NULL + FK
 --     step is only safe AFTER the backfill, which this file performs inline.
 --
--- ⚠️  This migration is NOT idempotent — the ALTER TABLE ... ADD COLUMN statements
+-- ⚠️  This migration is NOT idempotent - the ALTER TABLE ... ADD COLUMN statements
 --     error if re-run because the columns already exist. Run it exactly once.
 
 SET NAMES utf8mb4;

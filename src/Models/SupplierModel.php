@@ -1,6 +1,6 @@
 <?php
 /**
- * SupplierModel — supplier master records (FR-PUR-01), tenant-scoped. Enterprise-tier only.
+ * SupplierModel - supplier master records (FR-PUR-01), tenant-scoped. Enterprise-tier only.
  */
 class SupplierModel
 {

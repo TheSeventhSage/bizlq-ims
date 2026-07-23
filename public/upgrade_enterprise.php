@@ -32,7 +32,7 @@ if (Tier::isEnterprise()) {
       <div class="mt-4 bg-white rounded-xl border border-slate-200 shadow-sm p-5" x-data="{ open:false }">
         <button @click="open=!open" class="text-xs text-slate-400 hover:text-slate-600">Return to SMB…</button>
         <div x-show="open" x-cloak class="mt-3">
-          <p class="text-xs text-slate-500 mb-3">This hides Enterprise features and returns the SMB view. <strong>Nothing is deleted</strong> — your enterprise setup is retained and restored if you upgrade again.</p>
+          <p class="text-xs text-slate-500 mb-3">This hides Enterprise features and returns the SMB view. <strong>Nothing is deleted</strong> - your enterprise setup is retained and restored if you upgrade again.</p>
           <form method="POST" onsubmit="return confirm('Return to the SMB view? Your enterprise data is kept, not deleted.');">
             <?= CSRF::field() ?>
             <button type="submit" name="action" value="downgrade" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-medium">Return to SMB</button>
@@ -156,7 +156,7 @@ ob_start(); ?>
       </div>
       <div>
         <h1 class="text-xl font-bold text-slate-900">Upgrade to Enterprise</h1>
-        <p class="text-sm text-slate-500">You'll keep running as normal — nothing changes until you confirm the final step.</p>
+        <p class="text-sm text-slate-500">You'll keep running as normal - nothing changes until you confirm the final step.</p>
       </div>
     </div>
 
@@ -217,7 +217,7 @@ ob_start(); ?>
     <?= CSRF::field() ?>
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
       <h2 class="text-base font-semibold text-slate-800">Classify your catalogue</h2>
-      <p class="text-sm text-slate-500 mt-0.5">Set enterprise attributes <strong>once per category</strong> — every product in it inherits them. Open a category to override individual products. Applied going forward; history is untouched.</p>
+      <p class="text-sm text-slate-500 mt-0.5">Set enterprise attributes <strong>once per category</strong> - every product in it inherits them. Open a category to override individual products. Applied going forward; history is untouched.</p>
     </div>
 
     <?php if (empty($catalog)): ?>
@@ -305,7 +305,7 @@ ob_start(); ?>
       <?php endforeach; ?>
     </dl>
     <div class="mt-5 p-3 rounded-lg bg-indigo-50 border border-indigo-100 text-xs text-indigo-700">
-      Historical sales and stock records stay exactly as they are — enterprise attributes apply going forward (FR-UPG-12). You can return to SMB later without losing anything.
+      Historical sales and stock records stay exactly as they are - enterprise attributes apply going forward (FR-UPG-12). You can return to SMB later without losing anything.
     </div>
   </div>
 

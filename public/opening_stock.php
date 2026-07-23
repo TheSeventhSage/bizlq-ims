@@ -74,9 +74,9 @@ if (!$gate) {
               <td class="px-4 py-3 text-slate-500"><?= e($p['unit']) ?></td>
               <td class="px-4 py-3 text-right font-mono"><?= number_format($p['current_quantity'],2) ?></td>
               <td class="px-4 py-3 text-right font-mono">
-                <?= $p['recorded_quantity'] !== null ? number_format($p['recorded_quantity'],2) : '—' ?>
+                <?= $p['recorded_quantity'] !== null ? number_format($p['recorded_quantity'],2) : '-' ?>
               </td>
-              <td class="px-4 py-3 text-slate-600"><?= e($p['notes'] ?? '') ?: '<span class="text-slate-300">—</span>' ?></td>
+              <td class="px-4 py-3 text-slate-600"><?= e($p['notes'] ?? '') ?: '<span class="text-slate-300">-</span>' ?></td>
             </tr>
             <?php endforeach; ?>
           </tbody>

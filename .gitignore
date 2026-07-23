@@ -1,4 +1,4 @@
-# Secrets — never commit the live config (DB + Paystack keys). Use config.example.php.
+# Secrets - never commit the live config (DB + Paystack keys). Use config.example.php.
 /config/config.php
 
 # Logs

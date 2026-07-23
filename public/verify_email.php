@@ -31,7 +31,7 @@ if ($row) {
 
     // Trial is now active, so they can enter the app straight away.
     $days = Plan::trialDaysLeft();
-    Flash::success('Email verified! Your free trial has started' . ($days !== null ? " — {$days} day(s) remaining." : '.'));
+    Flash::success('Email verified! Your free trial has started' . ($days !== null ? " - {$days} day(s) remaining." : '.'));
     redirect('index.php');
 }
 
@@ -43,7 +43,7 @@ http_response_code(400);
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Verification failed — BIZLQ</title>
+  <title>Verification failed - BIZLQ</title>
   <link rel="stylesheet" href="<?= BASE_URL ?>/assets/vendor/app.css">
 </head>
 <body class="h-full flex items-center justify-center">

@@ -1,6 +1,6 @@
 <?php
 /**
- * IMS Application Configuration — EXAMPLE TEMPLATE
+ * IMS Application Configuration - EXAMPLE TEMPLATE
  *
  * Copy this file to config.php and fill in your real values. config.php is
  * gitignored and must NEVER be committed (it holds DB and Paystack secrets).

@@ -1,6 +1,6 @@
 <?php
 /**
- * TenantModel — platform-level (super-admin) queries over the tenants table.
+ * TenantModel - platform-level (super-admin) queries over the tenants table.
  *
  * These are NOT tenant-scoped: the super admin operates across all tenants. They are
  * only ever reached behind SuperAdminAuth and must never be called from a tenant
@@ -35,7 +35,7 @@ class TenantModel
 
     /**
      * Paginated, searchable tenant directory with per-tenant usage metrics (FR-SA-02).
-     * Usage metrics use correlated subqueries so the whole listing is ONE round-trip —
+     * Usage metrics use correlated subqueries so the whole listing is ONE round-trip -
      * no per-tenant follow-up queries (NFR-PERF-02). Paginates at 50 per page.
      */
     public static function directory(array $filters = [], int $page = 1, int $perPage = 50): array

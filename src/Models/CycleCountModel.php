@@ -1,6 +1,6 @@
 <?php
 /**
- * CycleCountModel — standard perpetual-inventory drift correction (FR-RECON-09).
+ * CycleCountModel - standard perpetual-inventory drift correction (FR-RECON-09).
  *
  * Instead of recounting the whole catalogue every day, an operator counts a subset of
  * products at any time; each counted item that differs from the on-hand ledger balance

@@ -1,10 +1,10 @@
 <?php
 /**
- * RoleModel — tenant roles as named permission sets (FR-RBAC-04).
+ * RoleModel - tenant roles as named permission sets (FR-RBAC-04).
  *
  * Built-in system roles (Owner/Manager/Cashier/Accountant) are seeded per tenant when
  * Enterprise activates; tenants may add custom roles. Owner is all-powerful, unique and
- * non-deletable (FR-RBAC-07) — enforced here and in UserModel.
+ * non-deletable (FR-RBAC-07) - enforced here and in UserModel.
  */
 class RoleModel
 {
@@ -142,7 +142,7 @@ class RoleModel
         return [true, ''];
     }
 
-    /** Assignable roles for the Users UI (everything except Owner — Owner stays the founder). */
+    /** Assignable roles for the Users UI (everything except Owner - Owner stays the founder). */
     public static function assignable(?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();

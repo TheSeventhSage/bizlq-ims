@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><?= e($pageTitle ?? 'Super Admin') ?> — BIZLQ Super Admin</title>
+  <title><?= e($pageTitle ?? 'Super Admin') ?> - BIZLQ Super Admin</title>
   <link rel="stylesheet" href="<?= BASE_URL ?>/assets/vendor/app.css">
 </head>
 <body class="h-full flex flex-col">
 
-<!-- Top bar — dark slate with red accent, deliberately distinct from the tenant UI -->
+<!-- Top bar - dark slate with red accent, deliberately distinct from the tenant UI -->
 <header class="bg-slate-900 border-b-2 border-red-500 px-6 py-3 flex items-center gap-4 flex-shrink-0">
   <a href="<?= BASE_URL ?>/superadmin/index.php" class="flex items-center gap-2">
     <div class="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center text-white font-bold text-sm">B</div>
@@ -32,7 +32,7 @@
     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
   </svg>
-  <?= e($banner) ?> — Read Only
+  <?= e($banner) ?> - Read Only
 </div>
 <?php endif; ?>
 

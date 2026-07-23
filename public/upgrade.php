@@ -29,7 +29,7 @@ function planButton(string $card, string $level, string $color): string
     if ($curRank > $cardRank) {
         return '<div class="w-full py-3 text-center bg-slate-100 text-slate-400 font-semibold rounded-lg text-sm">Included in your plan</div>';
     }
-    $label = $curRank === $cardRank ? 'Renew — Pay with Paystack' : 'Choose ' . ucfirst($card) . ' — Pay with Paystack';
+    $label = $curRank === $cardRank ? 'Renew - Pay with Paystack' : 'Choose ' . ucfirst($card) . ' - Pay with Paystack';
     return '<form method="POST" action="' . BASE_URL . '/payments/initiate.php">'
          . CSRF::field()
          . '<input type="hidden" name="plan" value="' . $card . '">'
@@ -42,7 +42,7 @@ ob_start(); ?>
   <div class="text-center mb-8">
     <h1 class="text-2xl font-bold text-slate-900">Choose your plan</h1>
     <p class="text-sm text-slate-500 mt-1">
-      <?php if ($level === 'enterprise'): ?>You're on <strong>Enterprise</strong><?php elseif ($level === 'pro'): ?>You're on <strong>Pro</strong> — grow into Enterprise any time<?php else: ?>Start with Pro, or go straight to Enterprise<?php endif; ?>.
+      <?php if ($level === 'enterprise'): ?>You're on <strong>Enterprise</strong><?php elseif ($level === 'pro'): ?>You're on <strong>Pro</strong> - grow into Enterprise any time<?php else: ?>Start with Pro, or go straight to Enterprise<?php endif; ?>.
       <?php if (!empty($planRow['plan_expires_at']) && $level !== 'free'): ?>
         Active until <?= e(date('d M Y', strtotime($planRow['plan_expires_at']))) ?>.
       <?php endif; ?>

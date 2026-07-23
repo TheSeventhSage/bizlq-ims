@@ -1,6 +1,6 @@
 <?php
 /**
- * CreditNoteModel — non-cash refunds that offset a customer's balance (FR-RET-03).
+ * CreditNoteModel - non-cash refunds that offset a customer's balance (FR-RET-03).
  * Enterprise-tier only.
  *
  * A credit note is issued for a returned amount and immediately settled against that customer's
@@ -8,7 +8,7 @@
  * method 'credit_note'). Anything left over stays as *standing credit* on the note
  * (amount − applied_amount) and is applied automatically to their next invoice.
  *
- * Like the rest of the AR side, this never posts to financial_ledger — the revenue reversal for a
+ * Like the rest of the AR side, this never posts to financial_ledger - the revenue reversal for a
  * return is booked once by ReturnModel; settling AR is not a second economic event.
  */
 class CreditNoteModel
@@ -36,7 +36,7 @@ class CreditNoteModel
         );
         $noteId = (int)Database::lastInsertId();
 
-        // Settle against open invoices oldest-first. A remainder is fine — it stays as credit.
+        // Settle against open invoices oldest-first. A remainder is fine - it stays as credit.
         $leftover = 0.0;
         InvoiceModel::allocateInTransaction(
             $customerId, $amount, 'credit_note', $number, 'Credit note ' . $number,
@@ -50,7 +50,7 @@ class CreditNoteModel
         return $noteId;
     }
 
-    /** Standing (unapplied) credit for a customer — money the business still owes them. */
+    /** Standing (unapplied) credit for a customer - money the business still owes them. */
     public static function unappliedCredit(int $customerId, ?int $tenantId = null): float
     {
         $tenantId ??= Tenant::id();

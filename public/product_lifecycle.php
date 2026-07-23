@@ -8,7 +8,7 @@ $tenantId  = Tenant::id();
 $productId = Sanitize::int($_GET['product_id'] ?? 0);
 $products  = ProductModel::allActive();
 
-// ── State A: no product chosen — selector ────────────────────────────────────────
+// ── State A: no product chosen - selector ────────────────────────────────────────
 if (!$productId) {
     ob_start(); ?>
     <div class="max-w-lg bg-white rounded-xl border border-slate-100 shadow-sm p-6">
@@ -16,7 +16,7 @@ if (!$productId) {
       <p class="text-sm text-slate-500 mb-5">Choose a product to see its full stock and profit history.</p>
       <form method="GET" class="flex gap-2">
         <select name="product_id" required class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm">
-          <option value="">— Select a product —</option>
+          <option value="">- Select a product -</option>
           <?php foreach ($products as $p): ?>
           <option value="<?= $p['id'] ?>"><?= e($p['name']) ?></option>
           <?php endforeach; ?>
@@ -57,7 +57,7 @@ ob_start(); ?>
     <div class="text-sm text-right">
       <p class="text-slate-500">Cost <?= money($product['cost_price']) ?> · Price <?= money($product['selling_price']) ?></p>
       <p class="text-green-700 font-medium">Margin <?= $margin ?>%</p>
-      <p class="text-slate-500">First stocked: <?= $sum['firstMovement'] ? e(date('d M Y', strtotime($sum['firstMovement']))) : '—' ?></p>
+      <p class="text-slate-500">First stocked: <?= $sum['firstMovement'] ? e(date('d M Y', strtotime($sum['firstMovement']))) : '-' ?></p>
     </div>
   </div>
 </div>
@@ -105,9 +105,9 @@ ob_start(); ?>
           <td class="px-4 py-3 text-right font-mono"><?= number_format((float)$d['opening_qty'], 2) ?></td>
           <td class="px-4 py-3 text-right font-mono text-red-600"><?= number_format((float)$d['units_sold'], 2) ?></td>
           <td class="px-4 py-3 text-right font-mono"><?= number_format((float)$d['adjustments'], 2) ?></td>
-          <td class="px-4 py-3 text-right font-mono"><?= $d['closing_qty'] !== null ? number_format((float)$d['closing_qty'], 2) : '—' ?></td>
+          <td class="px-4 py-3 text-right font-mono"><?= $d['closing_qty'] !== null ? number_format((float)$d['closing_qty'], 2) : '-' ?></td>
           <td class="px-4 py-3 text-right font-mono <?= $d['variance'] === null ? 'text-slate-400' : ((float)$d['variance'] > 0 ? 'text-green-600' : ((float)$d['variance'] < 0 ? 'text-red-600' : 'text-slate-500')) ?>">
-            <?= $d['variance'] !== null ? ((float)$d['variance'] > 0 ? '+' : '') . number_format((float)$d['variance'], 2) : '—' ?>
+            <?= $d['variance'] !== null ? ((float)$d['variance'] > 0 ? '+' : '') . number_format((float)$d['variance'], 2) : '-' ?>
           </td>
         </tr>
         <?php endforeach; endif; ?>
@@ -156,4 +156,4 @@ ob_start(); ?>
 </div>
 <?php
 $content = ob_get_clean();
-renderView('', ['pageTitle' => 'Product Lifecycle — ' . $product['name'], 'content' => $content]);
+renderView('', ['pageTitle' => 'Product Lifecycle - ' . $product['name'], 'content' => $content]);

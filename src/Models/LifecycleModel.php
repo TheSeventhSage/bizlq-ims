@@ -1,6 +1,6 @@
 <?php
 /**
- * ProductLifecycleModel — per-product analytics (Pro feature). All queries take an
+ * ProductLifecycleModel - per-product analytics (Pro feature). All queries take an
  * explicit tenant id and scope every table by it.
  */
 class ProductLifecycleModel

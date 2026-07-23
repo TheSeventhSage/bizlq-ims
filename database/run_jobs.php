@@ -28,7 +28,7 @@ if (isset($opts['reconcile'])) {
     }
 }
 
-// 1) Notification sweep — enqueue digests for every Enterprise tenant that opted in.
+// 1) Notification sweep - enqueue digests for every Enterprise tenant that opted in.
 if (isset($opts['notify'])) {
     $tenants = Database::fetchAll("SELECT id FROM tenants WHERE tier = 'enterprise'");
     $enq = 0;

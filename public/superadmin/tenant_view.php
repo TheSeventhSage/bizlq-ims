@@ -195,7 +195,7 @@ switch ($page) {
         $from = date('Y-m-01'); $to = date('Y-m-d');
         $pnl  = FinancialModel::pnl($from, $to, $tid); ?>
         <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 max-w-xl">
-          <h2 class="text-sm font-semibold text-slate-800 mb-4">Profit &amp; Loss — <?= $from ?> to <?= $to ?></h2>
+          <h2 class="text-sm font-semibold text-slate-800 mb-4">Profit &amp; Loss - <?= $from ?> to <?= $to ?></h2>
           <div class="space-y-2 text-sm">
             <div class="flex justify-between py-2 border-b border-slate-100"><span class="text-slate-600">Total Revenue</span><strong class="text-green-700"><?= money($pnl['revenue']) ?></strong></div>
             <div class="flex justify-between py-2 border-b border-slate-100"><span class="text-slate-600">Total COGS</span><span class="text-red-600">(<?= money($pnl['cogs']) ?>)</span></div>
@@ -210,7 +210,7 @@ switch ($page) {
 
 $content = ob_get_clean();
 renderSuperAdmin('', [
-    'pageTitle' => $tenant['business_name'] . ' — ' . ucfirst($page),
+    'pageTitle' => $tenant['business_name'] . ' - ' . ucfirst($page),
     'content'   => $content,
     'banner'    => 'Viewing ' . $tenant['business_name'],
 ]);

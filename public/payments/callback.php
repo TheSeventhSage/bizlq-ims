@@ -1,8 +1,8 @@
 <?php
 /**
  * Paystack redirect callback. Unlike the webhook (which Paystack calls server-to-server and
- * cannot reach a localhost dev box), this runs an OUTBOUND verify to Paystack — which works
- * everywhere — and applies the payment itself via PaymentModel::markPaid (idempotent, so it's
+ * cannot reach a localhost dev box), this runs an OUTBOUND verify to Paystack - which works
+ * everywhere - and applies the payment itself via PaymentModel::markPaid (idempotent, so it's
  * safe even if the webhook also lands). No full-page reloads: if the charge is still pending,
  * a small fetch loop polls the ?ajax endpoint.
  */
@@ -46,15 +46,15 @@ function confirmPayment(string $reference): string
     return 'pending';
 }
 
-// Lightweight JSON poll endpoint (called by fetch — no page reload).
+// Lightweight JSON poll endpoint (called by fetch - no page reload).
 if (isset($_GET['ajax'])) {
     jsonResponse(['state' => confirmPayment($reference)]);
 }
 
-// Synchronous first attempt — the common case resolves immediately.
+// Synchronous first attempt - the common case resolves immediately.
 $state = confirmPayment($reference);
 if ($state === 'success') {
-    Flash::success('Payment confirmed — your ' . ucfirst(Plan::level()) . ' plan is now active. Welcome aboard!');
+    Flash::success('Payment confirmed - your ' . ucfirst(Plan::level()) . ' plan is now active. Welcome aboard!');
     redirect('index.php');
 }
 
@@ -65,7 +65,7 @@ ob_start(); ?>
   <div x-show="state === 'pending'">
     <div class="w-14 h-14 border-4 border-amber-200 border-t-amber-500 rounded-full animate-spin mx-auto mb-6"></div>
     <h1 class="text-xl font-bold text-slate-900 mb-2">Confirming your payment…</h1>
-    <p class="text-slate-600 text-sm">Checking with the payment gateway — this only takes a moment.</p>
+    <p class="text-slate-600 text-sm">Checking with the payment gateway - this only takes a moment.</p>
     <p class="text-slate-400 text-xs mt-2" x-show="tries > 3">Still working… you can safely wait on this page.</p>
     <button @click="check()" x-show="tries >= max" x-cloak class="mt-6 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-sm font-medium">Check again</button>
   </div>
@@ -73,7 +73,7 @@ ob_start(); ?>
   <div x-show="state === 'failed'" x-cloak>
     <div class="w-14 h-14 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-6"><svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></div>
     <h1 class="text-xl font-bold text-slate-900 mb-2">Payment not completed</h1>
-    <p class="text-slate-600 text-sm mb-6">The payment wasn't successful. You can try again — you won't be charged twice.</p>
+    <p class="text-slate-600 text-sm mb-6">The payment wasn't successful. You can try again - you won't be charged twice.</p>
     <div class="flex gap-3 justify-center">
       <a href="<?= BASE_URL ?>/upgrade.php" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-sm font-medium">Try again</a>
       <a href="<?= BASE_URL ?>/index.php" class="px-4 py-2 border border-slate-300 rounded-lg text-sm hover:bg-slate-50">Back to Dashboard</a>
@@ -83,7 +83,7 @@ ob_start(); ?>
   <div x-show="state === 'error'" x-cloak>
     <div class="w-14 h-14 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-6 text-2xl">⏳</div>
     <h1 class="text-xl font-bold text-slate-900 mb-2">Couldn't confirm just yet</h1>
-    <p class="text-slate-600 text-sm mb-6">We couldn't reach the payment gateway to confirm. If you completed payment, it will activate shortly — try checking again.</p>
+    <p class="text-slate-600 text-sm mb-6">We couldn't reach the payment gateway to confirm. If you completed payment, it will activate shortly - try checking again.</p>
     <div class="flex gap-3 justify-center">
       <button @click="state='pending'; tries=0; run()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-sm font-medium">Check again</button>
       <a href="<?= BASE_URL ?>/index.php" class="px-4 py-2 border border-slate-300 rounded-lg text-sm hover:bg-slate-50">Back to Dashboard</a>

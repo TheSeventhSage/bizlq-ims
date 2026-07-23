@@ -86,7 +86,7 @@ ob_start(); ?>
       <?php endif; ?>
       <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">Save</button>
     </form>
-    <p class="text-xs text-slate-400 mt-2">Base unit is <strong><?= e($product['unit']) ?></strong> — all stock is counted in this unit.</p>
+    <p class="text-xs text-slate-400 mt-2">Base unit is <strong><?= e($product['unit']) ?></strong> - all stock is counted in this unit.</p>
   </div>
 
   <!-- Alternate units -->

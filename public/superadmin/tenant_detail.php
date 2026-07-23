@@ -23,18 +23,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // ── Enterprise eligibility grant (FR-TIER-03) ────────────────────────────────
     // A super admin MAY unlock the upgrade wizard for a tenant (e.g. a negotiated
-    // deal). This sets enterprise_eligible ONLY and NEVER writes tenants.tier —
+    // deal). This sets enterprise_eligible ONLY and NEVER writes tenants.tier -
     // tier='enterprise' remains the wizard commit's sole right (FR-TIER-04 / INV-3).
     if (isset($_POST['eligible_action'])) {
         if ($_POST['eligible_action'] === 'grant') {
             Database::query('UPDATE tenants SET enterprise_eligible=1 WHERE id=?', [$tenantId]);
             SuperAdminAuth::log('enterprise_eligible_grant', $tenantId,
-                'Granted Enterprise upgrade eligibility' . ($reason !== '' ? " — {$reason}" : ''));
+                'Granted Enterprise upgrade eligibility' . ($reason !== '' ? " - {$reason}" : ''));
             Flash::success('Enterprise eligibility granted for ' . $tenant['business_name'] . '.');
         } else {
             Database::query('UPDATE tenants SET enterprise_eligible=0 WHERE id=?', [$tenantId]);
             SuperAdminAuth::log('enterprise_eligible_revoke', $tenantId,
-                'Revoked Enterprise upgrade eligibility' . ($reason !== '' ? " — {$reason}" : ''));
+                'Revoked Enterprise upgrade eligibility' . ($reason !== '' ? " - {$reason}" : ''));
             Flash::success('Enterprise eligibility revoked for ' . $tenant['business_name'] . '.');
         }
         redirect('superadmin/tenant_detail.php?id=' . $tenantId);
@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             [$expiry ?: null, $tenantId]
         );
         SuperAdminAuth::log('override_grant', $tenantId,
-            'Granted Pro' . ($expiry ? " until {$expiry}" : ' (no expiry)') . ($reason !== '' ? " — {$reason}" : ''));
+            'Granted Pro' . ($expiry ? " until {$expiry}" : ' (no expiry)') . ($reason !== '' ? " - {$reason}" : ''));
         Flash::success('Pro override granted for ' . $tenant['business_name'] . '.');
     } elseif ($action === 'revoke') {
         Database::query(
@@ -56,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             [$tenantId]
         );
         SuperAdminAuth::log('override_revoke', $tenantId,
-            'Reverted to Free' . ($reason !== '' ? " — {$reason}" : ''));
+            'Reverted to Free' . ($reason !== '' ? " - {$reason}" : ''));
         Flash::success('Reverted ' . $tenant['business_name'] . ' to Free.');
     } else {
         Flash::error('Unknown override action.');
@@ -104,7 +104,7 @@ ob_start(); ?>
       </div>
     </div>
 
-    <!-- Override toggle (FR-SA-04/05) — confirmation + optional reason note -->
+    <!-- Override toggle (FR-SA-04/05) - confirmation + optional reason note -->
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
       <h3 class="text-sm font-semibold text-slate-800 mb-1">Manual Pro Override</h3>
       <p class="text-xs text-slate-400 mb-4">Independent of any Paystack payment. Every change is logged.</p>
@@ -112,7 +112,7 @@ ob_start(); ?>
         <?= CSRF::field() ?>
         <input type="hidden" name="tenant_id" value="<?= $tenant['id'] ?>">
         <div>
-          <label class="block text-xs font-medium text-slate-700 mb-1">Expiry date (optional — blank = no expiry)</label>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Expiry date (optional - blank = no expiry)</label>
           <input type="date" name="expiry_date" value="<?= e($tenant['plan_expires_at'] ? date('Y-m-d', strtotime($tenant['plan_expires_at'])) : '') ?>"
                  class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
         </div>
@@ -130,10 +130,10 @@ ob_start(); ?>
       </form>
     </div>
 
-    <!-- Enterprise tier & eligibility (FR-TIER-02/03) — sets eligibility only, never tier -->
+    <!-- Enterprise tier & eligibility (FR-TIER-02/03) - sets eligibility only, never tier -->
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
       <h3 class="text-sm font-semibold text-slate-800 mb-1">Enterprise Tier</h3>
-      <p class="text-xs text-slate-400 mb-4">Independent of plan. Granting eligibility only unlocks the tenant's upgrade wizard — it never activates Enterprise (that's the wizard's job).</p>
+      <p class="text-xs text-slate-400 mb-4">Independent of plan. Granting eligibility only unlocks the tenant's upgrade wizard - it never activates Enterprise (that's the wizard's job).</p>
       <div class="space-y-2 text-sm mb-4">
         <div class="flex justify-between"><span class="text-slate-500">Tier</span>
           <span class="font-semibold <?= $isEnt ? 'text-indigo-700' : 'text-slate-700' ?>"><?= $isEnt ? 'Enterprise' : 'SMB' ?></span></div>
@@ -201,7 +201,7 @@ ob_start(); ?>
             <td class="px-4 py-3 font-mono text-xs text-slate-600"><?= e($p['reference']) ?></td>
             <td class="px-4 py-3 text-right font-medium"><?= money($p['amount']) ?></td>
             <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-xs font-medium <?= $sc ?>"><?= ucfirst($p['status']) ?></span></td>
-            <td class="px-4 py-3 text-slate-500"><?= $p['paid_at'] ? e($p['paid_at']) : '—' ?></td>
+            <td class="px-4 py-3 text-slate-500"><?= $p['paid_at'] ? e($p['paid_at']) : '-' ?></td>
             <td class="px-4 py-3 text-slate-500"><?= e($p['created_at']) ?></td>
           </tr>
           <?php endforeach; endif; ?>
@@ -212,4 +212,4 @@ ob_start(); ?>
 </div>
 <?php
 $content = ob_get_clean();
-renderSuperAdmin('', ['pageTitle' => 'Tenant — ' . $tenant['business_name'], 'content' => $content]);
+renderSuperAdmin('', ['pageTitle' => 'Tenant - ' . $tenant['business_name'], 'content' => $content]);

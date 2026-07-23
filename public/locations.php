@@ -1,5 +1,5 @@
 <?php
-/** Locations — warehouses/stores + per-location stock (FR-LOC-01/02). Enterprise; 'locations.manage'. */
+/** Locations - warehouses/stores + per-location stock (FR-LOC-01/02). Enterprise; 'locations.manage'. */
 require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();

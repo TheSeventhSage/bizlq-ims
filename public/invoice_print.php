@@ -2,7 +2,7 @@
 /**
  * Printable invoice / receipt (FR-CUST-05). A clean, self-contained page the browser can
  * "Save as PDF" (window.print), and which MAY be emailed to the customer. Enterprise;
- * requires 'customers.manage'. A true server-side PDF library is a Phase 10 polish — the
+ * requires 'customers.manage'. A true server-side PDF library is a Phase 10 polish - the
  * browser's print-to-PDF covers the requirement without adding a dependency.
  */
 require_once __DIR__ . '/../src/bootstrap.php';
@@ -98,7 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'email
     } else {
         $sent = Mailer::sendInvoice($inv['customer_email'], $inv['customer_name'], $inv['invoice_number'], $business, $body);
         $sent ? Flash::success('Invoice emailed to ' . $inv['customer_email'] . '.')
-              : Flash::error('Could not send the email — check the mail settings (logged).');
+              : Flash::error('Could not send the email - check the mail settings (logged).');
     }
     redirect('invoice_print.php?id=' . $inv['id']);
 }
@@ -109,7 +109,7 @@ $flash = Flash::get();
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= e($inv['invoice_number']) ?> — <?= e($business) ?></title>
+<title><?= e($inv['invoice_number']) ?> - <?= e($business) ?></title>
 <style>
   body{margin:0;background:#f8fafc}
   .toolbar{max-width:680px;margin:16px auto;display:flex;gap:8px;justify-content:flex-end;padding:0 24px}

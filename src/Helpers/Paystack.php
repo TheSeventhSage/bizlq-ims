@@ -1,6 +1,6 @@
 <?php
 /**
- * Paystack — thin wrapper over the Paystack REST API.
+ * Paystack - thin wrapper over the Paystack REST API.
  *
  * Card data never touches this server: initialize() returns a hosted checkout URL
  * the browser is redirected to (FR-PAY-02). Plan activation happens only via the

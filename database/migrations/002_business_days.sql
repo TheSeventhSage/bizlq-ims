@@ -1,4 +1,4 @@
--- IMS Migration 002 — Business Day Lifecycle
+-- IMS Migration 002 - Business Day Lifecycle
 -- Adds the business_days table and edit-reason columns to closing_stock_records.
 
 CREATE TABLE IF NOT EXISTS `business_days` (

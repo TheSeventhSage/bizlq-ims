@@ -1,10 +1,10 @@
 <?php
 /**
- * BarcodeModel — SKU/barcode identifiers and scan resolution (FR-SKU-01/02).
+ * BarcodeModel - SKU/barcode identifiers and scan resolution (FR-SKU-01/02).
  * Enterprise-tier, opt-in per product.
  *
  * A barcode MAY carry a `uom_id`, so scanning the carton barcode sells a carton while the
- * bottle barcode sells a bottle — resolve() reports which unit was scanned and the caller
+ * bottle barcode sells a bottle - resolve() reports which unit was scanned and the caller
  * converts to base units through UomModel as usual.
  */
 class BarcodeModel

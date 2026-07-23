@@ -1,7 +1,7 @@
--- 013_purchasing.sql — Phase 3: Purchasing & suppliers (FR-PUR).
+-- 013_purchasing.sql - Phase 3: Purchasing & suppliers (FR-PUR).
 --
 -- Enterprise-tier module: suppliers, purchase orders, goods-received notes (GRN), and cost
--- lots for FIFO COGS. Additive & tier-gated (INV-1) — SMB tenants never touch these tables and
+-- lots for FIFO COGS. Additive & tier-gated (INV-1) - SMB tenants never touch these tables and
 -- their sales keep using static product cost. Idempotent.
 
 -- Typed stock-in movement for goods received (FR-PUR-03). Repeatable MODIFY.

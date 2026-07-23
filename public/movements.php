@@ -103,7 +103,7 @@ ob_start(); ?>
           <td class="px-4 py-3 text-xs">
             <?php if ($m['movement_type'] === 'sale' && $m['reference_id']): ?>
             <a href="<?= BASE_URL ?>/sales.php?action=view&id=<?= (int)$m['reference_id'] ?>" class="text-blue-600 hover:underline">Sale #<?= (int)$m['reference_id'] ?></a>
-            <?php else: ?><span class="text-slate-300">—</span><?php endif; ?>
+            <?php else: ?><span class="text-slate-300">-</span><?php endif; ?>
           </td>
           <td class="px-4 py-3 text-slate-600 text-xs">
             <?php if ($parsed['reason']): ?>

@@ -1,4 +1,4 @@
--- 014_transfers.sql — Phase 4: Multi-location & transfers (FR-LOC-03).
+-- 014_transfers.sql - Phase 4: Multi-location & transfers (FR-LOC-03).
 --
 -- `locations` and `stock_by_location` already exist (migration 010). This adds the transfer
 -- audit record. Model: the Main Location holds the balancing remainder (its on-hand = the

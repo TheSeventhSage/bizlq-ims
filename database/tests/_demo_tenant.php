@@ -1,6 +1,6 @@
 <?php
 /**
- * Demo tenant seeder — a disposable, ready-to-click account for front-end testing.
+ * Demo tenant seeder - a disposable, ready-to-click account for front-end testing.
  *
  *   php database/tests/_demo_tenant.php create    # (re)create, prints login + tenant id
  *   php database/tests/_demo_tenant.php destroy   # remove it and all its data

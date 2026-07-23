@@ -1,17 +1,17 @@
 <?php
 /**
- * ReconPolicy — the single source of truth for a tenant's reconciliation operating model
+ * ReconPolicy - the single source of truth for a tenant's reconciliation operating model
  * (FR-RECON-10/11). See docs/BUSINESS-DAY-MODEL.md.
  *
  * Two modes, chosen per tenant (`tenants.operating_mode`):
  *
- *   'daily'      — the SMB default. The existing open→trade→count→close lifecycle: sales require an
+ *   'daily'      - the SMB default. The existing open→trade→count→close lifecycle: sales require an
  *                  open business day, and a sale can't be voided once *today's* day is closed. This
  *                  is byte-identical to pre-Phase-8 behaviour (INV-1).
  *
- *   'continuous' — Enterprise only. Trading is never blocked by a day. Backdated mutation (void,
+ *   'continuous' - Enterprise only. Trading is never blocked by a day. Backdated mutation (void,
  *                  return, adjustment) is instead frozen by a tenant-level `period_lock_date`
- *                  (FR-RECON-11) — the period-lock replaces the closed-day guard.
+ *                  (FR-RECON-11) - the period-lock replaces the closed-day guard.
  *
  * Every existing caller keeps working: a 'daily' tenant gets exactly the old answers, funnelled
  * through here so there is one place that knows the rule. SMB tenants are always 'daily'.
@@ -80,7 +80,7 @@ class ReconPolicy
             $lock = self::periodLockDate($tenantId);
             return $lock !== null && $date <= $lock;
         }
-        // Daily: the original guard — only relevant for today's (open) day being closed.
+        // Daily: the original guard - only relevant for today's (open) day being closed.
         return BusinessDayModel::isClosed($tenantId);
     }
 

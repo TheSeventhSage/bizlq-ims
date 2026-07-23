@@ -189,7 +189,7 @@ ob_start(); ?>
       <p class="text-xs text-amber-700">Capital tied up in dead stock</p>
       <p class="text-lg font-bold text-amber-800"><?= money($deadValue) ?></p>
     </div>
-    <?php if (empty($deadStock)): ?><p class="text-sm text-slate-400">No dead stock — every stocked product sold in this period.</p><?php else: ?>
+    <?php if (empty($deadStock)): ?><p class="text-sm text-slate-400">No dead stock - every stocked product sold in this period.</p><?php else: ?>
     <div class="overflow-x-auto">
       <table class="w-full text-sm">
         <thead class="border-b border-slate-200"><tr>

@@ -1,4 +1,4 @@
--- IMS Migration 005 — Super Admin
+-- IMS Migration 005 - Super Admin
 -- Platform-level accounts, fully separate from tenant users (different table,
 -- different session cookie, no tenant_id), plus an audit log of every super-admin
 -- action (overrides + read-only tenant data views), per FR-SA-01/06.
@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS `super_admin_audit_log` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- First super admin (FR-SA-01 / Migration Step 8): created via direct SQL, never a UI.
--- The hash below is bcrypt for the password 'ChangeMe!Admin2026' — CHANGE IT immediately
+-- The hash below is bcrypt for the password 'ChangeMe!Admin2026' - CHANGE IT immediately
 -- after first login. To generate your own offline:
 --   php -r "echo password_hash('YOUR_PASSWORD', PASSWORD_BCRYPT);"
 INSERT INTO `super_admins` (`username`, `password_hash`) VALUES

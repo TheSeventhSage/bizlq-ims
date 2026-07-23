@@ -1,10 +1,10 @@
 <?php
 /**
- * SuperAdminAuth — authentication for platform super admins.
+ * SuperAdminAuth - authentication for platform super admins.
  *
  * Deliberately a separate auth domain from tenant Auth (NFR-SEC-03):
  *   - distinct session cookie name (IMS_SUPERADMIN_SESSION),
- *   - stores ONLY $_SESSION['super_admin_id'] — never touches $_SESSION['user_id']
+ *   - stores ONLY $_SESSION['super_admin_id'] - never touches $_SESSION['user_id']
  *     or $_SESSION['tenant_id'], so the two contexts can never be confused,
  *   - require() redirects to the super-admin login, not the tenant login.
  *

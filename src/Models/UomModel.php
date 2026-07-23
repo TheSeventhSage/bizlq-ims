@@ -1,6 +1,6 @@
 <?php
 /**
- * UomModel — units of measure & conversions (FR-UOM-01). Enterprise-tier, opt-in per product.
+ * UomModel - units of measure & conversions (FR-UOM-01). Enterprise-tier, opt-in per product.
  *
  * THE ONE RULE: stock is ALWAYS stored in the product's BASE unit (`products.unit`). An alternate
  * UoM is an entry/display convenience with a `factor` = how many base units it contains
@@ -12,7 +12,7 @@
  */
 class UomModel
 {
-    /** Alternate units defined for a product (the base unit is not stored — it is implicit). */
+    /** Alternate units defined for a product (the base unit is not stored - it is implicit). */
     public static function forProduct(int $productId, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
@@ -30,7 +30,7 @@ class UomModel
 
     /**
      * Resolve a UoM choice to its conversion factor. Returns 1.0 for "no UoM" (the base unit),
-     * for an unknown id, or when the feature is off — so an un-configured caller always gets
+     * for an unknown id, or when the feature is off - so an un-configured caller always gets
      * base-unit behaviour (INV-1).
      */
     public static function factor(?int $uomId, int $productId, ?int $tenantId = null): float
@@ -74,7 +74,7 @@ class UomModel
     }
 
     /**
-     * Delete a UoM. Refuses if any sale or PO line already used it — those lines record the factor
+     * Delete a UoM. Refuses if any sale or PO line already used it - those lines record the factor
      * they were priced at, and the row is still referenced for display (protect history).
      */
     public static function delete(int $id, ?int $tenantId = null): array

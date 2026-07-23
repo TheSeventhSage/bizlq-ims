@@ -1,5 +1,5 @@
 <?php
-/** Suppliers — supplier master (FR-PUR-01). Enterprise-tier; requires 'purchasing.manage'. */
+/** Suppliers - supplier master (FR-PUR-01). Enterprise-tier; requires 'purchasing.manage'. */
 require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
@@ -61,8 +61,8 @@ ob_start(); ?>
         <?php else: foreach ($suppliers as $s): ?>
         <tr>
           <td class="px-4 py-3"><div class="font-medium text-slate-900"><?= e($s['name']) ?></div><div class="text-xs text-slate-400"><?= e($s['email'] ?? '') ?></div></td>
-          <td class="px-4 py-3 text-slate-600"><?= e($s['contact_name'] ?? '—') ?><?= $s['phone'] ? '<div class="text-xs text-slate-400">'.e($s['phone']).'</div>' : '' ?></td>
-          <td class="px-4 py-3 text-slate-600"><?= e($s['terms'] ?? '—') ?></td>
+          <td class="px-4 py-3 text-slate-600"><?= e($s['contact_name'] ?? '-') ?><?= $s['phone'] ? '<div class="text-xs text-slate-400">'.e($s['phone']).'</div>' : '' ?></td>
+          <td class="px-4 py-3 text-slate-600"><?= e($s['terms'] ?? '-') ?></td>
           <td class="px-4 py-3 text-slate-600"><?= (int)$s['po_count'] ?></td>
           <td class="px-4 py-3"><span class="inline-flex px-2 py-0.5 rounded text-xs font-medium <?= $s['is_active'] ? 'bg-green-100 text-green-700' : 'bg-slate-200 text-slate-600' ?>"><?= $s['is_active'] ? 'Active' : 'Inactive' ?></span></td>
           <td class="px-4 py-3 text-right">

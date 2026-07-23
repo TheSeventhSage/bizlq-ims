@@ -75,7 +75,7 @@ ob_start(); ?>
           <td class="px-4 py-3 font-medium text-slate-900"><?= e($t['product_name']) ?></td>
           <td class="px-4 py-3 text-slate-700"><?= e($t['from_name']) ?> <span class="text-slate-400">→</span> <?= e($t['to_name']) ?></td>
           <td class="px-4 py-3 text-right font-mono"><?= number_format($t['quantity'], 2) ?> <span class="text-xs text-slate-400"><?= e($t['unit']) ?></span></td>
-          <td class="px-4 py-3 text-slate-500"><?= e($t['note'] ?? '') ?: '—' ?></td>
+          <td class="px-4 py-3 text-slate-500"><?= e($t['note'] ?? '') ?: '-' ?></td>
         </tr>
         <?php endforeach; endif; ?>
       </tbody>

@@ -1,8 +1,8 @@
-# BIZLQ / IMS — Engineering Roadmap (Fixes-First → Enterprise)
+# BIZLQ / IMS - Engineering Roadmap (Fixes-First → Enterprise)
 
 **One system, two tiers.** BIZLQ runs a single multi-tenant codebase that serves both
-**SMB** and **Enterprise** businesses. `tier` (SMB/Enterprise — the *shape* of the business)
-and `plan` (free/trial/pro — the *billing* state) are **independent axes**. This roadmap
+**SMB** and **Enterprise** businesses. `tier` (SMB/Enterprise - the *shape* of the business)
+and `plan` (free/trial/pro - the *billing* state) are **independent axes**. This roadmap
 sequences (A) the foundation fixes that must land **before** any enterprise work, then
 (B) the enterprise build in strict dependency order.
 
@@ -12,26 +12,26 @@ Every `FR-*` / `NFR-*` reference is specified in **[SRS-ENTERPRISE.md](SRS-ENTER
 
 ## Governing invariants (do not violate in any phase)
 
-- **INV-1 — Additive & non-blocking.** Every enterprise column is nullable/defaulted; every
+- **INV-1 - Additive & non-blocking.** Every enterprise column is nullable/defaulted; every
   enterprise table is optional. An SMB row is fully valid with none of them. *The absence of
   an enterprise feature must never block or complicate the SMB experience.*
-- **INV-2 — Smooth reconciliation.** SMB→Enterprise is **progressive enrichment + a
+- **INV-2 - Smooth reconciliation.** SMB→Enterprise is **progressive enrichment + a
   non-destructive backfill**, committed atomically with a pre-commit snapshot. Downgrade
   **hides, never deletes**, so re-upgrade is instant.
-- **INV-3 — Controlled tier writes.** `tier='enterprise'` is written **only** by the upgrade
+- **INV-3 - Controlled tier writes.** `tier='enterprise'` is written **only** by the upgrade
   wizard's atomic commit. `enterprise_eligible` is unlocked either by self-serve qualification
-  or by a super-admin grant (negotiated deals) — the grant *unlocks the wizard*, it does not
+  or by a super-admin grant (negotiated deals) - the grant *unlocks the wizard*, it does not
   flip the tier. (Mirrors the existing two-writer rule for `plan='pro'`.)
 
 ---
 
-## Phase 0 — Foundation fixes (BLOCKING — do before any enterprise work)
+## Phase 0 - Foundation fixes (BLOCKING - do before any enterprise work)
 
 **Why first:** every enterprise layer (multi-location, batches, cash-up, forecasting,
 invoicing) builds on the core stock and reconciliation numbers. If those are wrong, racy, or
 imprecise, every layer above inherits the error. Lock the base.
 
-### 0.1 Reconciliation integrity — *see Appendix A for the systemic analysis*
+### 0.1 Reconciliation integrity - *see Appendix A for the systemic analysis*
 | Fix | Gap (App. A) | Requirement |
 |---|---|---|
 | Opening sets `inventory.quantity` | #1 | FR-RECON-01 |
@@ -40,17 +40,17 @@ imprecise, every layer above inherits the error. Lock the base.
 | Backdated-sale guard | #4 | FR-RECON-04 |
 | Concurrency: `SELECT … FOR UPDATE` + delta close | #5 | FR-RECON-05 |
 | Unclosed-day discipline nudge | #6 | FR-RECON-06 |
-| Append-only ledger (reversing entries, never DELETE) | — | FR-RECON-08 |
-| Daily full-count optional; cycle counts post adjustments | — | FR-RECON-09 |
+| Append-only ledger (reversing entries, never DELETE) | - | FR-RECON-08 |
+| Daily full-count optional; cycle counts post adjustments | - | FR-RECON-09 |
 
 > Detailed, ordered execution plan for this sub-phase: **[PHASE-0-INTEGRITY.md](PHASE-0-INTEGRITY.md)**.
 
 ### 0.2 Safety net (prerequisites for a large build)
-- **Automated tests + CI** — models (tenant scoping, sale/void math, webhook idempotency,
+- **Automated tests + CI** - models (tenant scoping, sale/void math, webhook idempotency,
   plan/trial logic) + happy-path e2e; run on every push. *Lock current behaviour before change.*
-- **Migration runner** — a `schema_migrations` tracker so the many enterprise migrations are
+- **Migration runner** - a `schema_migrations` tracker so the many enterprise migrations are
   ordered, idempotent, and rollback-able.
-- **Money as integer minor units (kobo)** end-to-end — do this **before** invoicing, tax, and
+- **Money as integer minor units (kobo)** end-to-end - do this **before** invoicing, tax, and
   multi-currency compound the existing float math.
 
 **Exit criteria:** green CI · reconciliation report balances on a seeded day · migrations
@@ -58,7 +58,7 @@ idempotent · no float arithmetic in `SaleModel`/`FinancialModel`.
 
 ---
 
-## Phase 1 — Tier foundation & upgrade wizard  → FR-TIER, FR-UPG
+## Phase 1 - Tier foundation & upgrade wizard  → FR-TIER, FR-UPG
 The axis and engine everything else plugs into.
 - `tenants.tier` (`smb`|`enterprise`), `tenants.enterprise_eligible`, `upgrade_sessions`,
   `tier_snapshots` (for hide-don't-delete).
@@ -69,34 +69,34 @@ The axis and engine everything else plugs into.
 - Super-admin grant of `enterprise_eligible` (negotiated deals).
 - Downgrade = snapshot + hide.
 
-## Phase 2 — Identity, users & RBAC  → FR-RBAC, NFR-SEC
+## Phase 2 - Identity, users & RBAC  → FR-RBAC, NFR-SEC
 Prerequisite for approvals, `created_by` audit, and per-location permissions.
 - Multi-user per tenant; **email login**, password reset, 2FA.
 - Roles & permissions (owner/manager/cashier/accountant + custom); enforced checks.
 - **Reconciliation:** the existing single `tenant_admin` becomes **Owner** with full perms.
 
-## Phase 3 — Purchasing & suppliers  → FR-PUR
+## Phase 3 - Purchasing & suppliers  → FR-PUR
 Biggest product gap; feeds cost lots for accurate COGS.
 - Supplier master, purchase orders, goods-received (GRN) → **typed** stock-in with cost lots
   and landed cost.
 - **Reconciliation:** historical untyped restock adjustments → attributed to **Legacy Supplier**.
 
-## Phase 4 — Multi-location & transfers  → FR-LOC
+## Phase 4 - Multi-location & transfers  → FR-LOC
 Depends on RBAC (per-location perms) and Phase 0 (per-location ledger correctness).
 - Locations, per-location inventory (`stock_by_location`), transfers with in-transit state.
 - **Reconciliation:** all existing inventory assigned to **Main Location**; quantities preserved.
 
-## Phase 5 — Customers, receivables & invoicing  → FR-CUST
+## Phase 5 - Customers, receivables & invoicing  → FR-CUST
 - Customers, credit sales, outstanding balances, invoices/receipts (PDF + email).
 
-## Phase 6 — Returns, tax & discounts  → FR-RET, FR-TAX
+## Phase 6 - Returns, tax & discounts  → FR-RET, FR-TAX
 - Returns/refunds distinct from same-day void (restock + ledger reversal).
 - VAT/tax classes per product/category; line discounts.
 
-## Phase 7 — Units, batches & barcodes  → FR-UOM, FR-BATCH, FR-SKU
+## Phase 7 - Units, batches & barcodes  → FR-UOM, FR-BATCH, FR-SKU
 - UoM conversions (carton↔piece); batch + expiry tracking; SKU/barcode + scan.
 
-## Phase 8 — Cash-up & variance approval  → FR-CASH, FR-RECON-10/11
+## Phase 8 - Cash-up & variance approval  → FR-CASH, FR-RECON-10/11
 Depends on RBAC (sign-off) and Phase 0 (trustworthy numbers).
 - **Enterprise operating model** (decided 2026-07-15, see `docs/BUSINESS-DAY-MODEL.md`): Enterprise
   tenants may run **continuous mode** (sales never gated by an open day) with a **period lock**
@@ -104,12 +104,12 @@ Depends on RBAC (sign-off) and Phase 0 (trustworthy numbers).
 - Cash-up (expected cash = cash sales + cash receipts − cash refunds vs counted drawer, variance).
 - Variance-approval workflow (manager `cash.approve` sign-off + audit) for large discrepancies.
 
-## Phase 9 — Analytics, forecasting & platform  → FR-ANALYTICS, FR-AUDIT, FR-NOTIF, FR-API
+## Phase 9 - Analytics, forecasting & platform  → FR-ANALYTICS, FR-AUDIT, FR-NOTIF, FR-API
 - Reorder suggestions / auto-draft POs; demand forecasting; VAT + accounting export.
 - Tenant-side audit log; notifications (low-stock, trial-ending, receipts) via async mail
   queue; public API.
 
-## Phase 10 — Production polish  → NFR-*
+## Phase 10 - Production polish  → NFR-*
 - Tailwind **build** (replace Play CDN); CSP **nonce** refactor (drop `unsafe-inline`);
   self-host Chart.js.
 - Async email + a scheduled `Paystack::verify` reconciliation sweep for missed webhooks;
@@ -133,7 +133,7 @@ Phases 3–8 ──→ Phase 9 (analytics/platform) ──→ Phase 10 (polish)
 
 ---
 
-## Appendix A — Systemic model: the business-day → sales → stock lifecycle
+## Appendix A - Systemic model: the business-day → sales → stock lifecycle
 
 ### How it currently flows
 
@@ -161,7 +161,7 @@ Phases 3–8 ──→ Phase 9 (analytics/platform) ──→ Phase 10 (polish)
 ```
 
 The **single source of truth for on-hand stock is `inventory.quantity`**, mutated only by
-three writers — sales (deduct), manual adjustments (`InventoryModel::adjust`), and the closing
+three writers - sales (deduct), manual adjustments (`InventoryModel::adjust`), and the closing
 sync. `stock_movements` is the append-only audit ledger behind it.
 
 ### Integrity gaps (correctness issues in the *couplings*)

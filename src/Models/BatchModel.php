@@ -1,6 +1,6 @@
 <?php
 /**
- * BatchModel — batch/lot tracking with expiry (FR-BATCH-01/02). Enterprise-tier, opt-in per
+ * BatchModel - batch/lot tracking with expiry (FR-BATCH-01/02). Enterprise-tier, opt-in per
  * product (`products.is_batch_tracked`).
  *
  * This is a parallel subledger that mirrors CostLotModel, but consumed **FEFO** (first-expiry-
@@ -12,7 +12,7 @@
  *
  * INVARIANT (tested): for a batch-tracked product, Σ(batches.quantity_remaining) == on-hand.
  * Stock that pre-dates batch tracking has no batch, so consumeFefo tolerates a shortfall rather
- * than blocking a sale — it never fabricates stock and never blocks the hot path.
+ * than blocking a sale - it never fabricates stock and never blocks the hot path.
  */
 class BatchModel
 {
@@ -43,7 +43,7 @@ class BatchModel
     }
 
     /**
-     * Consume $qty of a product FEFO. MUST run inside the caller's transaction — it row-locks the
+     * Consume $qty of a product FEFO. MUST run inside the caller's transaction - it row-locks the
      * batches (FOR UPDATE). Records allocations in `sale_batches`. Returns the quantity actually
      * drawn from batches; any shortfall (stock older than batch tracking) is simply not allocated,
      * so a sale is never blocked by missing batch history.
@@ -97,7 +97,7 @@ class BatchModel
     /**
      * Return $qty of a sale line's stock to the batches it came from (FR-RET-02), newest
      * allocation first. Must run inside the return's transaction. Returns the quantity restored;
-     * any excess (line had no batch allocation) is left to the caller — the plain stock movement
+     * any excess (line had no batch allocation) is left to the caller - the plain stock movement
      * has already put it back on hand.
      */
     public static function restoreForSaleItem(int $saleItemId, float $qty, ?int $tenantId = null): float

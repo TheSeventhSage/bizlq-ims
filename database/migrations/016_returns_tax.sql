@@ -1,11 +1,11 @@
--- 016_returns_tax.sql — Phase 6: Returns, tax & discounts (FR-RET, FR-TAX).
+-- 016_returns_tax.sql - Phase 6: Returns, tax & discounts (FR-RET, FR-TAX).
 --
 -- Enterprise-tier module. Additive & tier-gated (INV-1): every new column defaults to 0/NULL,
--- so with no tax class configured a sale computes exactly as it does today —
+-- so with no tax class configured a sale computes exactly as it does today -
 -- line_revenue = qty × price, zero tax, zero discount (FR-TAX-06). Idempotent.
 --
 -- ACCOUNTING NOTE: `sales.revenue` / `sale_items.line_revenue` remain NET (of both discount and
--- tax) — VAT is collected for the tax authority, it is not revenue. `gross_total` (= revenue +
+-- tax) - VAT is collected for the tax authority, it is not revenue. `gross_total` (= revenue +
 -- tax_total) is what the customer actually pays and what a credit-sale invoice is raised for.
 -- With no tax class, tax_total = 0 so gross_total == revenue and nothing changes for SMB.
 

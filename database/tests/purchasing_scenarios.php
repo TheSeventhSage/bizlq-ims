@@ -17,7 +17,7 @@ $TODAY = date('Y-m-d');
 $results = [];
 function check(string $name, bool $ok, string $detail = ''): void {
     global $results; $results[] = compact('name','ok','detail');
-    printf("  [%s] %s%s\n", $ok ? 'PASS' : 'FAIL', $name, $detail !== '' ? "  — {$detail}" : '');
+    printf("  [%s] %s%s\n", $ok ? 'PASS' : 'FAIL', $name, $detail !== '' ? "  - {$detail}" : '');
 }
 
 $made = [];
@@ -83,7 +83,7 @@ $po = PurchaseOrderModel::find($poId);
 check('PO received', $po['status'] === 'received', $po['status']);
 check('stock now 10', abs(onHand($T, $pid) - 10) < 0.001, 'on-hand=' . onHand($T, $pid));
 
-echo "\n=== D: FIFO COGS — second lot at higher cost, sale eats oldest first (FR-PUR-05) ===\n";
+echo "\n=== D: FIFO COGS - second lot at higher cost, sale eats oldest first (FR-PUR-05) ===\n";
 // Add a second PO/lot at unit cost 150.
 [$ok, $po2] = PurchaseOrderModel::create($sup, 'second', null, [['product_id'=>$pid,'quantity'=>10,'unit_cost'=>150]]);
 $l2 = PurchaseOrderModel::lines($po2);

@@ -6,7 +6,7 @@ use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception as PHPMailerException;
 
 /**
- * Mailer — transactional email over SMTP via PHPMailer. SMTP creds come from the
+ * Mailer - transactional email over SMTP via PHPMailer. SMTP creds come from the
  * MAIL_* config constants (set them via environment variables in production).
  */
 class Mailer
@@ -65,7 +65,7 @@ class Mailer
               . 'Reset My Password</a></p>'
               . '<p style="font-size:13px;color:#64748b">This link expires in 1 hour. '
               . 'If the button doesn\'t work, paste this URL into your browser:<br>' . $safeUrl . '</p>'
-              . '<p style="font-size:12px;color:#94a3b8">If you didn\'t request this, you can safely ignore this email — your password stays the same.</p>'
+              . '<p style="font-size:12px;color:#94a3b8">If you didn\'t request this, you can safely ignore this email - your password stays the same.</p>'
               . '</div>';
 
         $text = "Reset your BIZLQ password\n\nHi {$toName},\n\n"

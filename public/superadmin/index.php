@@ -85,10 +85,10 @@ ob_start(); ?>
           <td class="px-4 py-3 font-medium text-slate-900"><?= e($t['business_name']) ?> <span class="text-slate-400 text-xs">#<?= $t['id'] ?></span></td>
           <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-xs font-medium <?= $badge ?>"><?= $label ?></span></td>
           <td class="px-4 py-3 text-slate-500"><?= e(date('d M Y', strtotime($t['created_at']))) ?></td>
-          <td class="px-4 py-3 text-slate-500"><?= $t['last_login_at'] ? e(date('d M Y H:i', strtotime($t['last_login_at']))) : '—' ?></td>
+          <td class="px-4 py-3 text-slate-500"><?= $t['last_login_at'] ? e(date('d M Y H:i', strtotime($t['last_login_at']))) : '-' ?></td>
           <td class="px-4 py-3 text-right font-mono"><?= number_format((int)$t['product_count']) ?></td>
           <td class="px-4 py-3 text-right font-mono"><?= number_format((int)$t['sales_count']) ?></td>
-          <td class="px-4 py-3 text-slate-500"><?= $t['last_sale_date'] ? e($t['last_sale_date']) : '—' ?></td>
+          <td class="px-4 py-3 text-slate-500"><?= $t['last_sale_date'] ? e($t['last_sale_date']) : '-' ?></td>
           <td class="px-4 py-3 text-right">
             <a href="<?= BASE_URL ?>/superadmin/tenant_detail.php?id=<?= $t['id'] ?>" class="text-red-600 hover:underline text-xs font-medium">Manage</a>
           </td>

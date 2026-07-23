@@ -26,13 +26,13 @@ function auditDiff(?string $before, ?string $after): string {
         elseif ($after === null) $parts[] = e($k) . ': ' . $fmt($bv);
         else $parts[] = e($k) . ': ' . $fmt($bv) . ' → ' . $fmt($av);
     }
-    return $parts ? implode('<span class="text-slate-300"> · </span>', $parts) : '<span class="text-slate-400">—</span>';
+    return $parts ? implode('<span class="text-slate-300"> · </span>', $parts) : '<span class="text-slate-400">-</span>';
 }
 
 ob_start(); ?>
 <div class="max-w-5xl mx-auto">
   <h1 class="text-lg font-semibold text-slate-900 mb-1">Audit log</h1>
-  <p class="text-sm text-slate-500 mb-5">Every privileged action — who, what, when, and what changed.</p>
+  <p class="text-sm text-slate-500 mb-5">Every privileged action - who, what, when, and what changed.</p>
 
   <form method="GET" class="flex flex-wrap gap-2 mb-4">
     <select name="action" onchange="this.form.submit()" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">

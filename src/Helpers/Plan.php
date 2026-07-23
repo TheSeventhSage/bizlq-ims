@@ -1,6 +1,6 @@
 <?php
 /**
- * Plan — resolves and enforces a tenant's subscription tier (FR-PLAN-01/02).
+ * Plan - resolves and enforces a tenant's subscription tier (FR-PLAN-01/02).
  *
  * IMPORTANT (FR-PLAN constraints / NFR-MAINT-02): plan='pro' may ONLY be set by
  * two code paths in the entire codebase:
@@ -8,7 +8,7 @@
  *      charge.success event.
  *   2. The super admin override toggle (public/superadmin/tenant_detail.php).
  * No other code path may write to tenants.plan. Do not add a third path. This class
- * is read-only with respect to plan state — it never writes.
+ * is read-only with respect to plan state - it never writes.
  */
 class Plan
 {
@@ -25,7 +25,7 @@ class Plan
         return true;
     }
 
-    /** Effective (unexpired) Enterprise plan — the top billing level. */
+    /** Effective (unexpired) Enterprise plan - the top billing level. */
     public static function isEnterprisePlan(): bool
     {
         $t = Tenant::plan();
@@ -51,7 +51,7 @@ class Plan
 
     /**
      * True while a non-Pro tenant is still inside its free trial window. The trial is
-     * NOT Pro — it does not unlock Pro-gated pages (requirePro stays strict); it only
+     * NOT Pro - it does not unlock Pro-gated pages (requirePro stays strict); it only
      * grants access to the core app under the hard paywall.
      */
     public static function inTrial(): bool

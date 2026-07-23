@@ -2,7 +2,7 @@
 /**
  * Multi-process concurrency harness for FR-RECON-05 (row-locked sales).
  * Modes are launched as separate OS processes by the bash orchestrator so the sales
- * genuinely race. Not a standalone test — see the orchestrator in the run command.
+ * genuinely race. Not a standalone test - see the orchestrator in the run command.
  */
 if (PHP_SAPI !== 'cli') { exit; }
 define('IMS_NO_TENANT_SESSION', true);

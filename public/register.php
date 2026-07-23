@@ -72,7 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = 'Something went wrong creating your account. Please try again.';
         }
 
-        // 5. Send verification email (best-effort — records already committed).
+        // 5. Send verification email (best-effort - records already committed).
         if (!$errors) {
             $verifyUrl = BASE_URL . '/verify_email.php?token=' . $token;
             $sent = Mailer::sendVerification($email, $username, $verifyUrl);

@@ -6,7 +6,7 @@
  * movements. Under the append-only ledger, movements logged since the Phase-0.1 fix are
  * all deltas, so any NEW divergence indicates a bug. Historical 'opening'/'closing' rows
  * (pre-fix) stored absolute snapshots, so a tenant that traded before the fix will show a
- * constant, frozen offset — that is the known baseline, not a regression.
+ * constant, frozen offset - that is the known baseline, not a regression.
  *
  *   php database/tests/ledger_probe.php            # all tenants
  *   php database/tests/ledger_probe.php <tenantId> # one tenant
@@ -44,5 +44,5 @@ foreach ($rows as $r) {
 }
 printf("\nChecked %d product(s); %d divergent.\n", count($rows), $divergent);
 echo $divergent === 0
-    ? "OK — every product's on-hand equals the sum of its movements.\n"
-    : "NOTE — divergences above pre-date the Phase-0.1 fix (frozen baseline) unless they involve movements created after it.\n";
+    ? "OK - every product's on-hand equals the sum of its movements.\n"
+    : "NOTE - divergences above pre-date the Phase-0.1 fix (frozen baseline) unless they involve movements created after it.\n";

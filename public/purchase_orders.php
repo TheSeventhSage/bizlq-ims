@@ -41,7 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ];
         }
         [$ok, $e] = PurchaseOrderModel::receive((int)$_POST['id'], $recv, Sanitize::string($_POST['note'] ?? '', 255), null, $batchInfo);
-        $ok ? Flash::success('Goods received — stock updated.') : Flash::error($e);
+        $ok ? Flash::success('Goods received - stock updated.') : Flash::error($e);
         redirect('purchase_orders.php?id=' . (int)$_POST['id']);
     }
     redirect('purchase_orders.php');
@@ -133,7 +133,7 @@ if ($id && ($po = PurchaseOrderModel::find($id))) {
         <div class="bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-100">
           <?php foreach ($grns as $g): ?>
           <div class="px-4 py-3 flex items-center justify-between text-sm">
-            <span class="text-slate-700">GRN #<?= $g['id'] ?><?= $g['note'] ? ' — ' . e($g['note']) : '' ?></span>
+            <span class="text-slate-700">GRN #<?= $g['id'] ?><?= $g['note'] ? ' - ' . e($g['note']) : '' ?></span>
             <span class="text-slate-400 text-xs"><?= e(date('d M Y H:i', strtotime($g['created_at']))) ?></span>
           </div>
           <?php endforeach; ?>

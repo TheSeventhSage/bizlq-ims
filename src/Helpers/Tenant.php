@@ -1,6 +1,6 @@
 <?php
 /**
- * Tenant — resolves the current tenant context from the session.
+ * Tenant - resolves the current tenant context from the session.
  *
  * This is the single source of truth for "which tenant am I?" (NFR-MAINT-01).
  * Every tenant-scoped model query funnels its tenant_id through Tenant::id(),
@@ -13,7 +13,7 @@ class Tenant
     /**
      * The authenticated tenant's id, stored at login (FR-TEN-04).
      *
-     * @throws RuntimeException when called outside a tenant session — this is a
+     * @throws RuntimeException when called outside a tenant session - this is a
      *         deliberate fail-closed: a missing tenant context must never silently
      *         resolve to "all tenants".
      */

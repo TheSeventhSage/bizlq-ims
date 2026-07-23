@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if ($postAction === 'delete') {
         $ok = CategoryModel::delete($id);
-        $ok ? Flash::success('Category deleted.') : Flash::error('Cannot delete — products are assigned to this category.');
+        $ok ? Flash::success('Category deleted.') : Flash::error('Cannot delete - products are assigned to this category.');
         redirect('categories.php');
     }
 }

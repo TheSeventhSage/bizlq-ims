@@ -3,7 +3,7 @@ require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
 
-// FR-RECON-09: cycle counts can be recorded any time — they do NOT require an open
+// FR-RECON-09: cycle counts can be recorded any time - they do NOT require an open
 // business day, because the perpetual ledger (not a daily full count) is the source of
 // truth. Counting a subset and posting the deltas is the standard drift-correction path.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -24,8 +24,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         $n = CycleCountModel::record($counts);
         $n > 0
-            ? Flash::success("Cycle count recorded — {$n} product" . ($n === 1 ? '' : 's') . " adjusted.")
-            : Flash::success('Cycle count recorded — all counted products already matched.');
+            ? Flash::success("Cycle count recorded - {$n} product" . ($n === 1 ? '' : 's') . " adjusted.")
+            : Flash::success('Cycle count recorded - all counted products already matched.');
     } catch (Throwable $e) {
         Flash::error('Cycle count failed. Please try again.');
     }
@@ -37,7 +37,7 @@ $products = CycleCountModel::products();
 ob_start(); ?>
 <div class="flex flex-wrap gap-3 items-center mb-5">
   <span class="text-sm text-slate-500">
-    Count any subset of products and record the result. On-hand is corrected by the difference —
+    Count any subset of products and record the result. On-hand is corrected by the difference -
     no need to close the day.
   </span>
 </div>
@@ -68,11 +68,11 @@ ob_start(); ?>
             <td class="px-4 py-3 text-right font-mono"><?= number_format($p['current_quantity'], 2) ?></td>
             <td class="px-4 py-3 text-right">
               <input type="number" name="counted[<?= $p['product_id'] ?>]" step="0.01" min="0"
-                     placeholder="—"
+                     placeholder="-"
                      class="cc-input w-28 px-2 py-1 border border-slate-300 rounded text-sm text-right"
                      data-onhand="<?= $p['current_quantity'] ?>">
             </td>
-            <td class="px-4 py-3 text-right font-mono cc-diff text-slate-400">—</td>
+            <td class="px-4 py-3 text-right font-mono cc-diff text-slate-400">-</td>
             <td class="px-4 py-3">
               <input type="text" name="note[<?= $p['product_id'] ?>]" maxlength="500"
                      placeholder="Optional"
@@ -97,7 +97,7 @@ document.querySelectorAll('.cc-input').forEach(input => {
   const handle = () => {
     const onhand = parseFloat(input.dataset.onhand) || 0;
     const cell   = input.closest('tr').querySelector('.cc-diff');
-    if (input.value === '') { cell.textContent = '—'; cell.className = 'px-4 py-3 text-right font-mono cc-diff text-slate-400'; return; }
+    if (input.value === '') { cell.textContent = '-'; cell.className = 'px-4 py-3 text-right font-mono cc-diff text-slate-400'; return; }
     const diff = (parseFloat(input.value) || 0) - onhand;
     cell.textContent = (diff > 0 ? '+' : '') + diff.toFixed(2);
     cell.className = 'px-4 py-3 text-right font-mono cc-diff ' +

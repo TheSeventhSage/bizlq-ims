@@ -143,7 +143,7 @@ if ($action === 'new') {
               <option value="">Walk-in / cash (no customer)</option>
               <?php foreach ($customers as $c): ?><option value="<?= $c['id'] ?>"><?= e($c['name']) ?></option><?php endforeach; ?>
             </select>
-            <?php if (!$customers): ?><p class="text-xs text-slate-400 mt-1">No customers yet — <a href="<?= BASE_URL ?>/customers.php" class="text-indigo-600 hover:underline">add one</a>.</p><?php endif; ?>
+            <?php if (!$customers): ?><p class="text-xs text-slate-400 mt-1">No customers yet - <a href="<?= BASE_URL ?>/customers.php" class="text-indigo-600 hover:underline">add one</a>.</p><?php endif; ?>
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-700 mb-1">Payment</label>
@@ -158,7 +158,7 @@ if ($action === 'new') {
             <div x-show="pay==='credit'" x-cloak class="mt-2">
               <label class="block text-xs font-medium text-slate-700 mb-1">Due date <span class="text-slate-400 font-normal">(optional)</span></label>
               <input type="date" name="due_date" min="<?= date('Y-m-d') ?>" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
-              <p class="text-xs text-amber-600 mt-1">A credit sale raises an unpaid invoice — pick a customer above.</p>
+              <p class="text-xs text-amber-600 mt-1">A credit sale raises an unpaid invoice - pick a customer above.</p>
             </div>
           </div>
         </div>
@@ -191,7 +191,7 @@ if ($action === 'new') {
         <?php if ($taxEnabled): ?>
         <!-- FR-TAX-04: order-level discount, spread across the lines before tax. -->
         <div class="mb-4">
-          <label class="block text-xs font-medium text-slate-700 mb-1">Order discount (₦) <span class="text-slate-400 font-normal">— applied across all lines, before tax</span></label>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Order discount (₦) <span class="text-slate-400 font-normal">- applied across all lines, before tax</span></label>
           <input type="number" name="order_discount" id="order-discount" step="0.01" min="0" value="0"
                  oninput="recalcAll()" class="w-40 px-3 py-2 border border-slate-300 rounded-lg text-sm text-right">
         </div>
@@ -241,7 +241,7 @@ if ($action === 'new') {
         <div class="flex-1">
           <select name="items[${idx}][product_id]" onchange="productChanged(this,${idx})"
                   class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm mb-1">
-            <option value="">— Select product —</option>
+            <option value="">- Select product -</option>
             ${products.map(p => `<option value="${p.id}" data-idx="${idx}">${p.name} (Avail: ${p.quantity} ${p.unit})</option>`).join('')}
           </select>
           ${uomEnabled ? `<select name="items[${idx}][uom_id]" id="uom-${idx}" onchange="uomChanged(${idx})"
@@ -355,7 +355,7 @@ if ($action === 'new') {
       recalcAll();
     }
 
-    // Mirrors SaleModel::create — line discount, then the order discount pro-rata, then tax.
+    // Mirrors SaleModel::create - line discount, then the order discount pro-rata, then tax.
     function recalcAll() {
       const lines = [];
       document.querySelectorAll('.line-item').forEach(div => {

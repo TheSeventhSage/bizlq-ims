@@ -49,7 +49,7 @@ ob_start(); ?>
 
   <?php if (!$classes): ?>
   <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-blue-800 mb-4">
-    No tax classes yet — so nothing is taxed and your sales behave exactly as before. Add one (e.g. <strong>Standard VAT, 7.5%</strong>) and assign it to a category to start charging tax.
+    No tax classes yet - so nothing is taxed and your sales behave exactly as before. Add one (e.g. <strong>Standard VAT, 7.5%</strong>) and assign it to a category to start charging tax.
   </div>
   <?php endif; ?>
 
@@ -119,7 +119,7 @@ ob_start(); ?>
             <form method="POST" class="flex items-center gap-2">
               <?= CSRF::field() ?><input type="hidden" name="action" value="assign_category"><input type="hidden" name="category_id" value="<?= $cat['id'] ?>">
               <select name="tax_class_id" onchange="this.form.submit()" class="px-2 py-1.5 border border-slate-300 rounded text-sm bg-white">
-                <option value="">— No tax —</option>
+                <option value="">- No tax -</option>
                 <?php foreach ($classes as $c): ?>
                 <option value="<?= $c['id'] ?>" <?= (int)($cat['tax_class_id'] ?? 0) === (int)$c['id'] ? 'selected' : '' ?>><?= e($c['name']) ?> (<?= number_format((float)$c['rate'], 2) ?>%)</option>
                 <?php endforeach; ?>

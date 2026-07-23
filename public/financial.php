@@ -40,7 +40,7 @@ ob_start(); ?>
 
   <!-- P&L Summary -->
   <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-6">
-    <h2 class="text-sm font-semibold text-slate-800 mb-4">Profit & Loss — <?= $from ?> to <?= $to ?></h2>
+    <h2 class="text-sm font-semibold text-slate-800 mb-4">Profit & Loss - <?= $from ?> to <?= $to ?></h2>
     <div class="space-y-2 text-sm">
       <div class="flex justify-between py-2 border-b border-slate-100">
         <span class="text-slate-600">Total Revenue</span>

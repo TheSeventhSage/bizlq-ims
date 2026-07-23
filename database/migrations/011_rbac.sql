@@ -1,7 +1,7 @@
--- 011_rbac.sql — Phase 2: Identity & RBAC (FR-RBAC).
+-- 011_rbac.sql - Phase 2: Identity & RBAC (FR-RBAC).
 --
 -- Additive & backward-compatible (INV-1 / FR-RBAC-08): existing single-admin tenants keep
--- working unchanged — their user stays role='tenant_admin' with role_id NULL, and the
+-- working unchanged - their user stays role='tenant_admin' with role_id NULL, and the
 -- Permission layer treats that legacy admin as a full-access Owner. RBAC only becomes
 -- visible for Enterprise tenants (Tier::feature('rbac')). Idempotent.
 

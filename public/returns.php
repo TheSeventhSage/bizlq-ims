@@ -20,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         Sanitize::string($_POST['reason'] ?? '', 255)
     );
     if ($res['success']) {
-        $msg = "Return #{$res['return_id']} recorded — stock restocked.";
+        $msg = "Return #{$res['return_id']} recorded - stock restocked.";
         if (!empty($res['credit_note_id'])) $msg .= ' Credit note issued against the customer balance.';
         Flash::success($msg);
         redirect('returns.php?action=view&id=' . $res['return_id']);
@@ -93,13 +93,13 @@ if ($action === 'new') {
     $sale   = $saleId ? SaleModel::find($saleId) : null;
 
     if (!$sale) {
-        // Step 1 — choose the sale being returned against.
+        // Step 1 - choose the sale being returned against.
         $recent = SaleModel::all(['status' => 'completed'], 1);
         ob_start(); ?>
         <a href="<?= BASE_URL ?>/returns.php" class="text-sm text-indigo-600 hover:underline mb-4 inline-block">← Back to Returns</a>
         <div class="max-w-3xl mx-auto">
           <h1 class="text-lg font-semibold text-slate-900 mb-1">New return</h1>
-          <p class="text-sm text-slate-500 mb-5">Choose the sale the goods came from. Sales from already-closed days are fine — the return posts to today.</p>
+          <p class="text-sm text-slate-500 mb-5">Choose the sale the goods came from. Sales from already-closed days are fine - the return posts to today.</p>
           <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
             <table class="w-full text-sm">
               <thead class="bg-slate-50 border-b border-slate-200"><tr>
@@ -131,7 +131,7 @@ if ($action === 'new') {
         exit;
     }
 
-    // Step 2 — pick lines + quantities + refund method.
+    // Step 2 - pick lines + quantities + refund method.
     $lines      = ReturnModel::returnableLines($saleId);
     $anyLeft    = (bool)array_filter($lines, fn($l) => $l['returnable_qty'] > 0.005);
     $hasCust    = !empty($sale['customer_id']);
@@ -139,7 +139,7 @@ if ($action === 'new') {
     <a href="<?= BASE_URL ?>/returns.php?action=new" class="text-sm text-indigo-600 hover:underline mb-4 inline-block">← Choose a different sale</a>
     <div class="max-w-3xl mx-auto" x-data="{ method: '<?= $hasCust ? 'credit_note' : 'cash' ?>' }">
       <h1 class="text-lg font-semibold text-slate-900 mb-1">Return against Sale #<?= $sale['id'] ?></h1>
-      <p class="text-sm text-slate-500 mb-5">Sold <?= e($sale['sale_date']) ?><?= $sale['sale_date'] !== date('Y-m-d') ? ' — this return posts to today (' . date('Y-m-d') . ')' : '' ?>.</p>
+      <p class="text-sm text-slate-500 mb-5">Sold <?= e($sale['sale_date']) ?><?= $sale['sale_date'] !== date('Y-m-d') ? ' - this return posts to today (' . date('Y-m-d') . ')' : '' ?>.</p>
 
       <?php if (!$anyLeft): ?>
       <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800">Every line on this sale has already been fully returned.</div>
@@ -169,7 +169,7 @@ if ($action === 'new') {
                   <?php if ($l['returnable_qty'] > 0.005): ?>
                   <input type="number" name="lines[<?= $l['id'] ?>][quantity]" step="0.01" min="0" max="<?= $l['returnable_qty'] ?>"
                          placeholder="0" class="w-24 px-2 py-1.5 border border-slate-300 rounded text-sm text-right">
-                  <?php else: ?><span class="text-xs text-slate-400">—</span><?php endif; ?>
+                  <?php else: ?><span class="text-xs text-slate-400">-</span><?php endif; ?>
                 </td>
               </tr>
               <?php endforeach; ?>
@@ -190,7 +190,7 @@ if ($action === 'new') {
                 </label>
               </div>
               <?php if (!$hasCust): ?>
-              <p class="text-xs text-slate-400 mt-1">Credit notes need a customer — this was an anonymous sale.</p>
+              <p class="text-xs text-slate-400 mt-1">Credit notes need a customer - this was an anonymous sale.</p>
               <?php else: ?>
               <p class="text-xs text-slate-500 mt-1" x-show="method==='credit_note'" x-cloak>Offsets what <?= e(CustomerModel::find((int)$sale['customer_id'])['name'] ?? 'the customer') ?> owes; any excess stays as credit.</p>
               <?php endif; ?>
@@ -217,7 +217,7 @@ $result = ReturnModel::all(max(1, (int)($_GET['page'] ?? 1)));
 ob_start(); ?>
 <div class="max-w-5xl mx-auto">
   <div class="flex items-center justify-between mb-5">
-    <div><h1 class="text-lg font-semibold text-slate-900">Returns</h1><p class="text-sm text-slate-500">Goods coming back — restocked, with revenue reversed.</p></div>
+    <div><h1 class="text-lg font-semibold text-slate-900">Returns</h1><p class="text-sm text-slate-500">Goods coming back - restocked, with revenue reversed.</p></div>
     <a href="?action=new" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">+ New return</a>
   </div>
 
@@ -239,7 +239,7 @@ ob_start(); ?>
           <td class="px-4 py-3"><a href="?action=view&id=<?= $r['id'] ?>" class="font-mono font-medium text-indigo-600 hover:underline">#<?= $r['id'] ?></a></td>
           <td class="px-4 py-3 text-slate-600"><?= e($r['return_date']) ?></td>
           <td class="px-4 py-3"><a href="<?= BASE_URL ?>/sales.php?action=view&id=<?= $r['sale_id'] ?>" class="text-slate-600 hover:underline">#<?= $r['sale_id'] ?></a></td>
-          <td class="px-4 py-3 text-slate-600"><?= e($r['customer_name'] ?? '—') ?></td>
+          <td class="px-4 py-3 text-slate-600"><?= e($r['customer_name'] ?? '-') ?></td>
           <td class="px-4 py-3"><span class="inline-flex px-2 py-0.5 rounded text-xs font-medium <?= $r['refund_method'] === 'credit_note' ? 'bg-indigo-100 text-indigo-700' : 'bg-green-100 text-green-700' ?>"><?= $r['refund_method'] === 'credit_note' ? 'Credit note' : 'Cash' ?></span></td>
           <td class="px-4 py-3 text-right font-medium text-red-600"><?= money($r['refund_gross']) ?></td>
         </tr>

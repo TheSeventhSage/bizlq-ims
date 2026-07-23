@@ -1,6 +1,6 @@
 <?php
 /**
- * CustomerModel — customer master records (FR-CUST-01), tenant-scoped. Enterprise-tier only.
+ * CustomerModel - customer master records (FR-CUST-01), tenant-scoped. Enterprise-tier only.
  *
  * A customer's balance is derived, never stored: Σ(total − amount_paid) over its open
  * invoices (FR-CUST-03). Aged receivables (FR-CUST-06) bucket that same outstanding amount

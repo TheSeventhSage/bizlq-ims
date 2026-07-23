@@ -1,6 +1,6 @@
 <?php
 /**
- * Roles — named permission sets (FR-RBAC-04). Enterprise-tier only; requires 'users.manage'.
+ * Roles - named permission sets (FR-RBAC-04). Enterprise-tier only; requires 'users.manage'.
  * Built-in roles (Owner/Manager/Cashier/Accountant) are read-only; tenants add custom roles.
  */
 require_once __DIR__ . '/../src/bootstrap.php';

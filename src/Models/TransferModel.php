@@ -1,6 +1,6 @@
 <?php
 /**
- * TransferModel — move stock between locations (FR-LOC-03). Enterprise-tier.
+ * TransferModel - move stock between locations (FR-LOC-03). Enterprise-tier.
  *
  * A transfer only rebalances per-location quantities; the product's total on-hand (inventory)
  * is unchanged. Under the derived-Main model (see LocationModel), only NON-main location rows

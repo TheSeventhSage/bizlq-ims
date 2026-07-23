@@ -1,5 +1,5 @@
 <?php
-/** Customers — customer master + receivables (FR-CUST-01/03/04). Enterprise; 'customers.manage'. */
+/** Customers - customer master + receivables (FR-CUST-01/03/04). Enterprise; 'customers.manage'. */
 require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
@@ -71,7 +71,7 @@ if (($_GET['action'] ?? '') === 'view' && isset($_GET['id'])) {
         </div>
         <div class="bg-white rounded-xl border border-slate-200 p-4">
           <div class="text-xs text-slate-500">Credit limit</div>
-          <div class="text-xl font-bold text-slate-900"><?= (float)$customer['credit_limit'] > 0 ? money($customer['credit_limit']) : '—' ?></div>
+          <div class="text-xl font-bold text-slate-900"><?= (float)$customer['credit_limit'] > 0 ? money($customer['credit_limit']) : '-' ?></div>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 p-4">
           <div class="text-xs text-slate-500">Invoices</div>
@@ -113,7 +113,7 @@ if (($_GET['action'] ?? '') === 'view' && isset($_GET['id'])) {
             <tr class="<?= $i['status'] === 'void' ? 'opacity-60' : '' ?>">
               <td class="px-4 py-3"><a href="<?= BASE_URL ?>/invoices.php?action=view&id=<?= $i['id'] ?>" class="font-mono font-medium text-indigo-600 hover:underline"><?= e($i['invoice_number']) ?></a></td>
               <td class="px-4 py-3 text-slate-600"><?= e($i['invoice_date']) ?></td>
-              <td class="px-4 py-3 text-slate-600"><?= e($i['due_date'] ?? '—') ?></td>
+              <td class="px-4 py-3 text-slate-600"><?= e($i['due_date'] ?? '-') ?></td>
               <td class="px-4 py-3 text-right"><?= money($i['total']) ?></td>
               <td class="px-4 py-3 text-right font-medium"><?= money($i['outstanding']) ?></td>
               <td class="px-4 py-3"><?= invoiceBadge($i['status']) ?></td>
@@ -133,7 +133,7 @@ $customers = CustomerModel::all();
 ob_start(); ?>
 <div class="max-w-5xl mx-auto" x-data="{ addOpen:false, editing:null }">
   <div class="flex items-center justify-between mb-5">
-    <div><h1 class="text-lg font-semibold text-slate-900">Customers</h1><p class="text-sm text-slate-500">Who you sell to — and who owes you.</p></div>
+    <div><h1 class="text-lg font-semibold text-slate-900">Customers</h1><p class="text-sm text-slate-500">Who you sell to - and who owes you.</p></div>
     <div class="flex gap-2">
       <a href="<?= BASE_URL ?>/invoices.php" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-semibold">Invoices &amp; receivables</a>
       <button @click="addOpen=!addOpen" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">+ Add customer</button>
@@ -167,7 +167,7 @@ ob_start(); ?>
         <?php else: foreach ($customers as $c): ?>
         <tr>
           <td class="px-4 py-3"><a href="?action=view&id=<?= $c['id'] ?>" class="font-medium text-indigo-600 hover:underline"><?= e($c['name']) ?></a></td>
-          <td class="px-4 py-3 text-slate-600"><?= e($c['phone'] ?? '') ?: e($c['email'] ?? '—') ?></td>
+          <td class="px-4 py-3 text-slate-600"><?= e($c['phone'] ?? '') ?: e($c['email'] ?? '-') ?></td>
           <td class="px-4 py-3 text-right font-medium <?= (float)$c['balance'] > 0 ? 'text-red-600' : 'text-slate-500' ?>"><?= money($c['balance']) ?></td>
           <td class="px-4 py-3"><span class="inline-flex px-2 py-0.5 rounded text-xs font-medium <?= $c['is_active'] ? 'bg-green-100 text-green-700' : 'bg-slate-200 text-slate-600' ?>"><?= $c['is_active'] ? 'Active' : 'Inactive' ?></span></td>
           <td class="px-4 py-3 text-right">

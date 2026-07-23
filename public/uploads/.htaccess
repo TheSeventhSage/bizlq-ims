@@ -8,7 +8,7 @@ DirectoryIndex index.php login.php
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
 </IfModule>
 
-# Protect upload directory — deny script execution
+# Protect upload directory - deny script execution
 <FilesMatch "\.(php|php5|phtml|pl|py|jsp|asp|sh|cgi)$">
     Order Allow,Deny
     Deny from all

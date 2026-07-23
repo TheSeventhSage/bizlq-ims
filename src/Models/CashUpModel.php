@@ -1,6 +1,6 @@
 <?php
 /**
- * CashUpModel — end-of-shift/day cash reconciliation & variance approval (FR-CASH). Enterprise-tier.
+ * CashUpModel - end-of-shift/day cash reconciliation & variance approval (FR-CASH). Enterprise-tier.
  *
  * Expected drawer cash for a date = cash sales + cash AR receipts − cash refunds. The operator
  * enters the counted amount; variance = counted − expected. A variance beyond the tenant's

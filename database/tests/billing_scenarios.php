@@ -1,6 +1,6 @@
 <?php
 /**
- * Billing scenario tests — the paid ladder Trial → Pro → Enterprise (FR-PAY, business model).
+ * Billing scenario tests - the paid ladder Trial → Pro → Enterprise (FR-PAY, business model).
  *
  * Exercises PaymentModel::markPaid (the webhook's grant routine): a Pro payment grants Pro; an
  * Enterprise payment grants the Enterprise plan AND unlocks the wizard (enterprise_eligible=1);
@@ -15,7 +15,7 @@ require_once __DIR__ . '/../../src/bootstrap.php';
 $results = [];
 function check(string $name, bool $ok, string $detail = ''): void {
     global $results; $results[] = compact('name','ok','detail');
-    printf("  [%s] %s%s\n", $ok ? 'PASS' : 'FAIL', $name, $detail !== '' ? "  — {$detail}" : '');
+    printf("  [%s] %s%s\n", $ok ? 'PASS' : 'FAIL', $name, $detail !== '' ? "  - {$detail}" : '');
 }
 
 $made = [];

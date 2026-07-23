@@ -1,4 +1,4 @@
--- 018_cashup_operating_mode.sql — Phase 8: Cash-up, variance approval & the Enterprise operating
+-- 018_cashup_operating_mode.sql - Phase 8: Cash-up, variance approval & the Enterprise operating
 -- model (FR-CASH, FR-RECON-10/11). See docs/BUSINESS-DAY-MODEL.md.
 --
 -- Additive & tier-gated (INV-1). Every new column is defaulted so an SMB row stays valid and behaves

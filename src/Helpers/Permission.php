@@ -1,9 +1,9 @@
 <?php
 /**
- * Permission — Role-Based Access Control checks for the current tenant user (FR-RBAC-05).
+ * Permission - Role-Based Access Control checks for the current tenant user (FR-RBAC-05).
  *
  * Backward-compatible & SMB-transparent (INV-1 / FR-RBAC-08): a tenant's original single
- * admin has role='tenant_admin' with role_id NULL and is treated as the OWNER — full access,
+ * admin has role='tenant_admin' with role_id NULL and is treated as the OWNER - full access,
  * no role UI, nothing to configure. RBAC only surfaces for Enterprise tenants that create
  * additional users/roles (Tier::feature('rbac')).
  *

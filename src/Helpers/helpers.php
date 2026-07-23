@@ -1,6 +1,6 @@
 <?php
 /**
- * Logger — writes to logs/app.log
+ * Logger - writes to logs/app.log
  */
 class Logger
 {
@@ -10,7 +10,7 @@ class Logger
 
     private static function write(string $level, string $msg): void
     {
-        // Ensure the log directory exists — without this, file_put_contents silently
+        // Ensure the log directory exists - without this, file_put_contents silently
         // fails and nothing is ever logged (the original "no logs anywhere" bug).
         if (!is_dir(LOG_PATH)) { @mkdir(LOG_PATH, 0775, true); }
 
@@ -26,7 +26,7 @@ class Logger
 }
 
 /**
- * Auth — session-based authentication.
+ * Auth - session-based authentication.
  */
 class Auth
 {
@@ -69,7 +69,7 @@ class Auth
             exit;
         }
 
-        // Gate 1 — email must be verified.
+        // Gate 1 - email must be verified.
         $user = Database::fetchOne('SELECT email_verified FROM users WHERE id = ?', [$_SESSION['user_id']]);
         if (!$user || (int)$user['email_verified'] !== 1) {
             self::logout();
@@ -77,7 +77,7 @@ class Auth
             exit;
         }
 
-        // Gate 2 — hard paywall with free trial: every page except the payment flow
+        // Gate 2 - hard paywall with free trial: every page except the payment flow
         // redirects to upgrade.php unless the tenant has access (Pro OR active trial).
         // Whitelist is matched on basename($_SERVER['PHP_SELF']); the payment-flow files
         // live in subdirs but their basenames are unique, so filename matching is safe.
@@ -125,7 +125,7 @@ class Auth
             return 'This account has been deactivated. Contact your administrator.';
         }
 
-        // Success — reset counters and stamp last login (FR-SA-02).
+        // Success - reset counters and stamp last login (FR-SA-02).
         Database::query(
             'UPDATE users SET failed_attempts=0, locked_until=NULL, last_login_at=NOW() WHERE id=?',
             [$user['id']]
@@ -157,7 +157,7 @@ class Auth
 }
 
 /**
- * CSRF — token generation and validation.
+ * CSRF - token generation and validation.
  */
 class CSRF
 {
@@ -190,7 +190,7 @@ class CSRF
 }
 
 /**
- * Flash — one-time session messages.
+ * Flash - one-time session messages.
  */
 class Flash
 {
@@ -214,7 +214,7 @@ class Flash
 }
 
 /**
- * Sanitizer — input cleaning.
+ * Sanitizer - input cleaning.
  */
 class Sanitize
 {

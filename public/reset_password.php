@@ -1,6 +1,6 @@
 <?php
 /**
- * Reset password (FR-RBAC-02) — consume a one-time token and set a new password.
+ * Reset password (FR-RBAC-02) - consume a one-time token and set a new password.
  * The token is validated (unused + unexpired) on both the GET form and the POST.
  */
 require_once __DIR__ . '/../src/bootstrap.php';
@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $reset) {
 <!DOCTYPE html>
 <html lang="en" class="h-full bg-slate-900">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Set a new password — BIZLQ</title><link rel="stylesheet" href="<?= BASE_URL ?>/assets/vendor/app.css"></head>
+<title>Set a new password - BIZLQ</title><link rel="stylesheet" href="<?= BASE_URL ?>/assets/vendor/app.css"></head>
 <body class="h-full flex items-center justify-center">
   <div class="w-full max-w-sm">
     <div class="text-center mb-8"><h1 class="text-2xl font-bold text-white">Choose a new password</h1></div>

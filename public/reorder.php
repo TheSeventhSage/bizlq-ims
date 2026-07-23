@@ -11,11 +11,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'autod
     [$created, $skipped] = ReorderModel::autoDraft();
     if ($created > 0) {
         $msg = "Drafted {$created} purchase order" . ($created === 1 ? '' : 's') . '.';
-        if ($skipped) $msg .= " {$skipped} product(s) skipped — no known supplier.";
+        if ($skipped) $msg .= " {$skipped} product(s) skipped - no known supplier.";
         Flash::success($msg);
         redirect('purchase_orders.php');
     } else {
-        Flash::error($skipped ? "Nothing drafted — {$skipped} suggested product(s) have no supplier on any past PO." : 'Nothing to reorder right now.');
+        Flash::error($skipped ? "Nothing drafted - {$skipped} suggested product(s) have no supplier on any past PO." : 'Nothing to reorder right now.');
     }
     redirect('reorder.php');
 }
@@ -57,7 +57,7 @@ ob_start(); ?>
           <td class="px-4 py-3 text-right font-mono text-slate-500"><?= number_format($s['avg_daily'], 2) ?></td>
           <td class="px-4 py-3 text-xs"><span class="<?= str_starts_with($s['reason'], 'At/below') ? 'text-red-600' : 'text-amber-600' ?>"><?= e($s['reason']) ?></span></td>
           <td class="px-4 py-3 text-right font-mono font-semibold text-indigo-700"><?= number_format($s['suggested_qty'], 2) ?> <span class="text-xs text-slate-400"><?= e($s['unit']) ?></span></td>
-          <td class="px-4 py-3 text-slate-600"><?= $s['supplier_name'] ? e($s['supplier_name']) : '<span class="text-amber-600 text-xs">none — set on a PO</span>' ?></td>
+          <td class="px-4 py-3 text-slate-600"><?= $s['supplier_name'] ? e($s['supplier_name']) : '<span class="text-amber-600 text-xs">none - set on a PO</span>' ?></td>
         </tr>
         <?php endforeach; endif; ?>
       </tbody>

@@ -1,4 +1,4 @@
--- IMS Migration 004 — Payments
+-- IMS Migration 004 - Payments
 -- Records every Paystack transaction attempt. The UNIQUE(reference) constraint is
 -- what makes webhook processing idempotent (FR-PAY-06): a duplicate delivery for an
 -- already-recorded reference is a no-op, never a second plan extension.

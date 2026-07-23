@@ -1,9 +1,9 @@
--- IMS Migration 007 — Tenant registration, email verification, and free trial
+-- IMS Migration 007 - Tenant registration, email verification, and free trial
 -- (Renumbered from the prompt's "006" because 006_user_last_login.sql already exists.)
 --
 -- Adds self-service sign-up with email verification, plus a time-limited free trial
 -- that satisfies the hard paywall: a tenant may use the app while EITHER Pro (paid /
--- override) OR still inside its trial window. Trial is NOT Pro — plan stays 'free' and
+-- override) OR still inside its trial window. Trial is NOT Pro - plan stays 'free' and
 -- the "only two writers of plan='pro'" rule is preserved.
 
 SET NAMES utf8mb4;

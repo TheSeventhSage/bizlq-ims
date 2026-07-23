@@ -20,7 +20,7 @@ $results = [];
 function check(string $name, bool $ok, string $detail = ''): void {
     global $results;
     $results[] = compact('name', 'ok', 'detail');
-    printf("  [%s] %s%s\n", $ok ? 'PASS' : 'FAIL', $name, $detail !== '' ? "  — {$detail}" : '');
+    printf("  [%s] %s%s\n", $ok ? 'PASS' : 'FAIL', $name, $detail !== '' ? "  - {$detail}" : '');
 }
 
 // ── Isolated test tenant ────────────────────────────────────────────────────────

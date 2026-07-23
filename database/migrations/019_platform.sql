@@ -1,4 +1,4 @@
--- 019_platform.sql — Phase 9: Analytics, audit, notifications & API
+-- 019_platform.sql - Phase 9: Analytics, audit, notifications & API
 -- (FR-ANALYTICS, FR-AUDIT, FR-NOTIF, FR-API).
 --
 -- Enterprise-tier platform layer. Additive & tier-gated (INV-1): SMB tenants never write to any of
@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS `notification_prefs` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- API tokens (FR-API-01 / NFR-SEC-10): hashed at rest, scoped, revocable. Only `last_four` is kept
--- for display — the plaintext token is shown exactly once, at creation.
+-- for display - the plaintext token is shown exactly once, at creation.
 CREATE TABLE IF NOT EXISTS `api_tokens` (
   `id`           INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `tenant_id`    INT UNSIGNED NOT NULL,

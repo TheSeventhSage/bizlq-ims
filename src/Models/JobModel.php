@@ -1,6 +1,6 @@
 <?php
 /**
- * JobModel — a durable job queue so a web request never blocks on a slow side-effect like SMTP
+ * JobModel - a durable job queue so a web request never blocks on a slow side-effect like SMTP
  * (NFR-REL-01). Jobs are enqueued in-request and drained out-of-band by database/run_jobs.php
  * (a cron / scheduled task). Currently used for outbound email (notifications, receipts).
  *

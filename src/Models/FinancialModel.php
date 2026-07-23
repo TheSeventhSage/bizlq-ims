@@ -77,7 +77,7 @@ class ExpenseModel
                 'UPDATE expenses SET category=?,amount=?,expense_date=?,description=? WHERE id=? AND tenant_id=?',
                 [$category, $amount, $date, $desc, $id, $tenantId]
             );
-            // FR-RECON-08: append-only ledger — reverse the prior entry with a contra row
+            // FR-RECON-08: append-only ledger - reverse the prior entry with a contra row
             // and post the corrected one, rather than mutating history in place.
             if ($old) {
                 Database::query(

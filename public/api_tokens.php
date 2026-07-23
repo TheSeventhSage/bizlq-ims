@@ -14,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         [$secret] = ApiTokenModel::create(Sanitize::string($_POST['name'] ?? '', 120), ($_POST['scopes'] ?? 'read') === 'read,write' ? 'read,write' : 'read');
         // Show the plaintext exactly once via a one-shot flash-like session var.
         $_SESSION['new_api_token'] = $secret;
-        Flash::success('Token created — copy it now, it will not be shown again.');
+        Flash::success('Token created - copy it now, it will not be shown again.');
         redirect('api_tokens.php');
     }
     if ($action === 'revoke') {
@@ -37,7 +37,7 @@ ob_start(); ?>
 
   <?php if ($plaintext): ?>
   <div class="bg-green-50 border border-green-200 rounded-xl p-4 mb-4">
-    <p class="text-sm font-semibold text-green-800 mb-1">Your new token (copy it now — it won't be shown again):</p>
+    <p class="text-sm font-semibold text-green-800 mb-1">Your new token (copy it now - it won't be shown again):</p>
     <code class="block bg-white border border-green-200 rounded-lg px-3 py-2 text-sm font-mono text-slate-800 break-all"><?= e($plaintext) ?></code>
   </div>
   <?php endif; ?>

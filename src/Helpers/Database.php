@@ -1,6 +1,6 @@
 <?php
 /**
- * Database — PDO singleton wrapper.
+ * Database - PDO singleton wrapper.
  */
 class Database
 {

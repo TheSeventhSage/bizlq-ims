@@ -64,7 +64,7 @@ if (empty($resp['status']) || !$authUrl) {
     redirect('upgrade.php');
 }
 
-// Redirect to Paystack's hosted checkout (external URL — not via redirect() helper,
+// Redirect to Paystack's hosted checkout (external URL - not via redirect() helper,
 // which prefixes BASE_URL).
 header('Location: ' . $authUrl);
 exit;

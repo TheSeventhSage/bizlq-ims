@@ -1,10 +1,10 @@
 <?php
 /**
- * CostLotModel — FIFO cost lots for accurate COGS (FR-PUR-04/05).
+ * CostLotModel - FIFO cost lots for accurate COGS (FR-PUR-04/05).
  *
  * Each goods receipt creates a lot (quantity at a unit cost). Sales consume lots oldest-first
  * (FIFO); the consumed cost is the sale's COGS. Consumption is recorded in `sale_cost_lots` so
- * a void restores the exact lots. Enterprise-only — SMB sales never call this and keep using
+ * a void restores the exact lots. Enterprise-only - SMB sales never call this and keep using
  * static product cost (INV-1).
  */
 class CostLotModel
@@ -23,7 +23,7 @@ class CostLotModel
 
     /**
      * Consume $qty of a product FIFO, returning the total cost. Must run inside the sale's
-     * transaction — it row-locks the lots (FOR UPDATE). Any quantity beyond available lots is
+     * transaction - it row-locks the lots (FOR UPDATE). Any quantity beyond available lots is
      * costed at $fallbackCost (e.g. stock that pre-dates purchasing) and creates no allocation.
      */
     public static function consumeFifo(int $saleId, int $saleItemId, int $productId, float $qty, float $fallbackCost, ?int $tenantId = null): float

@@ -1,4 +1,4 @@
--- IMS Migration 008 — Rate limiting
+-- IMS Migration 008 - Rate limiting
 -- Fixed-window per-key counters used to throttle auth and abuse-prone endpoints
 -- (login, super-admin login, registration, webhook) on top of the existing per-account
 -- lockout. Platform-level (not tenant-scoped).

@@ -139,11 +139,11 @@ if (($_GET['action'] ?? '') === 'aged') {
             <?php else: foreach ($aged['by_customer'] as $row): ?>
             <tr>
               <td class="px-4 py-3 font-medium text-slate-900"><?= e($row['name']) ?></td>
-              <td class="px-4 py-3 text-right"><?= $row['current'] ? money($row['current']) : '—' ?></td>
-              <td class="px-4 py-3 text-right"><?= $row['d30'] ? money($row['d30']) : '—' ?></td>
-              <td class="px-4 py-3 text-right"><?= $row['d60'] ? money($row['d60']) : '—' ?></td>
-              <td class="px-4 py-3 text-right <?= $row['d90'] ? 'text-amber-700' : '' ?>"><?= $row['d90'] ? money($row['d90']) : '—' ?></td>
-              <td class="px-4 py-3 text-right <?= $row['d90plus'] ? 'text-red-600 font-medium' : '' ?>"><?= $row['d90plus'] ? money($row['d90plus']) : '—' ?></td>
+              <td class="px-4 py-3 text-right"><?= $row['current'] ? money($row['current']) : '-' ?></td>
+              <td class="px-4 py-3 text-right"><?= $row['d30'] ? money($row['d30']) : '-' ?></td>
+              <td class="px-4 py-3 text-right"><?= $row['d60'] ? money($row['d60']) : '-' ?></td>
+              <td class="px-4 py-3 text-right <?= $row['d90'] ? 'text-amber-700' : '' ?>"><?= $row['d90'] ? money($row['d90']) : '-' ?></td>
+              <td class="px-4 py-3 text-right <?= $row['d90plus'] ? 'text-red-600 font-medium' : '' ?>"><?= $row['d90plus'] ? money($row['d90plus']) : '-' ?></td>
               <td class="px-4 py-3 text-right font-semibold"><?= money($row['total']) ?></td>
             </tr>
             <?php endforeach; endif; ?>

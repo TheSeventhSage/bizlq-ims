@@ -1,9 +1,9 @@
 <?php
 /**
- * PaymentModel — applies a successful Paystack charge (FR-PAY-06/08).
+ * PaymentModel - applies a successful Paystack charge (FR-PAY-06/08).
  *
  * `markPaid()` is the shared, idempotent routine that the webhook calls when a
- * charge.success arrives. It is invoked ONLY by the verified webhook (and tests) — that,
+ * charge.success arrives. It is invoked ONLY by the verified webhook (and tests) - that,
  * plus the super-admin override, are the sole writers of tenants.plan.
  *
  * The paid ladder is a superset: paying for Enterprise grants plan='enterprise' AND
@@ -86,7 +86,7 @@ class PaymentModel
      *
      * $verifier lets a test inject a fake in place of the live Paystack call (defaults to
      * Paystack::verify); it takes a reference and returns Paystack's verify response array. $tenantId
-     * scopes the sweep to one tenant (null = ALL tenants, the production cron default) — a test always
+     * scopes the sweep to one tenant (null = ALL tenants, the production cron default) - a test always
      * passes its own id so it can never touch another tenant's real payments.
      * Returns ['checked'=>, 'applied'=>, 'failed'=>].
      */

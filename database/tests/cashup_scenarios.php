@@ -17,7 +17,7 @@ require_once __DIR__ . '/../../src/bootstrap.php';
 $results = [];
 function check(string $name, bool $ok, string $detail = ''): void {
     global $results; $results[] = compact('name','ok','detail');
-    printf("  [%s] %s%s\n", $ok ? 'PASS' : 'FAIL', $name, $detail !== '' ? "  — {$detail}" : '');
+    printf("  [%s] %s%s\n", $ok ? 'PASS' : 'FAIL', $name, $detail !== '' ? "  - {$detail}" : '');
 }
 
 $made = [];
@@ -133,7 +133,7 @@ check('recount + approve finalizes', CashUpModel::find((int)$cu2['id'])['status'
 check('scope is idempotent (2 shifts, not duplicated)',
     (int)Database::fetchValue('SELECT COUNT(*) FROM cash_ups WHERE tenant_id=? AND business_date=CURDATE()', [$E]) === 2);
 
-echo "\n=== G: SMB (daily) tenant unaffected — INV-1 ===\n";
+echo "\n=== G: SMB (daily) tenant unaffected - INV-1 ===\n";
 $S = makeTenant('smb', 'smb', 'daily');
 $_SESSION['tenant_id'] = $S;
 $sp = makeProduct($S, 'Thing', 20, 90, 40);

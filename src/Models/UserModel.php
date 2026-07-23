@@ -1,6 +1,6 @@
 <?php
 /**
- * UserModel — tenant user management for RBAC (FR-RBAC-01/07).
+ * UserModel - tenant user management for RBAC (FR-RBAC-01/07).
  *
  * A tenant may have multiple users, each with a unique email/username platform-wide. The
  * founding Owner (the original tenant_admin) is protected: it can't be deleted, deactivated,
@@ -54,7 +54,7 @@ class UserModel
 
     /**
      * Create a tenant user with a role. Email + username must be unique platform-wide
-     * (enforced by DB unique keys — caller should surface a friendly message). Returns
+     * (enforced by DB unique keys - caller should surface a friendly message). Returns
      * [ok, error]. Owner-created users are active and pre-verified.
      */
     public static function create(string $username, string $email, string $password, int $roleId, ?int $tenantId = null): array

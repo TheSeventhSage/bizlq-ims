@@ -57,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             Permission::require('cash.approve');
         }
         [$ok, $e] = CashUpModel::decide($id, $decision, Sanitize::string($_POST['reason'] ?? '', 500));
-        $ok ? Flash::success($decision === 'approved' ? 'Cash-up finalized.' : 'Cash-up rejected — recount required.') : Flash::error($e);
+        $ok ? Flash::success($decision === 'approved' ? 'Cash-up finalized.' : 'Cash-up rejected - recount required.') : Flash::error($e);
         redirect('cash_up.php?date=' . $date);
     }
 }
@@ -99,7 +99,7 @@ ob_start(); ?>
         </label>
         <label class="flex items-start gap-2 p-3 border rounded-lg cursor-pointer <?= $continuous ? 'border-indigo-500 bg-indigo-50' : 'border-slate-300' ?>">
           <input type="radio" name="operating_mode" value="continuous" <?= $continuous ? 'checked' : '' ?> class="mt-1 text-indigo-600">
-          <span><span class="font-semibold text-sm">Continuous</span><span class="block text-xs text-slate-500">Trade 24/7 — sales never blocked. Reconcile via cash-up + a period lock.</span></span>
+          <span><span class="font-semibold text-sm">Continuous</span><span class="block text-xs text-slate-500">Trade 24/7 - sales never blocked. Reconcile via cash-up + a period lock.</span></span>
         </label>
       </div>
       <div class="grid sm:grid-cols-2 gap-3">
@@ -130,7 +130,7 @@ ob_start(); ?>
       <div><div class="text-xs text-slate-500">− Cash refunds</div><div class="font-semibold text-red-600"><?= money($breakdown['refunds']) ?></div></div>
       <div class="border-l border-slate-100 pl-3"><div class="text-xs text-slate-500">Expected</div><div class="font-bold text-slate-900"><?= money($breakdown['expected']) ?></div></div>
     </div>
-    <p class="text-xs text-slate-400 mt-2">Credit sales are excluded — they are receivables, not drawer cash.</p>
+    <p class="text-xs text-slate-400 mt-2">Credit sales are excluded - they are receivables, not drawer cash.</p>
   </div>
 
   <!-- Cash-ups for this date -->
@@ -156,7 +156,7 @@ ob_start(); ?>
       </div>
       <?php if ($cu['status'] === 'counted'): ?>
         <?php if ($needsApproval && !$canApprove): ?>
-        <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800">Variance exceeds the <?= money($threshold) ?> threshold — a manager with approval rights must review this.</div>
+        <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800">Variance exceeds the <?= money($threshold) ?> threshold - a manager with approval rights must review this.</div>
         <?php else: ?>
         <form method="POST" class="flex flex-wrap items-end gap-2">
           <?= CSRF::field() ?><input type="hidden" name="action" value="decide"><input type="hidden" name="id" value="<?= $cu['id'] ?>">
@@ -169,7 +169,7 @@ ob_start(); ?>
       <?php $apprs = CashUpModel::approvals((int)$cu['id']); if ($apprs): ?>
       <div class="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-500 space-y-1">
         <?php foreach ($apprs as $a): ?>
-        <div><span class="font-medium <?= $a['action'] === 'approved' ? 'text-green-700' : 'text-red-600' ?>"><?= ucfirst($a['action']) ?></span> by <?= e($a['actor_name'] ?? 'system') ?> · <?= e(date('d M H:i', strtotime($a['created_at']))) ?><?= $a['reason'] ? ' — ' . e($a['reason']) : '' ?></div>
+        <div><span class="font-medium <?= $a['action'] === 'approved' ? 'text-green-700' : 'text-red-600' ?>"><?= ucfirst($a['action']) ?></span> by <?= e($a['actor_name'] ?? 'system') ?> · <?= e(date('d M H:i', strtotime($a['created_at']))) ?><?= $a['reason'] ? ' - ' . e($a['reason']) : '' ?></div>
         <?php endforeach; ?>
       </div>
       <?php endif; ?>
@@ -211,8 +211,8 @@ ob_start(); ?>
           <td class="px-4 py-3"><a href="?date=<?= e($h['business_date']) ?>" class="text-indigo-600 hover:underline"><?= e($h['business_date']) ?></a></td>
           <td class="px-4 py-3 text-slate-600"><?= e($h['shift']) ?></td>
           <td class="px-4 py-3 text-right"><?= money($h['expected_cash']) ?></td>
-          <td class="px-4 py-3 text-right"><?= $h['status'] === 'open' ? '—' : money($h['counted_cash']) ?></td>
-          <td class="px-4 py-3 text-right <?= abs((float)$h['variance']) < 0.005 ? 'text-slate-500' : ((float)$h['variance'] < 0 ? 'text-red-600' : 'text-amber-600') ?>"><?= $h['status'] === 'open' ? '—' : ((float)$h['variance'] > 0 ? '+' : '') . money($h['variance']) ?></td>
+          <td class="px-4 py-3 text-right"><?= $h['status'] === 'open' ? '-' : money($h['counted_cash']) ?></td>
+          <td class="px-4 py-3 text-right <?= abs((float)$h['variance']) < 0.005 ? 'text-slate-500' : ((float)$h['variance'] < 0 ? 'text-red-600' : 'text-amber-600') ?>"><?= $h['status'] === 'open' ? '-' : ((float)$h['variance'] > 0 ? '+' : '') . money($h['variance']) ?></td>
           <td class="px-4 py-3"><?= cashUpBadge($h['status']) ?></td>
         </tr>
         <?php endforeach; endif; ?>

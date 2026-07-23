@@ -1,9 +1,9 @@
 <?php
 /**
- * TaxModel — tax classes and rate resolution (FR-TAX-01/02). Enterprise-tier only.
+ * TaxModel - tax classes and rate resolution (FR-TAX-01/02). Enterprise-tier only.
  *
  * Resolution order for a product's rate (FR-TAX-02): the product's own tax class overrides the
- * one inherited from its category; if neither is set, there is NO tax — rate 0. That last case
+ * one inherited from its category; if neither is set, there is NO tax - rate 0. That last case
  * is the SMB baseline (FR-TAX-06): with no tax class configured anywhere, every sale computes
  * gross = qty × price with zero tax, exactly as before this phase.
  */
@@ -91,7 +91,7 @@ class TaxModel
     /**
      * The effective tax rate (%) for a product: product's class → category's class → 0.
      * Returns 0.0 when the tenant has no tax configured, or when tax isn't an enabled feature
-     * (SMB) — which is what makes the sale path below byte-identical for SMB (FR-TAX-06).
+     * (SMB) - which is what makes the sale path below byte-identical for SMB (FR-TAX-06).
      */
     public static function rateForProduct(int $productId, ?int $tenantId = null): float
     {
@@ -111,7 +111,7 @@ class TaxModel
 
     /**
      * Every category with its assigned tax class, for the assignment table (FR-TAX-02).
-     * Unpaginated on purpose — the table assigns a class to each category in one pass, so it
+     * Unpaginated on purpose - the table assigns a class to each category in one pass, so it
      * must show them all (CategoryModel::all() is paginated and shaped for the catalogue page).
      */
     public static function categoriesWithClass(?int $tenantId = null): array

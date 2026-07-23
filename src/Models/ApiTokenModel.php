@@ -1,6 +1,6 @@
 <?php
 /**
- * ApiTokenModel — tenant-scoped API tokens (FR-API-01 / NFR-SEC-10). Enterprise-tier.
+ * ApiTokenModel - tenant-scoped API tokens (FR-API-01 / NFR-SEC-10). Enterprise-tier.
  *
  * Tokens are hashed at rest (SHA-256); the plaintext is shown exactly once, at creation. Each token
  * carries scopes ('read' or 'read,write') and is revocable. resolve() authenticates an inbound
@@ -21,7 +21,7 @@ class ApiTokenModel
     }
 
     /**
-     * Create a token. Returns [plaintext, id]. The plaintext is the ONLY time the caller sees it —
+     * Create a token. Returns [plaintext, id]. The plaintext is the ONLY time the caller sees it -
      * only its hash and last 4 chars are stored.
      */
     public static function create(string $name, string $scopes = 'read', ?int $tenantId = null): array
@@ -54,7 +54,7 @@ class ApiTokenModel
 
     /**
      * Authenticate a plaintext bearer token. Returns the token row (with tenant_id, scopes) or null.
-     * Updates last_used_at on success. Does NOT set a session — the API is stateless.
+     * Updates last_used_at on success. Does NOT set a session - the API is stateless.
      */
     public static function resolve(string $plaintext): ?array
     {

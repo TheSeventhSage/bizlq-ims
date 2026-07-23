@@ -1,4 +1,4 @@
-# Software Requirements Specification — BIZLQ / IMS (Enterprise)
+# Software Requirements Specification - BIZLQ / IMS (Enterprise)
 
 **Version:** 1.0 · **Status:** Draft for build · **Supersedes/extends:** the shipped SMB
 baseline (see [README](../README.md)) and the in-code `FR-*`/`NFR-*` requirements.
@@ -70,14 +70,14 @@ A **single multi-tenant PHP/MariaDB codebase**. Enterprise capability is deliver
 | Tax | None (qty × price) | VAT classes, discounts |
 | Stock granularity | Product | Product + UoM + batch/expiry |
 | Close | Stock variance | + cash-up + variance approval |
-| Governance | — | Audit log, notifications, API |
+| Governance | - | Audit log, notifications, API |
 
 ### 2.3 Governing invariants (normative)
-- **INV-1 — Additive & non-blocking.** No enterprise artifact may be required for an SMB tenant
+- **INV-1 - Additive & non-blocking.** No enterprise artifact may be required for an SMB tenant
   to function. An SMB row must be valid with all enterprise columns null/default.
-- **INV-2 — Smooth reconciliation.** Upgrade is progressive enrichment + a non-destructive,
+- **INV-2 - Smooth reconciliation.** Upgrade is progressive enrichment + a non-destructive,
   atomic, snapshotted backfill. Downgrade hides (never deletes) enterprise data.
-- **INV-3 — Controlled tier writes.** `tier='enterprise'` is written only by the wizard commit;
+- **INV-3 - Controlled tier writes.** `tier='enterprise'` is written only by the wizard commit;
   `enterprise_eligible` is set by self-serve qualification or super-admin grant.
 
 ### 2.4 Tier vs Plan (orthogonal axes)
@@ -94,7 +94,7 @@ Billing entitlement continues to be governed by `Plan::hasAccess()`; capability 
 | **Accountant** | Financials, invoices, exports (read-mostly). | `IMS_SESSION` |
 | **Custom role** | Tenant-defined permission set. | `IMS_SESSION` |
 | **Super Admin** | Platform operator (grants eligibility, overrides). | `IMS_SUPERADMIN_SESSION` |
-| **Visitor** | Unauthenticated (register/login/verify only). | — |
+| **Visitor** | Unauthenticated (register/login/verify only). | - |
 
 ### 2.6 Operating environment
 PHP 8.2+, MariaDB 10.4+, Apache; PHPMailer/SMTP; Paystack. Runs today on XAMPP
@@ -116,7 +116,7 @@ approvals or per-location permissions.
 
 ## 3. Tier & upgrade requirements
 
-### 3.1 Tier state & eligibility — FR-TIER
+### 3.1 Tier state & eligibility - FR-TIER
 - **FR-TIER-01** `tenants.tier` ∈ {`smb`,`enterprise`}, default `smb`; every tenant has exactly one.
 - **FR-TIER-02** `tenants.enterprise_eligible` (bool, default per self-serve policy) gates access
   to the upgrade wizard; it does **not** change tier.
@@ -128,27 +128,27 @@ approvals or per-location permissions.
 - **FR-TIER-06** First-entry classification: registration MAY set the initial tier; a tenant may
   start as SMB and upgrade, or (if eligible) begin Enterprise onboarding directly.
 
-### 3.2 Upgrade wizard — FR-UPG
+### 3.2 Upgrade wizard - FR-UPG
 - **FR-UPG-01** The wizard is available only when `enterprise_eligible=1` and the plan permits it.
 - **FR-UPG-02** The wizard is **resumable**: progress persists in `upgrade_sessions`; the tenant
   keeps operating as SMB throughout (non-blocking, INV-1/INV-2).
-- **FR-UPG-03 — Stage 1 (Org scaffolding).** Collect/create org-level structures that per-product
+- **FR-UPG-03 - Stage 1 (Org scaffolding).** Collect/create org-level structures that per-product
   data will reference: locations, roles & users, tax configuration, supplier master, company
   legal/tax-ID details. No product data may be enriched before its dependencies exist.
-- **FR-UPG-04 — Stage 2 (Catalog enrichment).** Pull up the complete product catalog grouped by
+- **FR-UPG-04 - Stage 2 (Catalog enrichment).** Pull up the complete product catalog grouped by
   category with per-product drill-down. Enterprise attributes (tax class, default supplier,
   location assignment, UoM, batch-tracking flag) are set **once per category** and **inherited**
   by all products in it; individual products may **override**.
 - **FR-UPG-05** Enrichment MUST support bulk category-level apply and per-product exceptions
   without requiring every product to be edited individually.
-- **FR-UPG-06 — Stage 3 (Preview).** Before commit, present a dry-run summary of everything that
+- **FR-UPG-06 - Stage 3 (Preview).** Before commit, present a dry-run summary of everything that
   will be created/changed (e.g. "1 location, 3 suppliers, 812 products tax-classified").
 - **FR-UPG-07** The tenant explicitly confirms the preview to proceed.
-- **FR-UPG-08 — Commit.** On confirmation, in a single transaction: snapshot current state
+- **FR-UPG-08 - Commit.** On confirmation, in a single transaction: snapshot current state
   (`tier_snapshots`), run the backfill (§3.3), set `tier='enterprise'`, activate features. On any
   error, roll back entirely (tenant remains SMB, unchanged).
 
-### 3.3 Reconciliation / backfill rules — FR-UPG (data mapping)
+### 3.3 Reconciliation / backfill rules - FR-UPG (data mapping)
 - **FR-UPG-09** All existing `inventory` rows are assigned to the designated **Main Location**;
   quantities preserved exactly.
 - **FR-UPG-10** The existing single `tenant_admin` becomes **Owner** with the full permission set;
@@ -159,7 +159,7 @@ approvals or per-location permissions.
   exactly as recorded (no retroactive rewrite).
 - **FR-UPG-13** The tenant audit log begins at commit; prior state is untouched.
 
-### 3.4 Downgrade — FR-TIER
+### 3.4 Downgrade - FR-TIER
 - **FR-TIER-07** Downgrade (Enterprise→SMB) is non-destructive: enterprise data is retained and
   **hidden** (via the snapshot/flags), not deleted; re-upgrade restores it without re-entry.
 - **FR-TIER-08** After downgrade the tenant presents as SMB (single implicit location = Main
@@ -167,9 +167,9 @@ approvals or per-location permissions.
 
 ---
 
-## 4. Functional requirements — enterprise modules
+## 4. Functional requirements - enterprise modules
 
-### 4.1 Core reconciliation integrity — FR-RECON *(Phase 0, prerequisite)*
+### 4.1 Core reconciliation integrity - FR-RECON *(Phase 0, prerequisite)*
 - **FR-RECON-01** Opening a business day sets `inventory.quantity := opening physical count`
   within the open transaction and logs the delta as a movement.
 - **FR-RECON-02** Closing `expected = opening_recorded − sold_today + net_adjustments_today`
@@ -193,8 +193,8 @@ approvals or per-location permissions.
   movements. The open/close *day* is retained as a **trading session + cash-up** (FR-CASH), not as
   a mandatory whole-catalog recount.
 - **FR-RECON-10 (Enterprise operating mode)** A tenant has an `operating_mode`: **`daily`** (the SMB
-  default — the existing open→trade→count→close lifecycle, sales gated on an open day) or
-  **`continuous`** (Enterprise — operations never blocked by a day; a sale is always permitted).
+  default - the existing open→trade→count→close lifecycle, sales gated on an open day) or
+  **`continuous`** (Enterprise - operations never blocked by a day; a sale is always permitted).
   SMB tenants are always `daily`; only Enterprise may select `continuous`. Behaviour under `daily`
   is byte-identical to pre-Phase-8 (INV-1). See `docs/BUSINESS-DAY-MODEL.md`.
 - **FR-RECON-11 (Period lock)** In `continuous` mode the closed-day void guard (FR-RECON-03) is
@@ -203,7 +203,7 @@ approvals or per-location permissions.
   the Enterprise analog of “closing a day”, at period granularity. In `daily` mode the original
   closed-day guard is unchanged.
 
-### 4.2 Identity, users & RBAC — FR-RBAC
+### 4.2 Identity, users & RBAC - FR-RBAC
 - **FR-RBAC-01** A tenant MAY have multiple users, each with a unique email within the platform.
 - **FR-RBAC-02** Authentication is by **email + password**; password reset via emailed token.
 - **FR-RBAC-03** Optional **2FA** (TOTP) per user; enforceable per role by tenant policy.
@@ -216,7 +216,7 @@ approvals or per-location permissions.
 - **FR-RBAC-08 (SMB compatibility)** For an SMB tenant, the single Owner sees no role UI; RBAC is
   transparent (INV-1).
 
-### 4.3 Purchasing & suppliers — FR-PUR
+### 4.3 Purchasing & suppliers - FR-PUR
 - **FR-PUR-01** Supplier master records (name, contact, terms), tenant-scoped.
 - **FR-PUR-02** Purchase Orders (draft → sent → partially/fully received → closed/cancelled).
 - **FR-PUR-03** Goods-Received (GRN) increases stock as a **typed** stock-in movement referencing
@@ -226,7 +226,7 @@ approvals or per-location permissions.
 - **FR-PUR-05** COGS uses the configured lot method (FIFO default) rather than a static product cost.
 - **FR-PUR-06** Stock-in is idempotent per GRN and cannot double-post.
 
-### 4.4 Multi-location & transfers — FR-LOC
+### 4.4 Multi-location & transfers - FR-LOC
 - **FR-LOC-01** Locations (warehouses/stores), tenant-scoped; every Enterprise tenant has ≥1
   (Main Location).
 - **FR-LOC-02** Inventory is tracked **per location** (`stock_by_location`); the product-level
@@ -237,7 +237,7 @@ approvals or per-location permissions.
 - **FR-LOC-05 (SMB compatibility)** SMB tenants operate against the single implicit Main Location
   with no location selector shown (INV-1).
 
-### 4.5 Customers, receivables & invoicing — FR-CUST
+### 4.5 Customers, receivables & invoicing - FR-CUST
 - **FR-CUST-01** Customer master records, tenant-scoped.
 - **FR-CUST-02** Sales MAY be attributed to a customer; anonymous/cash sales remain supported.
 - **FR-CUST-03** Credit sales create a receivable; customer balance = Σ unpaid invoices.
@@ -245,7 +245,7 @@ approvals or per-location permissions.
 - **FR-CUST-05** Invoices/receipts are generated as PDF and MAY be emailed.
 - **FR-CUST-06** Aged-receivables reporting (current / 30 / 60 / 90+).
 
-### 4.6 Returns & refunds — FR-RET
+### 4.6 Returns & refunds - FR-RET
 - **FR-RET-01** A return references an original sale line and is distinct from a same-day void.
 - **FR-RET-02** A return restocks the returned quantity (typed `return` movement) at the correct
   location and reverses revenue/COGS in the ledger.
@@ -254,7 +254,7 @@ approvals or per-location permissions.
 - **FR-RET-04** Returns are permitted across closed days without corrupting prior reconciliation
   (posted to the current day with reference to the original).
 
-### 4.7 Tax & discounts — FR-TAX
+### 4.7 Tax & discounts - FR-TAX
 - **FR-TAX-01** Tax classes (e.g. Standard VAT, Zero-rated, Exempt) with rates, tenant-scoped.
 - **FR-TAX-02** A tax class is assignable per category (inherited) and overridable per product.
 - **FR-TAX-03** Sale lines compute tax per class; totals show net, tax, and gross.
@@ -263,7 +263,7 @@ approvals or per-location permissions.
 - **FR-TAX-06 (SMB compatibility)** With no tax class configured, behaviour equals the SMB
   baseline (gross = qty × price, zero tax).
 
-### 4.8 Units, batches & barcodes — FR-UOM / FR-BATCH / FR-SKU
+### 4.8 Units, batches & barcodes - FR-UOM / FR-BATCH / FR-SKU
 - **FR-UOM-01** Products MAY define UoM conversions (e.g. 1 carton = 12 pieces); purchase in one
   unit, sell in another with correct stock math.
 - **FR-BATCH-01** Products MAY be **batch-tracked**; each batch has a code and optional expiry.
@@ -273,11 +273,11 @@ approvals or per-location permissions.
 - **FR-SKU-02** Barcode scan resolves a product (and batch, if applicable) in sales and stock counts.
 - **FR-*-compat** All three are opt-in per product; unset products behave exactly as the SMB baseline.
 
-### 4.9 Cash-up & variance approval — FR-CASH
+### 4.9 Cash-up & variance approval - FR-CASH
 - **FR-CASH-01** A cash-up computes **expected cash = cash sales + cash AR receipts − cash refunds**
   for its scope (business date, and location once per-location sales land, FR-RECON-07). The operator
   enters the **counted** amount; **variance = counted − expected**. (“Cash sales” = sales with
-  `payment_type = cash`; credit sales are excluded — they are receivables, not drawer cash.)
+  `payment_type = cash`; credit sales are excluded - they are receivables, not drawer cash.)
 - **FR-CASH-02** Cash-up records are retained per scope with the operator's identity and timestamps;
   a scope has at most one active cash-up (idempotent per date/location/shift).
 - **FR-CASH-03** A variance whose absolute value exceeds a **configurable threshold**
@@ -288,7 +288,7 @@ approvals or per-location permissions.
 - **FR-CASH-05 (compatibility)** Cash-up is Enterprise-tier and additive; an SMB tenant never sees it
   and its day-close is unchanged (INV-1).
 
-### 4.10 Analytics & forecasting — FR-ANALYTICS *(extends current Pro analytics)*
+### 4.10 Analytics & forecasting - FR-ANALYTICS *(extends current Pro analytics)*
 - **FR-ANALYTICS-01** Reorder suggestions from reorder level + sales velocity (reusing the existing
   avg-daily-sales / stock-out projection in `ProductLifecycleModel`).
 - **FR-ANALYTICS-02** Auto-draft POs from reorder suggestions (feeds FR-PUR-02).
@@ -296,7 +296,7 @@ approvals or per-location permissions.
 - **FR-ANALYTICS-04** Accounting export (VAT report, P&L, ledger) in a standard format.
 - **FR-ANALYTICS-05** All analytics are Enterprise/Pro-gated and per-location aware.
 
-### 4.11 Platform: audit, notifications, API — FR-AUDIT / FR-NOTIF / FR-API
+### 4.11 Platform: audit, notifications, API - FR-AUDIT / FR-NOTIF / FR-API
 - **FR-AUDIT-01** A **tenant-side audit log** records privileged actions (who/what/when/before→after),
   tenant-scoped; complements the existing super-admin audit.
 - **FR-AUDIT-02** Mutating records carry `created_by`/`updated_by`.
@@ -331,7 +331,7 @@ All new tables carry `tenant_id` and are optional to SMB operation (INV-1).
 
 ## 6. Non-functional requirements
 
-### 6.1 Security — NFR-SEC *(extends existing NFR-SEC-01..06)*
+### 6.1 Security - NFR-SEC *(extends existing NFR-SEC-01..06)*
 - **NFR-SEC-07** Every enterprise action is authorized by RBAC before execution (default-deny).
 - **NFR-SEC-08** *(Enterprise, later)* Optional SSO (SAML/OIDC) and SCIM provisioning for tenants
   that require it.
@@ -339,13 +339,13 @@ All new tables carry `tenant_id` and are optional to SMB operation (INV-1).
 - **NFR-SEC-10** API tokens are hashed at rest, scoped, revocable, and rate-limited.
 - **NFR-SEC-11** All secrets remain config/env-only; no secret is committed.
 
-### 6.2 Performance & scale — NFR-PERF / NFR-SCALE
+### 6.2 Performance & scale - NFR-PERF / NFR-SCALE
 - **NFR-PERF-03** Reconciliation and inventory writes hold row locks for the minimum span; no
   full-table locks on the hot path.
 - **NFR-SCALE-01** Catalog, sales, and per-location queries remain indexed and paginated; the
   upgrade wizard handles catalogs of ≥10k products without per-product manual entry (FR-UPG-05).
 
-### 6.3 Reliability & DR — NFR-REL
+### 6.3 Reliability & DR - NFR-REL
 - **NFR-REL-01** Email and other slow side-effects run via a durable `jobs` queue; a request never
   blocks on SMTP.
 - **NFR-REL-02** A scheduled `Paystack::verify` sweep reconciles `pending` payments in case a
@@ -353,16 +353,16 @@ All new tables carry `tenant_id` and are optional to SMB operation (INV-1).
 - **NFR-REL-03** Documented, tested backup + restore procedure; upgrade commits are snapshotted
   (FR-UPG-08) so an upgrade is recoverable.
 
-### 6.4 Compatibility / SMB-unaffected invariant — NFR-COMPAT
+### 6.4 Compatibility / SMB-unaffected invariant - NFR-COMPAT
 - **NFR-COMPAT-01** Enabling/adding any enterprise capability MUST NOT change SMB behaviour or
   schema validity for SMB rows (INV-1). Enforced by regression tests over the SMB baseline.
 - **NFR-COMPAT-02** SMB→Enterprise upgrade is lossless and reversible-by-hiding (INV-2), verified
   by an upgrade→downgrade→re-upgrade test that asserts data equality.
 
-### 6.5 Maintainability & observability — NFR-MAINT
+### 6.5 Maintainability & observability - NFR-MAINT
 - **NFR-MAINT-01** Schema changes flow only through the migration runner (`schema_migrations`).
 - **NFR-MAINT-02** Structured application logs + error tracking + a health-check endpoint.
-- **NFR-MAINT-03** Money is stored/computed as integer minor units (or bcmath) — no float in
+- **NFR-MAINT-03** Money is stored/computed as integer minor units (or bcmath) - no float in
   financial paths.
 
 ---

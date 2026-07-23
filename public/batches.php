@@ -62,7 +62,7 @@ ob_start(); ?>
     </div>
     <ul class="text-sm text-amber-900 space-y-1">
       <?php foreach ($expiring as $b): $d = (int)$b['days_left']; ?>
-      <li>· <strong><?= e($b['product_name']) ?></strong> — batch <?= e($b['code']) ?>, <?= number_format((float)$b['quantity_remaining'], 2) ?> <?= e($b['unit']) ?>,
+      <li>· <strong><?= e($b['product_name']) ?></strong> - batch <?= e($b['code']) ?>, <?= number_format((float)$b['quantity_remaining'], 2) ?> <?= e($b['unit']) ?>,
         <?= $d < 0 ? '<span class="text-red-700 font-medium">expired ' . abs($d) . 'd ago</span>' : ($d === 0 ? '<span class="text-red-700 font-medium">expires today</span>' : 'expires in ' . $d . 'd') ?>
         (<?= e($b['expiry_date']) ?>)</li>
       <?php endforeach; ?>
@@ -108,7 +108,7 @@ ob_start(); ?>
           <td class="px-4 py-3 font-medium text-slate-900"><?= e($b['product_name']) ?></td>
           <td class="px-4 py-3 font-mono text-slate-600"><?= e($b['code']) ?></td>
           <td class="px-4 py-3">
-            <?php if ($b['expiry_date'] === null): ?><span class="text-slate-400">—</span>
+            <?php if ($b['expiry_date'] === null): ?><span class="text-slate-400">-</span>
             <?php elseif ($d < 0): ?><span class="text-red-700 font-medium"><?= e($b['expiry_date']) ?> (expired)</span>
             <?php elseif ($d <= 30): ?><span class="text-amber-700"><?= e($b['expiry_date']) ?> (<?= $d ?>d)</span>
             <?php else: ?><span class="text-slate-600"><?= e($b['expiry_date']) ?></span><?php endif; ?>

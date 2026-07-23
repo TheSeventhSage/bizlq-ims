@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Super Admin — BIZLQ</title>
+  <title>Super Admin - BIZLQ</title>
   <link rel="stylesheet" href="<?= BASE_URL ?>/assets/vendor/app.css">
 </head>
 <body class="h-full flex items-center justify-center">
@@ -66,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         Sign In
       </button>
     </form>
-    <p class="text-center text-slate-600 text-xs mt-6">Restricted access — platform operators only.</p>
+    <p class="text-center text-slate-600 text-xs mt-6">Restricted access - platform operators only.</p>
   </div>
 </body>
 </html>

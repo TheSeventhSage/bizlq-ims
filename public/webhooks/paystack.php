@@ -1,12 +1,12 @@
 <?php
 /**
- * Paystack webhook — the SOLE automated path that sets tenants.plan='pro'
+ * Paystack webhook - the SOLE automated path that sets tenants.plan='pro'
  * (the only other path is the super-admin override). Called by Paystack's servers,
  * never by a logged-in browser, so it carries NO auth session and relies entirely
  * on HMAC signature verification (NFR-SEC-02). Do not add Auth::require() here.
  */
 
-// No tenant session: this is a server-to-server call (NFR-SEC-03 — keep auth domains apart).
+// No tenant session: this is a server-to-server call (NFR-SEC-03 - keep auth domains apart).
 define('IMS_NO_TENANT_SESSION', true);
 require_once __DIR__ . '/../../src/bootstrap.php';
 

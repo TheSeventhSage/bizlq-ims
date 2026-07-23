@@ -1,6 +1,6 @@
 <?php
 /**
- * Tier — resolves a tenant's system *shape* (smb|enterprise) and gates every
+ * Tier - resolves a tenant's system *shape* (smb|enterprise) and gates every
  * enterprise code path and UI element (FR-TIER-05).
  *
  * Tier is ORTHOGONAL to Plan (FR-TIER, SRS §2.4): tier is the capability shape,
@@ -9,7 +9,7 @@
  * stays with Plan::hasAccess(); capability shape is Tier.
  *
  * IMPORTANT (INV-3 / FR-TIER-04): this class is READ-ONLY with respect to tier.
- * The value `tier='enterprise'` is written by exactly ONE code path — the upgrade
+ * The value `tier='enterprise'` is written by exactly ONE code path - the upgrade
  * wizard commit (UpgradeModel::commit). Do not write tier here.
  *
  * INV-1 (additive & non-blocking): when a feature is off, callers must treat the
@@ -57,7 +57,7 @@ class Tier
     /**
      * Is the tenant allowed to open the upgrade wizard? Eligible (self-serve or
      * super-admin grant) AND not already Enterprise. Eligibility alone never means
-     * "is enterprise" — it only unlocks the wizard (FR-TIER-02).
+     * "is enterprise" - it only unlocks the wizard (FR-TIER-02).
      */
     public static function isEligible(): bool
     {

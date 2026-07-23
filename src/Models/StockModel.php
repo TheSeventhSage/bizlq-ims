@@ -60,7 +60,7 @@ class OpeningStockModel
 
                 // FR-RECON-01: on-hand becomes the counted opening quantity immediately,
                 // recorded as a DELTA movement. No overwrite, no retro-editing of
-                // yesterday's already-finalized close (INV-2 — history is not rewritten).
+                // yesterday's already-finalized close (INV-2 - history is not rewritten).
                 InventoryModel::postCount(
                     (int)$entry['product_id'], (float)$entry['quantity'], 'opening_count', null, $note, $tenantId
                 );

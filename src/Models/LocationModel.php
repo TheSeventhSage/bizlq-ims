@@ -1,11 +1,11 @@
 <?php
 /**
- * LocationModel — warehouses/stores and per-location stock (FR-LOC-01/02). Enterprise-tier.
+ * LocationModel - warehouses/stores and per-location stock (FR-LOC-01/02). Enterprise-tier.
  *
  * Stock model: the **Main Location holds the balancing remainder**. Explicit per-location rows
  * in `stock_by_location` are kept only for NON-main locations; the Main Location's on-hand is
- * derived as (product total on-hand − Σ other locations). This means ordinary sales/receipts —
- * which change only the product total via the perpetual ledger — never need per-location writes,
+ * derived as (product total on-hand − Σ other locations). This means ordinary sales/receipts -
+ * which change only the product total via the perpetual ledger - never need per-location writes,
  * and the invariant "Σ locations == product total" holds by construction. SMB is unaffected.
  */
 class LocationModel
@@ -54,7 +54,7 @@ class LocationModel
         if ($name === '') return [false, 'Location name is required.'];
         $clash = Database::fetchOne('SELECT id FROM locations WHERE tenant_id = ? AND name = ? AND id <> ?', [$tenantId, $name, $id]);
         if ($clash) return [false, 'Another location already uses that name.'];
-        // The Main Location cannot be deactivated (every Enterprise tenant needs it — FR-LOC-01).
+        // The Main Location cannot be deactivated (every Enterprise tenant needs it - FR-LOC-01).
         $isActive = (int)$loc['is_main'] === 1 ? 1 : ($active ? 1 : 0);
         Database::query('UPDATE locations SET name=?, address=?, is_active=? WHERE id=? AND tenant_id=?',
             [$name, $address ?: null, $isActive, $id, $tenantId]);

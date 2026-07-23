@@ -59,9 +59,9 @@ class SaleModel
      *            ['customer_id'=>int, 'credit'=>bool, 'due_date'=>?string,   (FR-CUST)
      *             'order_discount'=>float]                                    (FR-TAX-04)
      *          Line-level discounts ride on each $item as 'discount'.
-     *          Empty for SMB / anonymous cash sales — the path below is then byte-identical (INV-1).
+     *          Empty for SMB / anonymous cash sales - the path below is then byte-identical (INV-1).
      *
-     * MONEY MODEL (FR-TAX-03): `revenue` is NET — after discount, excluding tax. VAT is collected
+     * MONEY MODEL (FR-TAX-03): `revenue` is NET - after discount, excluding tax. VAT is collected
      * for the tax authority, so it is never revenue. `gross_total` (= revenue + tax) is what the
      * customer pays and what a credit invoice is raised for. With no tax class and no discount
      * (always true for SMB) tax = 0 and discount = 0, so revenue == gross == qty × price and every
@@ -91,7 +91,7 @@ class SaleModel
         }
 
         // FR-PUR-05: Enterprise tenants cost sales from FIFO cost lots; SMB keeps the static
-        // product cost (INV-1 — nothing here changes for SMB).
+        // product cost (INV-1 - nothing here changes for SMB).
         $useFifo = class_exists('Tier') && Tier::feature('purchasing');
         // FR-UOM-01: alternate units are honoured only when the feature is on; otherwise every
         // quantity is already a base quantity (factor 1).
@@ -111,7 +111,7 @@ class SaleModel
                 if (!$product) throw new RuntimeException("Product #{$item['product_id']} not found.");
 
                 // FR-UOM-01: the operator may enter the quantity in an alternate unit (2 Cartons),
-                // priced per that unit. Convert to BASE units here, at the boundary — everything
+                // priced per that unit. Convert to BASE units here, at the boundary - everything
                 // downstream (stock, ledger, FIFO, batches, returns) works in base units only.
                 // With no UoM the factor is 1, so this is a no-op and SMB is byte-identical.
                 $uomId  = ($uomEnabled && !empty($item['uom_id'])) ? (int)$item['uom_id'] : null;
@@ -135,7 +135,7 @@ class SaleModel
                 $item['uom_id']       = $uomId;
                 $item['uom_factor']   = $factor;
                 $item['uom_quantity'] = $uomId ? $uomQty : null;
-                $item['quantity']     = $baseQty;   // BASE from here on — the one stock unit
+                $item['quantity']     = $baseQty;   // BASE from here on - the one stock unit
                 if ($uomId) {
                     // Re-express the price per base unit so `quantity × unit_price == line_revenue`
                     // still holds for every downstream reader. Only touched when a UoM is in play.
@@ -274,7 +274,7 @@ class SaleModel
             );
 
             // FR-CUST-02/03: attribute the sale to a customer and, for a credit sale, raise a
-            // receivable — all inside this transaction. Revenue is still recognised above
+            // receivable - all inside this transaction. Revenue is still recognised above
             // (accrual); the invoice is the AR side and never re-posts to the ledger. No-op
             // for SMB (both null/false), so the SMB row is written exactly as before.
             $invoiceId = null;
@@ -284,7 +284,7 @@ class SaleModel
                     [$customerId, $credit ? 'credit' : 'cash', $saleId, $tenantId]
                 );
                 if ($credit) {
-                    // The receivable is the GROSS amount — the customer owes revenue + tax.
+                    // The receivable is the GROSS amount - the customer owes revenue + tax.
                     $invoiceId = InvoiceModel::createForSale($saleId, $customerId, $grossTotal, $date, $dueDate, $tenantId);
                     // FR-RET-03: settle any standing credit (from an earlier credit note) against
                     // this fresh invoice, so a customer's credit isn't left sitting unused.
@@ -335,14 +335,14 @@ class SaleModel
             if (class_exists('BatchModel')) {
                 BatchModel::restoreForSale($saleId, $tenantId);
             }
-            // FR-CUST: void the sale's receivable too (refuses if it already has payments —
+            // FR-CUST: void the sale's receivable too (refuses if it already has payments -
             // that path needs a return/credit note, Phase 6). No-op for a cash/SMB sale.
             if (class_exists('InvoiceModel')) {
                 [$vok, $verr] = InvoiceModel::voidForSale($saleId, $tenantId);
                 if (!$vok) throw new RuntimeException($verr);
             }
             Database::query("UPDATE sales SET status='cancelled' WHERE id=? AND tenant_id=?", [$saleId, $tenantId]);
-            // FR-RECON-08: reverse the ledger with contra entries — never DELETE. The
+            // FR-RECON-08: reverse the ledger with contra entries - never DELETE. The
             // original revenue/cogs rows stay; these negate them so the ledger nets to
             // zero while preserving the full audit trail.
             Database::query(

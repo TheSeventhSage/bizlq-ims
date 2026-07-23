@@ -1,14 +1,14 @@
 <?php
 /**
- * ReturnModel — customer returns & refunds (FR-RET). Enterprise-tier only.
+ * ReturnModel - customer returns & refunds (FR-RET). Enterprise-tier only.
  *
  * A return is NOT a void (FR-RET-01):
- *   • a void erases a same-day mistake — the sale never really happened;
- *   • a return is a real, later economic event — goods come back and money (or credit) goes out.
+ *   • a void erases a same-day mistake - the sale never really happened;
+ *   • a return is a real, later economic event - goods come back and money (or credit) goes out.
  *
  * FR-RET-04 is the subtle one: a return may reference a sale from an ALREADY-CLOSED day, but its
  * stock movement and its ledger entries are posted to the CURRENT day, carrying a reference to the
- * original sale. A closed day's reconciliation is therefore never rewritten — the correction lands
+ * original sale. A closed day's reconciliation is therefore never rewritten - the correction lands
  * in today's numbers, which is exactly where the physical stock actually reappears. The current day
  * must be OPEN for the same reason every other stock-moving operation requires it (FR-RECON-03).
  */
@@ -57,11 +57,11 @@ class ReturnModel
         $sale = SaleModel::find($saleId, $tenantId);
         if (!$sale) return ['success' => false, 'error' => 'Sale not found.'];
         if ($sale['status'] !== 'completed') {
-            return ['success' => false, 'error' => 'This sale was cancelled — there is nothing to return.'];
+            return ['success' => false, 'error' => 'This sale was cancelled - there is nothing to return.'];
         }
         // A return posts stock TODAY, so it follows the same gate as a sale: daily mode needs an
         // open day; continuous mode is always allowed (FR-RECON-10). The ORIGINAL sale's day may be
-        // long closed — that's fine and is the whole point of FR-RET-04.
+        // long closed - that's fine and is the whole point of FR-RET-04.
         if (!ReconPolicy::salesAllowed($tenantId)) {
             return ['success' => false, 'error' => 'Open the business day before recording a return.'];
         }
@@ -69,7 +69,7 @@ class ReturnModel
         $refundMethod = $refundMethod === 'credit_note' ? 'credit_note' : 'cash';
         $customerId   = $sale['customer_id'] ? (int)$sale['customer_id'] : null;
         if ($refundMethod === 'credit_note' && !$customerId) {
-            return ['success' => false, 'error' => 'A credit note needs a customer — this was an anonymous sale. Refund cash instead.'];
+            return ['success' => false, 'error' => 'A credit note needs a customer - this was an anonymous sale. Refund cash instead.'];
         }
 
         // Resolve and validate every requested line before touching anything.
@@ -86,7 +86,7 @@ class ReturnModel
             $already    = self::returnedQty((int)$si['id'], $tenantId);
             $returnable = round((float)$si['quantity'] - $already, 2);
             if ($qty - $returnable > self::EPS) {
-                return ['success' => false, 'error' => "Cannot return {$qty} — only {$returnable} of that line remains returnable."];
+                return ['success' => false, 'error' => "Cannot return {$qty} - only {$returnable} of that line remains returnable."];
             }
 
             // Refund the NET price actually charged (pro-rata of any discount), plus its tax.
@@ -159,7 +159,7 @@ class ReturnModel
             }
 
             // FR-RET-02: reverse revenue and COGS with contra entries dated TODAY, referencing the
-            // return. Never edits or deletes the original sale's rows — the ledger stays append-only
+            // return. Never edits or deletes the original sale's rows - the ledger stays append-only
             // and the original (possibly closed) day's totals are untouched (FR-RET-04).
             Database::query(
                 'INSERT INTO financial_ledger (tenant_id, type, amount, reference_id, reference_type, ledger_date, description)
@@ -174,7 +174,7 @@ class ReturnModel
 
             // FR-RET-03: a credit note offsets the customer's balance (settled against their open
             // invoices oldest-first; any remainder stays as standing credit). A cash refund needs
-            // no AR entry — money simply went back over the counter.
+            // no AR entry - money simply went back over the counter.
             $creditNoteId = null;
             if ($refundMethod === 'credit_note') {
                 $creditNoteId = CreditNoteModel::issueInTransaction($customerId, $refundGross, $returnId, $today, $tenantId);

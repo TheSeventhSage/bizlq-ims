@@ -1,4 +1,4 @@
-# IMS — Inventory Management System
+# IMS - Inventory Management System
 **Version:** 1.0 | **Stack:** PHP 8+, MySQL, Tailwind CSS, Vanilla JS
 
 ---
@@ -70,7 +70,7 @@ ims/
 │   └── migrations/
 │       └── 001_create_tables.sql
 ├── logs/                        # Application error logs (auto-created)
-├── public/                      # WEB ROOT — point server here
+├── public/                      # WEB ROOT - point server here
 │   ├── .htaccess
 │   ├── index.php                # Dashboard
 │   ├── login.php

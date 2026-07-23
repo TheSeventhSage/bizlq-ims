@@ -1,7 +1,7 @@
 <?php
 /**
  * Branded 404 view. Required directly (then exit) from pages after a tenant-scoped
- * lookup returns null — which now covers both "record doesn't exist" and "record
+ * lookup returns null - which now covers both "record doesn't exist" and "record
  * belongs to another tenant" (FR-TEN-05 / NFR-SEC-06: return 404, never 403, so we
  * don't leak whether a foreign record exists).
  *

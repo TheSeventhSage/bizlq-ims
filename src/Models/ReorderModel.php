@@ -1,6 +1,6 @@
 <?php
 /**
- * ReorderModel — reorder suggestions from reorder level + sales velocity, and auto-drafting of
+ * ReorderModel - reorder suggestions from reorder level + sales velocity, and auto-drafting of
  * purchase orders from them (FR-ANALYTICS-01/02). Enterprise-tier.
  *
  * Velocity = units sold over a trailing window / window days (reuses the same avg-daily-sales idea

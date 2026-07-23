@@ -1,6 +1,6 @@
 <?php
 /**
- * Bootstrap — loads config, helpers, and starts the session.
+ * Bootstrap - loads config, helpers, and starts the session.
  * Include this at the top of every public PHP file.
  */
 
@@ -89,9 +89,9 @@ if (APP_ENV === 'production') {
     header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'");
 }
 
-// Tenant session start. Contexts that run their own session — the super-admin
+// Tenant session start. Contexts that run their own session - the super-admin
 // area (separate cookie name, NFR-SEC-03) and the Paystack webhook (no session
-// at all) — define IMS_NO_TENANT_SESSION before including this bootstrap so the
+// at all) - define IMS_NO_TENANT_SESSION before including this bootstrap so the
 // tenant session is never started and the two auth domains can't collide.
 if (!defined('IMS_NO_TENANT_SESSION')) {
     Auth::start();

@@ -1,7 +1,7 @@
--- 015_customers.sql — Phase 5: Customers, receivables & invoicing (FR-CUST).
+-- 015_customers.sql - Phase 5: Customers, receivables & invoicing (FR-CUST).
 --
 -- Enterprise-tier module: customer master, invoices (receivables for credit sales), and
--- customer payments (the AR subledger). Additive & tier-gated (INV-1) — SMB tenants never
+-- customer payments (the AR subledger). Additive & tier-gated (INV-1) - SMB tenants never
 -- touch these tables and their sales keep posting revenue/COGS exactly as before. The
 -- existing financial_ledger stays the P&L (revenue recognised at the point of sale); these
 -- tables are the accounts-receivable side and never re-post revenue, so reconciliation is
@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS `invoices` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Customer payments (FR-CUST-04): the AR subledger. Each payment reduces an invoice's
--- outstanding balance. This never posts to financial_ledger — revenue was already
+-- outstanding balance. This never posts to financial_ledger - revenue was already
 -- recognised when the sale was recorded; a receipt against AR is not new revenue.
 CREATE TABLE IF NOT EXISTS `customer_payments` (
   `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,

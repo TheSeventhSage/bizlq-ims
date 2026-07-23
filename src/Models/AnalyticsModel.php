@@ -1,6 +1,6 @@
 <?php
 /**
- * AnalyticsModel — deep financial analytics queries (Pro feature). Every query takes an
+ * AnalyticsModel - deep financial analytics queries (Pro feature). Every query takes an
  * explicit tenant id and scopes all tables by it.
  */
 class AnalyticsModel

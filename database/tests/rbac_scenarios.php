@@ -17,7 +17,7 @@ require_once __DIR__ . '/../../src/bootstrap.php';
 $results = [];
 function check(string $name, bool $ok, string $detail = ''): void {
     global $results; $results[] = compact('name','ok','detail');
-    printf("  [%s] %s%s\n", $ok ? 'PASS' : 'FAIL', $name, $detail !== '' ? "  — {$detail}" : '');
+    printf("  [%s] %s%s\n", $ok ? 'PASS' : 'FAIL', $name, $detail !== '' ? "  - {$detail}" : '');
 }
 
 Database::query("INSERT INTO tenants (business_name, email, plan, plan_source, tier) VALUES ('__RBAC_TEST__','rbac@bizlq.local','pro','override','enterprise')");
@@ -71,7 +71,7 @@ check('last owner cannot be deactivated', $okAct === false);
 check('owner role cannot be changed', $okRole === false);
 check('exactly one owner', UserModel::ownerCount($TENANT) === 1);
 
-echo "\n=== D: custom role — create, enforce, delete guard (FR-RBAC-04) ===\n";
+echo "\n=== D: custom role - create, enforce, delete guard (FR-RBAC-04) ===\n";
 $clerkRole = RoleModel::create('Clerk', 'Stock only', ['inventory.manage']);
 $clerkId   = makeUser($TENANT, 'clerk', 'member', $clerkRole);
 actAs($clerkId);

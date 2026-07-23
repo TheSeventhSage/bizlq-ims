@@ -1,6 +1,6 @@
 <?php
 /**
- * NotificationModel — per-tenant notification preferences + enqueuing of digest emails via the
+ * NotificationModel - per-tenant notification preferences + enqueuing of digest emails via the
  * durable job queue (FR-NOTIF-01/02, NFR-REL-01). Enterprise-tier.
  *
  * Nothing here sends mail synchronously: each notice becomes an 'email' job that the worker
@@ -64,7 +64,7 @@ class NotificationModel
             $low = InventoryModel::lowStockProducts($tenantId);
             if ($low) {
                 $rows = implode('', array_map(
-                    fn($p) => '<li>' . htmlspecialchars($p['name']) . ' — <strong>' . (float)$p['quantity'] . '</strong> left</li>', $low));
+                    fn($p) => '<li>' . htmlspecialchars($p['name']) . ' - <strong>' . (float)$p['quantity'] . '</strong> left</li>', $low));
                 self::queueEmail($to, 'Low-stock alert (' . count($low) . ' item' . (count($low) === 1 ? '' : 's') . ')',
                     '<h2>Low stock</h2><ul>' . $rows . '</ul>', $tenantId);
                 Database::query('UPDATE notification_prefs SET low_stock_last_sent = ? WHERE tenant_id = ?', [$today, $tenantId]);
@@ -78,7 +78,7 @@ class NotificationModel
             $exp = BatchModel::expiring(30, $tenantId);
             if ($exp) {
                 $rows = implode('', array_map(
-                    fn($b) => '<li>' . htmlspecialchars($b['product_name']) . ' — batch ' . htmlspecialchars($b['code'])
+                    fn($b) => '<li>' . htmlspecialchars($b['product_name']) . ' - batch ' . htmlspecialchars($b['code'])
                             . ', expires ' . htmlspecialchars((string)$b['expiry_date']) . '</li>', $exp));
                 self::queueEmail($to, 'Near-expiry alert (' . count($exp) . ' batch' . (count($exp) === 1 ? '' : 'es') . ')',
                     '<h2>Batches near expiry</h2><ul>' . $rows . '</ul>', $tenantId);
@@ -112,7 +112,7 @@ class NotificationModel
             $gp  = (float)Database::fetchValue("SELECT COALESCE(SUM(gross_profit),0) FROM sales WHERE tenant_id=? AND status='completed' AND sale_date=?", [$tenantId, $y]);
             $cnt = (int)Database::fetchValue("SELECT COUNT(*) FROM sales WHERE tenant_id=? AND status='completed' AND sale_date=?", [$tenantId, $y]);
             self::queueEmail($to, "Daily summary for {$y}",
-                "<h2>Summary — {$y}</h2><p>Sales: <strong>{$cnt}</strong><br>Revenue: <strong>" . number_format($rev, 2)
+                "<h2>Summary - {$y}</h2><p>Sales: <strong>{$cnt}</strong><br>Revenue: <strong>" . number_format($rev, 2)
                 . "</strong><br>Gross profit: <strong>" . number_format($gp, 2) . '</strong></p>', $tenantId);
             Database::query('UPDATE notification_prefs SET daily_summary_last_sent = ? WHERE tenant_id = ?', [$today, $tenantId]);
             $queued++;

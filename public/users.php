@@ -1,6 +1,6 @@
 <?php
 /**
- * Users — tenant user management (FR-RBAC-01/05/07). Enterprise-tier only; every action
+ * Users - tenant user management (FR-RBAC-01/05/07). Enterprise-tier only; every action
  * requires the 'users.manage' permission. The founding Owner is protected throughout.
  */
 require_once __DIR__ . '/../src/bootstrap.php';
@@ -103,7 +103,7 @@ ob_start(); ?>
             <td class="px-4 py-3">
               <span class="inline-flex px-2 py-0.5 rounded text-xs font-medium <?= $u['is_active'] ? 'bg-green-100 text-green-700' : 'bg-slate-200 text-slate-600' ?>"><?= $u['is_active'] ? 'Active' : 'Inactive' ?></span>
             </td>
-            <td class="px-4 py-3 text-slate-500"><?= $u['last_login_at'] ? e(date('d M Y', strtotime($u['last_login_at']))) : '—' ?></td>
+            <td class="px-4 py-3 text-slate-500"><?= $u['last_login_at'] ? e(date('d M Y', strtotime($u['last_login_at']))) : '-' ?></td>
             <td class="px-4 py-3">
               <?php if ($u['is_owner']): ?>
               <span class="text-xs text-slate-400">Protected</span>
