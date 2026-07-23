@@ -121,7 +121,7 @@ ob_start(); ?>
     'inventory'      => 'Inventory',
     'sales'          => 'Sales',
     'expenses'       => 'Expenses',
-    'movements'      => 'Stock Movements',
+    'movements'      => 'Stock Changes',
     'reconciliation' => 'Reconciliation',
   ];
   foreach ($tabs as $key => $label):
@@ -146,7 +146,7 @@ ob_start(); ?>
   <span class="text-slate-400 text-sm">to</span>
   <input type="date" name="to" value="<?= $to ?>" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
   <?php endif; ?>
-  <button type="submit" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-sm">Run</button>
+  <button type="submit" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-sm">Apply Date Range</button>
   <a href="?report=<?= $report ?>&from=<?= $from ?>&to=<?= $to ?><?= isset($reconcDate) ? '&date='.$reconcDate : '' ?>&export=1"
      class="px-4 py-2 border border-slate-300 bg-white rounded-lg text-sm hover:bg-slate-50">⬇ CSV Export</a>
 </form>

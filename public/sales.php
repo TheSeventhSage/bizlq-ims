@@ -205,11 +205,11 @@ if ($action === 'new') {
           <div class="flex justify-between mb-1"><span class="text-slate-600">Net (revenue):</span><strong id="total-revenue">₦0.00</strong></div>
           <div class="flex justify-between mb-1"><span class="text-slate-600">Tax:</span><span id="total-tax">₦0.00</span></div>
           <div class="flex justify-between mb-1 pt-1 border-t border-slate-200"><span class="font-semibold">Total due:</span><strong id="total-gross" class="text-slate-900">₦0.00</strong></div>
-          <div class="flex justify-between mb-1"><span class="text-slate-600">COGS:</span><span id="total-cogs" class="text-red-600">₦0.00</span></div>
+          <div class="flex justify-between mb-1"><span class="text-slate-600">Cost of goods:</span><span id="total-cogs" class="text-red-600">₦0.00</span></div>
           <div class="flex justify-between"><span class="font-semibold">Gross Profit:</span><strong id="total-profit" class="text-green-700">₦0.00</strong></div>
           <?php else: ?>
           <div class="flex justify-between mb-1"><span class="text-slate-600">Revenue:</span><strong id="total-revenue">₦0.00</strong></div>
-          <div class="flex justify-between mb-1"><span class="text-slate-600">COGS:</span><span id="total-cogs" class="text-red-600">₦0.00</span></div>
+          <div class="flex justify-between mb-1"><span class="text-slate-600">Cost of goods:</span><span id="total-cogs" class="text-red-600">₦0.00</span></div>
           <div class="flex justify-between"><span class="font-semibold">Gross Profit:</span><strong id="total-profit" class="text-green-700">₦0.00</strong></div>
           <?php endif; ?>
         </div>
@@ -446,7 +446,7 @@ if ($action === 'view' && isset($_GET['id'])) {
             <th class="text-right px-3 py-2 font-medium text-slate-600">Qty</th>
             <th class="text-right px-3 py-2 font-medium text-slate-600">Unit Price</th>
             <th class="text-right px-3 py-2 font-medium text-slate-600">Revenue</th>
-            <th class="text-right px-3 py-2 font-medium text-slate-600">COGS</th>
+            <th class="text-right px-3 py-2 font-medium text-slate-600">Cost</th>
             <th class="text-right px-3 py-2 font-medium text-slate-600">Gross Profit</th>
           </tr>
         </thead>
@@ -547,7 +547,7 @@ ob_start(); ?>
           <th class="text-left px-4 py-3 font-medium text-slate-600">Sale #</th>
           <th class="text-left px-4 py-3 font-medium text-slate-600">Date</th>
           <th class="text-right px-4 py-3 font-medium text-slate-600">Revenue</th>
-          <th class="text-right px-4 py-3 font-medium text-slate-600">COGS</th>
+          <th class="text-right px-4 py-3 font-medium text-slate-600">Cost</th>
           <th class="text-right px-4 py-3 font-medium text-slate-600">Gross Profit</th>
           <th class="text-left px-4 py-3 font-medium text-slate-600">Status</th>
           <th class="text-right px-4 py-3 font-medium text-slate-600">Actions</th>

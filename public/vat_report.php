@@ -20,7 +20,7 @@ ob_start(); ?>
   <form method="GET" class="flex flex-wrap gap-2 mb-5">
     <input type="date" name="from" value="<?= e($from) ?>" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
     <input type="date" name="to" value="<?= e($to) ?>" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
-    <button type="submit" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-sm font-medium">Run</button>
+    <button type="submit" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-sm font-medium">Apply Date Range</button>
   </form>
 
   <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden mb-4">

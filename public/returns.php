@@ -203,7 +203,7 @@ if ($action === 'new') {
         </div>
 
         <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg text-sm">Record return</button>
-        <p class="text-xs text-slate-400 mt-2">Returned stock goes back into inventory and today's revenue &amp; COGS are reversed accordingly.</p>
+        <p class="text-xs text-slate-400 mt-2">Returned stock goes back into inventory and today's revenue and cost of goods are reversed accordingly.</p>
       </form>
       <?php endif; ?>
     </div>

@@ -38,7 +38,7 @@ $prev      = FinancialModel::pnl($priorFrom, $priorTo, $tenantId);
 $curExp    = $cur['totalExpenses'];  $prevExp = $prev['totalExpenses'];
 $metrics = [
     ['Revenue',      $cur['revenue'],      $prev['revenue']],
-    ['COGS',         $cur['cogs'],         $prev['cogs']],
+    ['Cost of goods', $cur['cogs'],        $prev['cogs']],
     ['Gross Profit', $cur['grossProfit'],  $prev['grossProfit']],
     ['Expenses',     $curExp,              $prevExp],
     ['Net Profit',   $cur['netProfit'],    $prev['netProfit']],

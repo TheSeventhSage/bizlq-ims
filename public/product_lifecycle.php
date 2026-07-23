@@ -71,7 +71,7 @@ ob_start(); ?>
     ['Total Units Sold',    number_format($sum['totalSold'], 2), ''],
     ['Avg Daily Sales',     number_format($sum['avgDailySales'], 2), ''],
     ['Total Revenue',       number_format($sum['revenue'], 2), CURRENCY_SYMBOL],
-    ['Total COGS',          number_format($sum['cogs'], 2), CURRENCY_SYMBOL],
+    ['Total Cost of Goods', number_format($sum['cogs'], 2), CURRENCY_SYMBOL],
     ['Total Gross Profit',  number_format($sum['grossProfit'], 2), CURRENCY_SYMBOL],
     ['Projected Stock-Out', $sum['daysToStockOut'] === null ? '∞' : (int)$sum['daysToStockOut'] . ' days', ''],
   ];
@@ -123,7 +123,7 @@ ob_start(); ?>
 <?php $moves = InventoryModel::movements($productId, [], 1); ?>
 <div class="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
   <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-    <h3 class="text-sm font-semibold text-slate-800">Recent Stock Movements</h3>
+    <h3 class="text-sm font-semibold text-slate-800">Recent Stock Changes</h3>
     <a href="<?= BASE_URL ?>/inventory.php?movements=<?= $productId ?>" class="text-xs text-blue-600 hover:underline">Full history →</a>
   </div>
   <div class="overflow-x-auto">

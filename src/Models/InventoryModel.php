@@ -282,7 +282,7 @@ class InventoryModel
         return $row ?? ['total_in' => 0, 'total_out' => 0, 'net' => 0];
     }
 
-    /** Cross-product movement log (Stock Log page). Paginates at 50 per page. */
+    /** Cross-product movement log (Stock Changes page). Paginates at 50 per page. */
     public static function allMovements(int $tenantId, array $filters = [], int $page = 1): array
     {
         $where  = ['sm.tenant_id = ?'];

@@ -88,7 +88,7 @@ ob_start(); ?>
       </thead>
       <tbody class="divide-y divide-slate-100">
         <?php if (empty($moves)): ?>
-        <tr><td colspan="7" class="px-4 py-10 text-center text-slate-400">No stock movements for this period.</td></tr>
+        <tr><td colspan="7" class="px-4 py-10 text-center text-slate-400">No stock changes for this period.</td></tr>
         <?php else: foreach ($moves as $m):
           $parsed = parseMovementNotes($m['notes'] ?? '');
         ?>
@@ -122,4 +122,4 @@ ob_start(); ?>
 </div>
 <?php
 $content = ob_get_clean();
-renderView('', ['pageTitle' => 'Stock Log', 'content' => $content]);
+renderView('', ['pageTitle' => 'Stock Changes', 'content' => $content]);
