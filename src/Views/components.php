@@ -35,6 +35,8 @@ if (!function_exists('ui_icon')) {
             'trash'       => 'M4 7h16M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2m-8 0v12a1 1 0 001 1h8a1 1 0 001-1V7',
             'external'    => 'M14 5h5v5m0-5l-8 8M9 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-3',
             'box'         => 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10',
+            'history'     => 'M12 8v4l3 3m6-3a9 9 0 11-9-9 9 9 0 016.36 2.64M21 3v6h-6',
+            'truck'       => 'M3 7h11v8H3V7zm11 3h4l3 3v2h-7v-5zM7 19a2 2 0 100-4 2 2 0 000 4zm10 0a2 2 0 100-4 2 2 0 000 4z',
         ];
         $d = $paths[$name] ?? $paths['dots'];
         return '<svg class="' . e($cls) . '" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="' . $sw . '">'

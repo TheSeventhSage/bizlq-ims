@@ -1,6 +1,6 @@
 <?php
 /**
- * PurchaseOrderModel — purchase orders and goods receipts (FR-PUR-02/03/04/06).
+ * PurchaseOrderModel - purchase orders and goods receipts (FR-PUR-02/03/04/06).
  *
  * Lifecycle: draft → sent → partial → received (or cancelled). Receiving a PO creates a
  * Goods-Received Note (GRN) that, in one transaction: posts a typed 'purchase' stock-in
@@ -39,6 +39,27 @@ class PurchaseOrderModel
              JOIN suppliers s ON s.id = po.supplier_id
              WHERE po.id = ? AND po.tenant_id = ?",
             [$id, $tenantId]
+        );
+    }
+
+    /**
+     * Received-purchase history for a single product (backlog H1): every goods-receipt line for
+     * the product, with the vendor it came from, newest first. Reads existing purchasing data
+     * (no schema change). Empty for a product never received through a purchase order.
+     */
+    public static function historyForProduct(int $productId, ?int $tenantId = null): array
+    {
+        $tenantId ??= Tenant::id();
+        return Database::fetchAll(
+            "SELECT gr.created_at AS received_at, s.name AS supplier_name,
+                    gl.quantity, gl.unit_cost, (gl.quantity * gl.unit_cost) AS line_total,
+                    gr.po_id, gr.id AS grn_id
+             FROM grn_lines gl
+             JOIN goods_receipts gr ON gr.id = gl.grn_id
+             JOIN suppliers s ON s.id = gr.supplier_id
+             WHERE gl.product_id = ? AND gl.tenant_id = ?
+             ORDER BY gr.created_at DESC, gl.id DESC",
+            [$productId, $tenantId]
         );
     }
 

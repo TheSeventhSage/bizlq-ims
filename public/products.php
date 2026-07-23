@@ -68,6 +68,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // ── VIEWS ──────────────────────────────────────────────────────────────────────
 $categories = CategoryModel::allSimple();
 
+$listFilters = [
+    'search'      => Sanitize::string($_GET['search'] ?? ''),
+    'category_id' => Sanitize::int($_GET['category_id'] ?? 0),
+    'sort'        => $_GET['sort'] ?? 'p.name',
+    'dir'         => $_GET['dir'] ?? 'asc',
+];
+
+// CSV export (backlog B3): same search/category filters as the list.
+if (($_GET['export'] ?? '') === 'csv') {
+    $rows = ProductModel::exportRows($listFilters);
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="products_' . date('Ymd_His') . '.csv"');
+    $out = fopen('php://output', 'w');
+    fputcsv($out, ['Product', 'Category', 'Unit', 'Cost price', 'Selling price', 'Margin %', 'Quantity', 'Reorder level']);
+    foreach ($rows as $r) {
+        fputcsv($out, [$r['name'], $r['category_name'], $r['unit'], $r['cost_price'], $r['selling_price'],
+                       $r['margin_pct'], $r['quantity'], $r['reorder_level']]);
+    }
+    fclose($out);
+    exit;
+}
+
+$inputCls = 'w-full px-3 py-2 border border-line rounded-lg text-sm bg-surface text-ink focus:ring-2 focus:ring-primary focus:border-transparent';
+$labelCls = 'block text-sm font-medium text-ink-2 mb-1';
+
 if ($action === 'create' || $action === 'edit') {
     $product = $action === 'edit' ? ProductModel::find($id) : null;
     if ($action === 'edit' && !$product) {
@@ -75,11 +100,13 @@ if ($action === 'create' || $action === 'edit') {
         require VIEW_PATH . '/errors/404.php';
         exit;
     }
-    $pageTitle = $action === 'create' ? 'Add Product' : 'Edit Product';
+    $pageTitle = $action === 'create' ? 'Add product' : 'Edit product';
     ob_start(); ?>
     <div class="max-w-2xl">
-      <a href="<?= BASE_URL ?>/products.php" class="text-sm text-blue-600 hover:underline mb-4 inline-block">← Back to Products</a>
-      <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-6">
+      <a href="<?= BASE_URL ?>/products.php" class="inline-flex items-center gap-1 text-sm font-semibold text-primary-strong hover:text-primary mb-4">
+        <?= ui_icon('chevron-r', 'w-4 h-4 rotate-180', 2.2) ?> Back to Products
+      </a>
+      <div class="bg-surface rounded-2xl border border-line shadow-sm p-6">
         <form method="POST" enctype="multipart/form-data" class="space-y-5">
           <?= CSRF::field() ?>
           <input type="hidden" name="action" value="<?= $action === 'edit' ? 'update' : 'create' ?>">
@@ -87,26 +114,22 @@ if ($action === 'create' || $action === 'edit') {
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div class="sm:col-span-2">
-              <label class="block text-sm font-medium text-slate-700 mb-1">Product Name *</label>
-              <input type="text" name="name" required maxlength="200"
-                     value="<?= e($product['name'] ?? '') ?>"
-                     class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm">
+              <label class="<?= $labelCls ?>">Product name <span class="text-danger">*</span></label>
+              <input type="text" name="name" required maxlength="200" value="<?= e($product['name'] ?? '') ?>" class="<?= $inputCls ?>">
             </div>
             <div>
-              <label class="block text-sm font-medium text-slate-700 mb-1">Category *</label>
-              <select name="category_id" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
-                <option value="">— Select —</option>
+              <label class="<?= $labelCls ?>">Category <span class="text-danger">*</span></label>
+              <select name="category_id" required class="<?= $inputCls ?>">
+                <option value="">Select a category</option>
                 <?php foreach ($categories as $cat): ?>
-                <option value="<?= $cat['id'] ?>" <?= ($product['category_id'] ?? '') == $cat['id'] ? 'selected' : '' ?>>
-                  <?= e($cat['name']) ?>
-                </option>
+                <option value="<?= $cat['id'] ?>" <?= ($product['category_id'] ?? '') == $cat['id'] ? 'selected' : '' ?>><?= e($cat['name']) ?></option>
                 <?php endforeach; ?>
               </select>
             </div>
             <?php if (Tier::feature('tax')): $taxClasses = TaxModel::all(null, true); ?>
             <div>
-              <label class="block text-sm font-medium text-slate-700 mb-1">Tax class</label>
-              <select name="tax_class_id" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+              <label class="<?= $labelCls ?>">Tax class</label>
+              <select name="tax_class_id" class="<?= $inputCls ?>">
                 <option value="">Inherit from category</option>
                 <?php foreach ($taxClasses as $tc): ?>
                 <option value="<?= $tc['id'] ?>" <?= (int)($product['tax_class_id'] ?? 0) === (int)$tc['id'] ? 'selected' : '' ?>>
@@ -114,78 +137,61 @@ if ($action === 'create' || $action === 'edit') {
                 </option>
                 <?php endforeach; ?>
               </select>
-              <p class="text-xs text-slate-400 mt-1">Overrides the category's class for this product only.</p>
+              <p class="text-xs text-ink-3 mt-1">Overrides the category's class for this product only.</p>
             </div>
             <?php endif; ?>
             <div>
-              <label class="block text-sm font-medium text-slate-700 mb-1">Unit</label>
-              <input type="text" name="unit" placeholder="e.g. pieces, kg, litres"
-                     value="<?= e($product['unit'] ?? 'pieces') ?>"
-                     class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+              <label class="<?= $labelCls ?>">Unit</label>
+              <input type="text" name="unit" placeholder="e.g. pieces, kg, litres" value="<?= e($product['unit'] ?? 'pieces') ?>" class="<?= $inputCls ?>">
             </div>
             <div>
-              <label class="block text-sm font-medium text-slate-700 mb-1">Cost Price (<?= CURRENCY_SYMBOL ?>) *</label>
-              <input type="number" name="cost_price" step="0.01" min="0" required
-                     value="<?= $product['cost_price'] ?? '' ?>"
-                     class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+              <label class="<?= $labelCls ?>">Cost price (<?= CURRENCY_SYMBOL ?>) <span class="text-danger">*</span></label>
+              <input type="number" name="cost_price" step="0.01" min="0" required value="<?= $product['cost_price'] ?? '' ?>" class="<?= $inputCls ?>">
             </div>
             <div>
-              <label class="block text-sm font-medium text-slate-700 mb-1">Selling Price (<?= CURRENCY_SYMBOL ?>) *</label>
-              <input type="number" name="selling_price" step="0.01" min="0" required
-                     value="<?= $product['selling_price'] ?? '' ?>"
-                     class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+              <label class="<?= $labelCls ?>">Selling price (<?= CURRENCY_SYMBOL ?>) <span class="text-danger">*</span></label>
+              <input type="number" name="selling_price" step="0.01" min="0" required value="<?= $product['selling_price'] ?? '' ?>" class="<?= $inputCls ?>">
             </div>
             <?php if ($action === 'create'): ?>
             <div>
-              <label class="block text-sm font-medium text-slate-700 mb-1">Initial Quantity</label>
-              <input type="number" name="initial_quantity" step="0.01" min="0" value="0"
-                     class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+              <label class="<?= $labelCls ?>">Initial quantity</label>
+              <input type="number" name="initial_quantity" step="0.01" min="0" value="0" class="<?= $inputCls ?>">
             </div>
             <?php else: ?>
             <div class="sm:col-span-2">
-              <div class="flex items-start gap-3 bg-blue-50 border border-blue-200 rounded-lg px-4 py-3">
-                <svg class="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-                <div class="text-sm text-blue-800">
-                  <p class="font-medium">Quantity is not edited here.</p>
-                  <p class="text-blue-700 mt-0.5">
-                    Stock is ledger-driven, so changing it requires a recorded adjustment (with a reason) for a proper audit trail.
-                    Update it on the
-                    <a href="<?= BASE_URL ?>/inventory.php" class="font-semibold underline hover:text-blue-900">Inventory</a>
-                    page, or review this product's
-                    <a href="<?= BASE_URL ?>/inventory.php?movements=<?= $id ?>" class="font-semibold underline hover:text-blue-900">stock movement history</a>.
+              <div class="flex items-start gap-3 bg-info-bg border border-info-border rounded-lg px-4 py-3">
+                <span class="text-info shrink-0 mt-0.5"><?= ui_icon('info', 'w-5 h-5', 2) ?></span>
+                <div class="text-sm text-info-fg">
+                  <p class="font-semibold">Quantity is not edited here.</p>
+                  <p class="mt-0.5">
+                    Stock is ledger-driven, so changing it needs a recorded adjustment (with a reason) for a proper audit trail.
+                    Update it on the <a href="<?= BASE_URL ?>/inventory.php" class="font-semibold underline">Inventory</a> page,
+                    or review this product's <a href="<?= BASE_URL ?>/inventory.php?movements=<?= $id ?>" class="font-semibold underline">stock changes</a>.
                   </p>
                 </div>
               </div>
             </div>
             <?php endif; ?>
             <div>
-              <label class="block text-sm font-medium text-slate-700 mb-1">Reorder Level</label>
-              <input type="number" name="reorder_level" min="0" value="<?= $product['reorder_level'] ?? 0 ?>"
-                     class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+              <label class="<?= $labelCls ?>">Reorder level</label>
+              <input type="number" name="reorder_level" min="0" value="<?= $product['reorder_level'] ?? 0 ?>" class="<?= $inputCls ?>">
             </div>
             <div class="sm:col-span-2">
-              <label class="block text-sm font-medium text-slate-700 mb-1">Product Image</label>
+              <label class="<?= $labelCls ?>">Product image</label>
               <?php if (!empty($product['image_path'])): ?>
-              <img src="<?= BASE_URL ?>/<?= e($product['image_path']) ?>" class="h-16 rounded mb-2">
+              <img src="<?= BASE_URL ?>/<?= e($product['image_path']) ?>" class="h-16 rounded-lg mb-2 border border-line">
               <?php endif; ?>
-              <input type="file" name="image" accept=".jpg,.jpeg,.png,.webp"
-                     class="text-sm text-slate-600">
-              <p class="text-xs text-slate-400 mt-1">JPG, PNG, WEBP — max 2MB</p>
+              <input type="file" name="image" accept=".jpg,.jpeg,.png,.webp" class="text-sm text-ink-2">
+              <p class="text-xs text-ink-3 mt-1">JPG, PNG, WEBP, max 2MB.</p>
             </div>
             <div class="sm:col-span-2">
-              <label class="block text-sm font-medium text-slate-700 mb-1">Description</label>
-              <textarea name="description" rows="3" maxlength="1000"
-                        class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"><?= e($product['description'] ?? '') ?></textarea>
+              <label class="<?= $labelCls ?>">Description</label>
+              <textarea name="description" rows="3" maxlength="1000" class="<?= $inputCls ?>"><?= e($product['description'] ?? '') ?></textarea>
             </div>
           </div>
           <div class="flex gap-3 pt-2">
-            <button type="submit"
-                    class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg text-sm">
-              <?= $action === 'create' ? 'Create Product' : 'Update Product' ?>
-            </button>
-            <a href="<?= BASE_URL ?>/products.php" class="px-5 py-2 border border-slate-300 rounded-lg text-sm hover:bg-slate-50">Cancel</a>
+            <?= ui_btn($action === 'create' ? 'Create product' : 'Update product', ['type' => 'submit', 'variant' => 'primary']) ?>
+            <?= ui_btn('Cancel', ['href' => BASE_URL . '/products.php', 'variant' => 'ghost']) ?>
           </div>
         </form>
       </div>
@@ -195,97 +201,86 @@ if ($action === 'create' || $action === 'edit') {
 } else {
     // List view
     $page     = max(1, (int)($_GET['page'] ?? 1));
-    $filters  = [
-        'search'      => Sanitize::string($_GET['search'] ?? ''),
-        'category_id' => Sanitize::int($_GET['category_id'] ?? 0),
-        'sort'        => $_GET['sort'] ?? 'p.name',
-        'dir'         => $_GET['dir'] ?? 'asc',
-    ];
-    $result   = ProductModel::all($filters, $page);
+    $result   = ProductModel::all($listFilters, $page);
     $products = $result['data'];
     $pg       = $result['pagination'];
     $pageTitle = 'Products';
-    $baseUrl  = BASE_URL . '/products.php?' . http_build_query(array_filter([
-        'search'      => $filters['search'],
-        'category_id' => $filters['category_id'],
-    ]));
+    $keep     = array_filter(['search' => $listFilters['search'], 'category_id' => $listFilters['category_id'] ?: null]);
+    $baseUrl  = BASE_URL . '/products.php?' . http_build_query($keep);
+    $exportUrl = BASE_URL . '/products.php?export=csv' . ($keep ? '&' . http_build_query($keep) : '');
 
     ob_start(); ?>
+    <?= ui_page_header('Products', [
+          'subtitle' => number_format($pg['total']) . ' product' . ($pg['total'] === 1 ? '' : 's') . ' in your catalog.',
+          'actions'  => ui_export($exportUrl) . ui_btn('Add product', ['href' => BASE_URL . '/products.php?action=create', 'variant' => 'primary', 'icon' => 'plus']),
+    ]) ?>
+
     <!-- Toolbar -->
-    <div class="flex flex-wrap gap-3 mb-5">
-      <form class="flex gap-2 flex-1 min-w-0" method="GET">
-        <input type="text" name="search" placeholder="Search products…" value="<?= e($filters['search']) ?>"
-               class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm min-w-0">
-        <select name="category_id" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
-          <option value="">All Categories</option>
-          <?php foreach ($categories as $cat): ?>
-          <option value="<?= $cat['id'] ?>" <?= $filters['category_id'] == $cat['id'] ? 'selected' : '' ?>>
-            <?= e($cat['name']) ?>
-          </option>
-          <?php endforeach; ?>
-        </select>
-        <button type="submit" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-sm">Filter</button>
-        <?php if ($filters['search'] || $filters['category_id']): ?>
-        <a href="<?= BASE_URL ?>/products.php" class="px-4 py-2 text-slate-500 hover:text-slate-700 text-sm">Clear</a>
-        <?php endif; ?>
-      </form>
-      <a href="<?= BASE_URL ?>/products.php?action=create"
-         class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium whitespace-nowrap">
-        + Add Product
-      </a>
-    </div>
+    <form class="flex flex-wrap items-center gap-2 mb-4" method="GET">
+      <div class="flex items-center gap-2 flex-1 min-w-[200px] px-3 py-2 bg-surface border border-line rounded-lg shadow-sm">
+        <?= ui_icon('search', 'w-4 h-4 text-ink-3', 2) ?>
+        <input type="text" name="search" value="<?= e($listFilters['search']) ?>" placeholder="Search products..."
+               class="flex-1 min-w-0 bg-transparent outline-none text-sm text-ink">
+      </div>
+      <select name="category_id" class="px-3 py-2 border border-line rounded-lg text-sm bg-surface text-ink shadow-sm">
+        <option value="">All categories</option>
+        <?php foreach ($categories as $cat): ?>
+        <option value="<?= $cat['id'] ?>" <?= $listFilters['category_id'] == $cat['id'] ? 'selected' : '' ?>><?= e($cat['name']) ?></option>
+        <?php endforeach; ?>
+      </select>
+      <?= ui_btn('Search', ['type' => 'submit', 'variant' => 'ghost', 'size' => 'sm']) ?>
+      <?php if ($listFilters['search'] || $listFilters['category_id']): ?>
+      <a href="<?= BASE_URL ?>/products.php" class="px-3 py-1.5 text-ink-3 hover:text-ink text-sm font-semibold">Clear</a>
+      <?php endif; ?>
+    </form>
 
     <!-- Table -->
-    <div class="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
+    <div class="bg-surface rounded-2xl border border-line shadow-sm overflow-hidden">
       <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead class="bg-slate-50 border-b border-slate-200">
+        <table class="w-full border-collapse min-w-[760px]">
+          <?php $th = 'px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-ink-3 bg-surface-2 border-b border-line whitespace-nowrap'; ?>
+          <thead>
             <tr>
-              <th class="text-left px-4 py-3 font-medium text-slate-600">Image</th>
-              <th class="text-left px-4 py-3 font-medium text-slate-600"><?= sortLink('Name','p.name',$filters['sort'],$filters['dir'],$baseUrl) ?></th>
-              <th class="text-left px-4 py-3 font-medium text-slate-600"><?= sortLink('Category','c.name',$filters['sort'],$filters['dir'],$baseUrl) ?></th>
-              <th class="text-right px-4 py-3 font-medium text-slate-600"><?= sortLink('Cost','p.cost_price',$filters['sort'],$filters['dir'],$baseUrl) ?></th>
-              <th class="text-right px-4 py-3 font-medium text-slate-600"><?= sortLink('Price','p.selling_price',$filters['sort'],$filters['dir'],$baseUrl) ?></th>
-              <th class="text-right px-4 py-3 font-medium text-slate-600">Margin</th>
-              <th class="text-right px-4 py-3 font-medium text-slate-600"><?= sortLink('Qty','i.quantity',$filters['sort'],$filters['dir'],$baseUrl) ?></th>
-              <th class="text-left px-4 py-3 font-medium text-slate-600">Status</th>
-              <th class="text-right px-4 py-3 font-medium text-slate-600">Actions</th>
+              <th class="<?= $th ?> text-left">Image</th>
+              <th class="<?= $th ?> text-left"><?= sortLink('Name', 'p.name', $listFilters['sort'], $listFilters['dir'], $baseUrl) ?></th>
+              <th class="<?= $th ?> text-left"><?= sortLink('Category', 'c.name', $listFilters['sort'], $listFilters['dir'], $baseUrl) ?></th>
+              <th class="<?= $th ?> text-right"><?= sortLink('Cost', 'p.cost_price', $listFilters['sort'], $listFilters['dir'], $baseUrl) ?></th>
+              <th class="<?= $th ?> text-right"><?= sortLink('Price', 'p.selling_price', $listFilters['sort'], $listFilters['dir'], $baseUrl) ?></th>
+              <th class="<?= $th ?> text-right">Margin</th>
+              <th class="<?= $th ?> text-right"><?= sortLink('Qty', 'i.quantity', $listFilters['sort'], $listFilters['dir'], $baseUrl) ?></th>
+              <th class="<?= $th ?> text-left">Status</th>
+              <th class="<?= $th ?> text-right">Actions</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
+          <tbody>
             <?php if (empty($products)): ?>
-            <tr><td colspan="9" class="px-4 py-10 text-center text-slate-400">No products found.</td></tr>
-            <?php else: foreach ($products as $p): ?>
-            <tr class="hover:bg-slate-50">
+            <tr><td colspan="9" class="px-4 py-12"><?= ui_empty(['icon' => 'box', 'title' => 'No products found', 'body' => 'Add your first product or clear the filters.']) ?></td></tr>
+            <?php else: foreach ($products as $p):
+              $tone = $p['quantity'] == 0 ? 'danger' : ($p['quantity'] <= $p['reorder_level'] ? 'warning' : 'success');
+              $lbl  = $p['quantity'] == 0 ? 'Out of stock' : ($p['quantity'] <= $p['reorder_level'] ? 'Low' : 'OK');
+            ?>
+            <tr class="hover:bg-surface-2 border-b border-line last:border-0">
               <td class="px-4 py-3">
                 <?php if ($p['image_path']): ?>
-                <img src="<?= BASE_URL ?>/<?= e($p['image_path']) ?>" class="w-10 h-10 object-cover rounded-lg">
+                <img src="<?= BASE_URL ?>/<?= e($p['image_path']) ?>" class="w-10 h-10 object-cover rounded-lg border border-line">
                 <?php else: ?>
-                <div class="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 text-xs">—</div>
+                <div class="w-10 h-10 bg-surface-2 rounded-lg flex items-center justify-center text-ink-3"><?= ui_icon('box', 'w-5 h-5', 1.6) ?></div>
                 <?php endif; ?>
               </td>
-              <td class="px-4 py-3 font-medium text-slate-900"><?= e($p['name']) ?></td>
-              <td class="px-4 py-3 text-slate-600"><?= e($p['category_name']) ?></td>
-              <td class="px-4 py-3 text-right text-slate-600"><?= money($p['cost_price']) ?></td>
-              <td class="px-4 py-3 text-right font-medium"><?= money($p['selling_price']) ?></td>
-              <td class="px-4 py-3 text-right text-green-700"><?= number_format($p['margin_pct'], 1) ?>%</td>
-              <td class="px-4 py-3 text-right font-mono"><?= number_format($p['quantity'], 2) ?></td>
-              <td class="px-4 py-3">
-                <?php if ($p['quantity'] == 0): ?>
-                <span class="px-2 py-0.5 bg-red-100 text-red-700 rounded text-xs font-medium">Out of Stock</span>
-                <?php elseif ($p['quantity'] <= $p['reorder_level']): ?>
-                <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded text-xs font-medium">Low</span>
-                <?php else: ?>
-                <span class="px-2 py-0.5 bg-green-100 text-green-700 rounded text-xs font-medium">OK</span>
-                <?php endif; ?>
-              </td>
-              <td class="px-4 py-3 text-right">
-                <a href="?action=edit&id=<?= $p['id'] ?>" class="text-blue-600 hover:underline text-xs mr-3">Edit</a>
-                <form method="POST" class="inline" onsubmit="return confirm('Delete this product?')">
+              <td class="px-4 py-3 text-sm font-semibold text-ink"><?= e($p['name']) ?></td>
+              <td class="px-4 py-3 text-sm text-ink-2"><?= e($p['category_name']) ?></td>
+              <td class="px-4 py-3 text-right text-sm text-ink-2 mono"><?= money($p['cost_price']) ?></td>
+              <td class="px-4 py-3 text-right text-sm font-semibold text-ink mono"><?= money($p['selling_price']) ?></td>
+              <td class="px-4 py-3 text-right text-sm text-success-fg mono"><?= number_format($p['margin_pct'], 1) ?>%</td>
+              <td class="px-4 py-3 text-right mono"><?= number_format($p['quantity'], 2) ?></td>
+              <td class="px-4 py-3"><?= ui_badge($lbl, $tone) ?></td>
+              <td class="px-4 py-3 text-right whitespace-nowrap">
+                <a href="?action=edit&id=<?= $p['id'] ?>" class="text-primary-strong hover:text-primary text-xs font-semibold mr-3">Edit</a>
+                <form method="POST" class="inline" x-data @submit="if (!confirm('Delete this product?')) $event.preventDefault()">
                   <?= CSRF::field() ?>
                   <input type="hidden" name="action" value="delete">
                   <input type="hidden" name="id" value="<?= $p['id'] ?>">
-                  <button type="submit" class="text-red-500 hover:underline text-xs">Delete</button>
+                  <button type="submit" class="text-danger hover:brightness-90 text-xs font-semibold">Delete</button>
                 </form>
               </td>
             </tr>
@@ -294,9 +289,7 @@ if ($action === 'create' || $action === 'edit') {
         </table>
       </div>
       <?php if ($pg['totalPages'] > 1): ?>
-      <div class="px-4 py-3 border-t border-slate-100">
-        <?= paginationHtml($pg, $baseUrl) ?>
-      </div>
+      <div class="px-4 py-3 border-t border-line"><?= paginationHtml($pg, $baseUrl) ?></div>
       <?php endif; ?>
     </div>
     <?php

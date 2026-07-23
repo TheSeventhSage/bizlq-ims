@@ -1,0 +1,230 @@
+# BIZLQ Inventory: Structured Testing Guide
+
+How to test this system: the layers, the flow you run them in, and how everything
+depends on everything else. Pair this with `database/tests/README.md` (the per-gate detail).
+
+Two rules hold everywhere:
+- **Production is never touched.** Every automated test builds disposable, self-cleaning
+  tenants. The real tenants (id 1 Default Business, id 30 demo, id 38) are left alone.
+- **Never run live side effects while testing.** `run_jobs.php --reconcile` calls the live
+  Paystack API for all tenants and can grant plans; `--notify` and the queue drain send real
+  email. Reliability logic is proven through `reliability_scenarios.php` (pure DB) instead.
+
+---
+
+## 1. The five testing layers
+
+Fast, deterministic checks at the bottom; slow, human checks at the top. Run bottom-up.
+
+```mermaid
+flowchart TD
+  L5["Layer 5 - Manual UI flows<br/>browser walkthrough + light/dark + responsive"]
+  L4["Layer 4 - HTTP end-to-end<br/>_http_e2e.php: real login + page POSTs"]
+  L3["Layer 3 - Concurrency<br/>_concurrency_worker.php: oversell race"]
+  L2["Layer 2 - Integrity monitors<br/>integrity_scenarios.php + ledger_probe.php"]
+  L1["Layer 1 - Logic gates<br/>12 self-cleaning *_scenarios.php suites"]
+  L1 --> L2 --> L3 --> L4 --> L5
+```
+
+| Layer | What it proves | Speed | Touches HTTP? |
+|---|---|---|---|
+| 1 Logic gates | Business rules on pure DB paths (money, ledger, tier, RBAC, billing ...) | Seconds | No |
+| 2 Integrity monitors | on-hand always equals the sum of stock movements | Seconds | No |
+| 3 Concurrency | The `FOR UPDATE` guard blocks overselling under parallel buyers | Seconds | No |
+| 4 HTTP e2e | The app boots, login works, page POSTs behave over Apache | ~1 min | Yes |
+| 5 Manual UI | It looks right and feels right: the parts automation cannot see | Manual | Yes (browser) |
+
+---
+
+## 2. Setup (do this once per test session)
+
+```mermaid
+flowchart LR
+  A["Start XAMPP<br/>Apache + MySQL"] --> B["php database/migrate.php<br/>--status to check"]
+  B --> C["php database/tests/_demo_tenant.php<br/>builds tenant 30"]
+  C --> D["Log in at /ims/public<br/>demo / demopass123"]
+```
+
+- **Migrations:** `php database/migrate.php` applies any pending numbered migration and records it
+  in `schema_migrations`. Check with `--status` (every row should read `[applied]`).
+- **Demo tenant:** `php database/tests/_demo_tenant.php` creates or refreshes `__DEMO__ BIZLQ`
+  (Pro plan + Enterprise tier) with sample data.
+- **Login:** username **`demo`**, password **`demopass123`** (it is the username, not the email).
+  If you see "Invalid credentials", the account drifted or was cleaned: just re-run
+  `php database/tests/_demo_tenant.php` to reset the password and sign in again.
+
+---
+
+## 3. The testing flow (what you run, in order)
+
+The path from a code change to a green commit. What you run depends on what you changed.
+
+```mermaid
+flowchart TD
+  Start([Made a change]) --> Q{What did you change?}
+  Q -->|Stock / ledger / money model| I["integrity_scenarios.php<br/>(the core regression gate)"]
+  Q -->|One phase's feature| P["that phase's *_scenarios.php"]
+  Q -->|UI / markup / tokens| U["npm run build:css"]
+  Q -->|Release or broad change| ALL["Run ALL 12 gates"]
+  I --> MON["ledger_probe.php<br/>no new divergence"]
+  P --> MON
+  ALL --> MON
+  U --> E2E["_http_e2e.php<br/>login + page POSTs"]
+  MON --> E2E
+  E2E --> MAN["Manual UI flows<br/>(section 6)"]
+  MAN --> G{All green?}
+  G -->|Yes| Commit([Commit])
+  G -->|No| Fix([Fix and repeat]) --> Q
+```
+
+**Golden rule:** any change to the stock/ledger/money code must pass
+`integrity_scenarios.php` before commit. It is the single most important gate.
+
+---
+
+## 4. The functional flow being tested (the business journeys)
+
+This is what the tests exercise: how a real business moves through the product. SMB uses the
+solid path; Enterprise unlocks the dashed branches.
+
+```mermaid
+flowchart LR
+  Reg["Register / Login"] --> Cat["Categories + Products"]
+  Cat --> Open["Open Day<br/>daily mode"]
+  Open --> Sale["Record Sale"]
+  Sale --> Exp["Record Expense"]
+  Exp --> Close["Close Day"]
+  Close --> Rep["Reports + Financial"]
+
+  Cat -. enterprise .-> Pur["Purchasing -> GRN -> FIFO cost lots"]
+  Pur -. feeds COGS .-> Sale
+  Cat -. enterprise .-> UB["Units + Batches"]
+  UB -. FEFO consume .-> Sale
+  Cat -. enterprise .-> Loc["Locations + Transfers"]
+  Loc -. reduces Main .-> Sale
+  Sale -. enterprise .-> Ret["Returns + Credit notes"]
+  Sale -. enterprise .-> Cust["Customers + Invoices"]
+  Sale -. enterprise .-> Cash["Cash-up + variance"]
+  Close -. continuous mode .-> Cash
+```
+
+---
+
+## 5. Relationships: the dependency map
+
+The heart of "what depends on what". Read an arrow as **"is required by"**. A test for a node
+implicitly relies on every node upstream of it, which is why the gates are layered and why the
+integrity gate underpins the whole suite.
+
+```mermaid
+graph TD
+  Ledger["Append-only ledger<br/>on-hand = sum of movements"]
+  Tier["Enterprise tier flag"]
+  Products --> Inventory
+  Ledger --> Inventory
+  Inventory --> Sales
+  Day["Open business day - daily"] --> Sales
+  Ledger --> Opening["Opening / Closing stock"]
+
+  Products --> Purchasing
+  Tier --> Purchasing
+  Purchasing --> Lots["FIFO cost lots"]
+  Lots --> COGS["COGS"]
+  COGS --> Sales
+
+  Tier --> UoM["Units of measure"]
+  UoM --> Batches["FEFO batches"]
+  Tier --> Batches
+  Batches --> Sales
+
+  Tier --> Locations
+  Locations --> Sales
+  Tier --> Customers
+  Customers --> Invoices
+  Sales --> Invoices
+  Tier --> Returns
+  Sales --> Returns
+  Tier --> Tax["Tax + discounts"]
+  Tax --> Sales
+
+  Sales --> Cashup["Cash-up + variance"]
+  Tier --> Cashup
+  Sales --> Audit["Audit log"]
+  Tier --> Audit
+
+  Billing["Trial -> Pro -> Enterprise"] --> Tier
+  RBAC["Roles + permissions"] --> Sales
+  RBAC --> Cashup
+```
+
+**How to read it for testing:** if you touch anything with many arrows leaving it (the ledger,
+Products, Tier, Sales), you have changed a foundation and should run the **full** suite. If you
+touch a leaf (VAT report, audit view), its own gate plus the integrity gate is enough.
+
+---
+
+## 6. Automated gate matrix
+
+Each gate is one command, exits 0 when green, and cleans up its tenants. Reference pass counts
+are the last known-green totals; re-run to confirm.
+
+| Gate | Phase | Proves (short) | Depends on | Ref |
+|---|---|---|---|---|
+| `integrity_scenarios.php` | 0.1 | Opening/closing deltas, void reversal, day-close + backdated guards, cycle count, append-only | Ledger | 16 |
+| `tier_upgrade_scenarios.php` | 1 | Wizard is the only tier writer, lossless upgrade/downgrade/re-upgrade | Ledger | 27 |
+| `rbac_scenarios.php` | 2 | Owner protected, roles grant exactly their permissions, deactivated users blocked | Tier | 18 |
+| `billing_scenarios.php` | Pay | markPaid grants the right plan, Enterprise unlocks the wizard, idempotent | Tier | 16 |
+| `purchasing_scenarios.php` | 3 | PO lifecycle, GRN posts stock-in + FIFO lot, FIFO COGS on sale, over-receipt blocked | Products, Ledger | 16 |
+| `location_scenarios.php` | 4 | Transfers rebalance without changing totals, sum of locations = total, SMB unaffected | Inventory | 19 |
+| `customer_scenarios.php` | 5 | Credit sale raises one invoice, part-payments, aged receivables reconcile | Sales | 27 |
+| `returns_tax_scenarios.php` | 6 | Tax inheritance, net/tax/gross model, discounts before tax, returns restock + reverse | Sales, Tax | 49 |
+| `uom_batch_scenarios.php` | 7 | UoM converts to base units, FEFO consume, void/return restore exact batches, scan resolve | UoM, Batches | 38 |
+| `cashup_scenarios.php` | 8 | Continuous vs daily gating, period lock, expected cash + variance, over-threshold approval | Sales, Tier | 32 |
+| `platform_scenarios.php` | 9 | Audit before/after, reorder auto-draft, job queue retry/backoff, API token hash/scope | Sales, Tier | 26 |
+| `reliability_scenarios.php` | 10 | markPaid/markFailed, reconcile-sweep age filter, renewal reminder throttle | Billing | 25 |
+
+Plus: `ledger_probe.php [tenantId]` (ongoing on-hand monitor) and the concurrency worker.
+
+**Run the whole suite** (stop at the first red):
+
+```
+for f in integrity tier_upgrade rbac billing purchasing location customer returns_tax uom_batch cashup platform reliability; do
+  php database/tests/${f}_scenarios.php || { echo "FAILED: $f"; break; }
+done
+```
+
+---
+
+## 7. Manual UI flows (Layer 5)
+
+Automation covers the logic; these cover what it cannot see: layout, wording, the design system,
+and that a real click does the right thing. Each flow lists the automated gate that backs its
+logic, so a red here with a green gate means a UI/wiring bug, not a rule bug.
+
+| # | Flow | Preconditions | Steps | Expect | Backed by gate |
+|---|---|---|---|---|---|
+| M1 | Sign in | Demo tenant exists | Load /ims/public, enter demo / demopass123 | Lands on dashboard, no error | rbac |
+| M2 | Dashboard reads | Signed in | View KPIs, charts, low-stock, notifications | Numbers match, charts render, theme correct | integrity |
+| M3 | Product create + edit | Signed in | Add a product, set reorder level, edit it | Appears in list, stock log shows initial stock | integrity |
+| M4 | Record a sale | Products exist, day open | Open Sales, add lines, complete | Stock drops, revenue rises, receipt shows | integrity, returns_tax |
+| M5 | Expense | Signed in | Add an expense | Shows in list, financial updates | integrity |
+| M6 | Close day / cash-up | A sale happened today | Close day or run cash-up | Variance computed, day locks (daily) | cashup |
+| M7 | Purchasing (ent) | Enterprise, supplier exists | Draft PO, send, receive (GRN) | Stock in, cost lot created | purchasing |
+| M8 | Returns (ent) | A sale exists | Process a return | Stock restored, ledger reversed today | returns_tax |
+| M9 | Scan to add a product (ent) | A product has a barcode or SKU | On the Sales screen, scan the barcode or type the SKU | The correct product and unit are added to the sale, no name search needed | uom_batch |
+| M10 | Batch expiry order, FEFO (ent) | A batch-tracked product with 2+ batches at different expiry dates | Sell some units of it | The batch that expires soonest is reduced first, so old stock leaves before it can expire | uom_batch |
+| M11 | RBAC: create a Cashier (ent) | Enterprise | Create a Cashier, sign in as them | Sees only permitted nav and pages | rbac |
+| M12 | Design QA | Any page | Toggle pages, resize, check the dark option | No overflow, tokens consistent, readable | visual only |
+
+---
+
+## 8. Regression protocol (before every commit)
+
+1. If you changed **stock/ledger/money**: `php database/tests/integrity_scenarios.php` (must be green).
+2. If you changed a **feature**: run that feature's gate (see the matrix).
+3. If you changed **UI/markup/tokens**: `npm run build:css`, then reload the page and check it renders.
+4. Before a **release or after a broad change**: run all 12 gates + `_http_e2e.php` + the manual flows.
+5. Confirm no stray test tenants remain: the gates self-clean, but a crashed run can leave one.
+
+Never skip the integrity gate for a stock change, and never point the reconcile/notify worker at
+the live database.

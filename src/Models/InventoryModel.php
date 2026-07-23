@@ -1,14 +1,43 @@
 <?php
 class InventoryModel
 {
-    public static function all(int $page = 1, ?int $tenantId = null): array
+    /**
+     * Shared WHERE builder for the inventory list + export. Filters (all optional):
+     *   search   -> product name contains
+     *   category -> category id
+     *   status   -> 'out' | 'low' | 'ok' (matches the stock_status CASE below)
+     * Returns [whereSql, params]. With no filters it is byte-identical to the old query.
+     */
+    private static function filterWhere(array $filters, int $tenantId): array
+    {
+        $where  = ['p.is_deleted=0', 'p.tenant_id=?'];
+        $params = [$tenantId];
+        if (!empty($filters['search'])) {
+            $where[]  = 'p.name LIKE ?';
+            $params[] = '%' . $filters['search'] . '%';
+        }
+        if (!empty($filters['category'])) {
+            $where[]  = 'p.category_id = ?';
+            $params[] = (int)$filters['category'];
+        }
+        switch ($filters['status'] ?? '') {
+            case 'out': $where[] = 'COALESCE(i.quantity,0) = 0'; break;
+            case 'low': $where[] = 'COALESCE(i.quantity,0) > 0 AND COALESCE(i.quantity,0) <= p.reorder_level'; break;
+            case 'ok':  $where[] = 'COALESCE(i.quantity,0) > p.reorder_level'; break;
+        }
+        return [implode(' AND ', $where), $params];
+    }
+
+    public static function all(int $page = 1, ?int $tenantId = null, array $filters = []): array
     {
         $tenantId ??= Tenant::id();
+        [$whereSql, $params] = self::filterWhere($filters, $tenantId);
+
         $total = (int)Database::fetchValue(
-            'SELECT COUNT(*) FROM products p
+            "SELECT COUNT(*) FROM products p
              LEFT JOIN inventory i ON i.product_id=p.id
-             WHERE p.is_deleted=0 AND p.tenant_id=?',
-            [$tenantId]
+             WHERE {$whereSql}",
+            $params
         );
         $pg = paginate($total, $page);
 
@@ -25,12 +54,35 @@ class InventoryModel
              FROM products p
              LEFT JOIN categories c ON c.id=p.category_id
              LEFT JOIN inventory i ON i.product_id=p.id
-             WHERE p.is_deleted=0 AND p.tenant_id=?
+             WHERE {$whereSql}
              ORDER BY p.name
              LIMIT ? OFFSET ?",
-            [$tenantId, $pg['perPage'], $pg['offset']]
+            array_merge($params, [$pg['perPage'], $pg['offset']])
         );
         return ['data' => $rows, 'pagination' => $pg];
+    }
+
+    /** Unpaginated rows for CSV export, honouring the same filters (backlog B3). */
+    public static function exportRows(array $filters = [], ?int $tenantId = null): array
+    {
+        $tenantId ??= Tenant::id();
+        [$whereSql, $params] = self::filterWhere($filters, $tenantId);
+        return Database::fetchAll(
+            "SELECT p.name, p.unit, c.name AS category_name,
+                    COALESCE(i.quantity,0) AS quantity, p.cost_price, p.selling_price,
+                    COALESCE(i.quantity,0) * p.cost_price AS inventory_value, p.reorder_level,
+                    CASE
+                      WHEN COALESCE(i.quantity,0) = 0 THEN 'Out of Stock'
+                      WHEN COALESCE(i.quantity,0) <= p.reorder_level THEN 'Low'
+                      ELSE 'OK'
+                    END AS stock_status
+             FROM products p
+             LEFT JOIN categories c ON c.id=p.category_id
+             LEFT JOIN inventory i ON i.product_id=p.id
+             WHERE {$whereSql}
+             ORDER BY p.name",
+            $params
+        );
     }
 
     public static function totalValue(?int $tenantId = null): float
@@ -79,7 +131,7 @@ class InventoryModel
     }
 
     /**
-     * Canonical RELATIVE stock mutation (FR-RECON-05/08) — the only sanctioned way to
+     * Canonical RELATIVE stock mutation (FR-RECON-05/08) - the only sanctioned way to
      * change on-hand by a delta (sales, voids, manual adjustments). Row-locks the
      * inventory row (SELECT … FOR UPDATE), applies the delta, and appends an immutable
      * stock_movements row recording that delta. MUST be called inside the caller's

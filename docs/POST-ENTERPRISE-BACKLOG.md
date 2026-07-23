@@ -11,9 +11,9 @@
 ### A1. Remove all em dashes project-wide
 
 - **Ask:** "Remove all em dashes in this project."
-- **Scope:** every `—` (and any `–` used as an em dash) in PHP comments, UI/display strings, docs, and
+- **Scope:** every `-` (and any `–` used as an em dash) in PHP comments, UI/display strings, docs, and
   memory. Replace with a comma, colon, parentheses, or a plain hyphen as reads best.
-- **Care:** a few model error strings contain `—`; changing them is fine, but re-run the full gate
+- **Care:** a few model error strings contain `-`; changing them is fine, but re-run the full gate
   suite afterward in case any test asserts on message text.
 - **Going forward:** already adopted. New code and docs use no em dashes.
 
@@ -161,6 +161,45 @@ The user flagged these as **tiered globally** and to be **brainstormed** before 
 
 - "These should be actions tiered globally. We will brainstorm on them." Hold for a dedicated design
   session; do not implement G1/G2 blindly.
+
+---
+
+## H. New scope (raised 2026-07-18, during the UI revamp)
+
+### H1. Purchase history per product (replaces "attach vendors")
+- **Ask (updated 2026-07-18):** "instead of add vendors to a product, add a simple CTA to all stock lists
+  to view purchase history." The purchase history shows every vendor the goods were bought from.
+- **Why simpler:** the data already exists. `po_lines -> purchase_orders -> suppliers` (plus
+  `goods_receipts`) already records which vendor supplied each purchase; nothing surfaces it per product.
+  A product-vendor table is not needed.
+- **Plan (preferred):** add a "Purchase history" CTA on every stock/product list row (alongside
+  History/Adjust). It opens a per-product view listing each purchase: date, supplier/vendor, quantity,
+  unit cost, and PO/GRN reference, newest first, with the distinct set of vendors summarised at the top.
+  No new schema; reads existing purchasing data. Enterprise (purchasing) only; hidden/empty for SMB.
+  Add a `PurchaseOrderModel::historyForProduct($productId)` query and a small view. Still DEFERRED per
+  "document first" unless asked to build now.
+
+### H2. Service-company support (non-stock / service items)
+- **Ask:** "How does a service company make use of this then, we need to know."
+- **Current:** every product tracks stock; there is no service / non-stock type. A pure service business
+  cannot use it correctly today (they would fake infinite-stock products).
+- **Plan:** add `products.type ENUM('stock','service') DEFAULT 'stock'`. A service line sells (price, tax,
+  revenue) but posts NO stock movement, cost lot, batch, or reorder; inventory value and low-stock exclude
+  services. Ledger invariant holds (services post nothing). Broadens toward the "every business" vision.
+- **DECISION (user, 2026-07-18): goods AND services in one app.** Any tenant can sell stock items, service
+  items, or both in the same sale (e.g. a phone shop that also does repairs). Do NOT force a tenant to be
+  one or the other. Services support an OPTIONAL manual cost (so service margin is possible) but it is not
+  required. Status: DOCUMENTED, build DEFERRED (do not build yet, per "just document these first").
+
+### H3. Richer taxes: on purchase, on sale, and yearly profit
+- **Ask:** "let them input the different taxes both on purchase, on sale, and at yearly calculated profit."
+- **Current:** SALE tax = done (tax classes per category/product, per-line tax, VAT report). PURCHASE tax =
+  partial (`po_lines.tax_rate` is captured and feeds the VAT report input side, but there is no first-class
+  entry/flow). PROFIT / income (yearly) tax = NOT implemented.
+- **Plan:** (a) make purchase/input tax first-class (choose a tax at intake/GRN; track input VAT; net VAT
+  payable = output − input). (b) add a yearly/period income-tax module: a configurable rate applied to net
+  profit, shown in Financial/Reports as an estimate. (c) optional: multiple/compound taxes per line if
+  local levies need it. Keep the NET-revenue invariant: tax is never counted as revenue.
 
 ---
 

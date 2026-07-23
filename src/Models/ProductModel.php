@@ -48,6 +48,29 @@ class ProductModel
         return ['data' => $rows, 'pagination' => $pg];
     }
 
+    /** Unpaginated rows for CSV export (backlog B3), honouring the search + category filters. */
+    public static function exportRows(array $filters = [], ?int $tenantId = null): array
+    {
+        $tenantId ??= Tenant::id();
+        $where  = ['p.is_deleted = 0', 'p.tenant_id = ?'];
+        $params = [$tenantId];
+        if (!empty($filters['search']))      { $where[] = 'p.name LIKE ?';     $params[] = '%' . $filters['search'] . '%'; }
+        if (!empty($filters['category_id'])) { $where[] = 'p.category_id = ?';  $params[] = (int)$filters['category_id']; }
+        $whereStr = implode(' AND ', $where);
+        return Database::fetchAll(
+            "SELECT p.name, c.name AS category_name, p.unit, p.cost_price, p.selling_price,
+                    COALESCE(i.quantity,0) AS quantity, p.reorder_level,
+                    CASE WHEN p.selling_price > 0 AND p.cost_price > 0
+                         THEN ROUND(((p.selling_price - p.cost_price) / p.cost_price) * 100, 2) ELSE 0 END AS margin_pct
+             FROM products p
+             LEFT JOIN categories c ON c.id = p.category_id
+             LEFT JOIN inventory i ON i.product_id = p.id
+             WHERE {$whereStr}
+             ORDER BY p.name",
+            $params
+        );
+    }
+
     public static function find(int $id, ?int $tenantId = null): ?array
     {
         $tenantId ??= Tenant::id();
@@ -79,7 +102,7 @@ class ProductModel
 
             // Initial stock through the append-only primitive: this creates the inventory
             // row (at 0) and, when initial_quantity > 0, logs the +delta as an 'adjustment'
-            // movement — so on-hand == SUM(movements) holds from the product's first moment.
+            // movement - so on-hand == SUM(movements) holds from the product's first moment.
             InventoryModel::postCount(
                 $id, (float)($data['initial_quantity'] ?? 0), 'adjustment', null,
                 'Initial stock on product creation', $tenantId
