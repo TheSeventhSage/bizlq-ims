@@ -1,0 +1,161 @@
+# Production Deployment
+
+**Scope:** first-time deployment of this app (BIZLQ Inventory / IMS) to a production server, and what
+changes on every subsequent release. Pairs with `docs/BACKUP-DR.md` (backups/restore) and
+`docs/TESTING.md` (the gate suite to run before/after).
+
+---
+
+## 1. Server requirements
+
+- **PHP 8.1+** (the code uses the `never` return type; local dev runs 8.3). Extensions:
+  `pdo_mysql`, `mbstring`, `curl` (Paystack API calls), `openssl` (SMTP TLS via PHPMailer), `json`.
+- **MySQL 5.7+ / MariaDB 10.3+** (InnoDB).
+- **Apache** with `mod_rewrite` and `mod_headers` (the shipped `.htaccess` files need both), or an
+  nginx equivalent (see §4 if you're on nginx).
+- **Node/npm** only if you plan to change front-end tokens/Tailwind classes and rebuild CSS - not
+  needed just to run the app (see §3).
+
+## 2. Get the code onto the server
+
+Deploy the whole repository (git clone/pull, or upload a release archive) - not just `public/`.
+`vendor/` (Composer) and `public/assets/vendor/app.css` (the built Tailwind output) are **both
+already committed**, so a bare checkout runs as-is; you don't strictly need `composer install` or
+`npm run build:css` on the server. Run them anyway if you want to be certain the server matches
+`composer.lock`/the current CSS source exactly:
+
+```
+composer install --no-dev --optimize-autoloader
+npm ci && npm run build:css
+```
+
+## 3. Document root
+
+The app already assumes its sensitive folders (`src/`, `config/`, `database/`, `logs/`) sit
+**alongside** `public/`, not inside it, and the root `.htaccess` denies direct web access to them via
+`mod_rewrite`. Two ways to serve it, in order of preference:
+
+- **Preferred (VPS/dedicated, you control the vhost):** point the vhost's `DocumentRoot` straight at
+  `public/`. This makes `src/`, `config/`, `database/`, `logs/`, `vendor/` completely unreachable by
+  URL (not just denied by `.htaccess`) - strictly more secure. In this case `BASE_URL` in
+  `config/config.php` is just the site root, e.g. `https://inventory.yourdomain.com` (no `/public`
+  suffix).
+- **Fallback (shared hosting where you can't change the docroot):** serve the whole repo from the
+  docroot as this dev setup already does, relying on the root `.htaccess`'s
+  `RewriteRule ^(src|config|logs|database)/ - [F,L]` to block those folders. Here `BASE_URL` includes
+  the subpath, e.g. `https://yourdomain.com/ims/public`.
+
+Either way, `public/uploads/.htaccess` (already in the repo) additionally blocks script execution
+inside the uploads folder - don't remove it.
+
+### Doing this from cPanel
+
+cPanel is a shared-hosting control panel, not a raw Apache config editor, so how you get
+`DocumentRoot -> public/` depends on what the account can do. In order of preference:
+
+1. **Addon domain or subdomain (most common case):** cPanel → **Domains**. When you create the
+   addon domain/subdomain, or edit an existing one, there's a **Document Root** field - point it at
+   the app's `public/` folder (e.g. upload the whole app to `~/ims-app/` outside `public_html`, then
+   set the document root to `ims-app/public`). This is the normal, supported way and needs no
+   shell access.
+2. **Primary domain, and cPanel's Domains screen won't let you retarget it:** many shared hosts don't
+   allow moving the primary domain's document root from the UI. If **Terminal** is enabled in cPanel
+   (Advanced → Terminal) or you have SSH access, the equivalent trick is a symlink: upload the app to
+   `~/ims-app/`, remove the (empty) `public_html`, and symlink it to the app's `public/` folder:
+   ```
+   rm -rf ~/public_html
+   ln -s ~/ims-app/public ~/public_html
+   ```
+   This achieves exactly the same result as an Apache `DocumentRoot` change - everything outside
+   `ims-app/public/` becomes unreachable by URL - without needing WHM/root access.
+3. **No Terminal/SSH, and the primary domain's docroot truly can't move:** fall back to the second
+   option below (whole repo under `public_html`, protected by `.htaccess`) - this is exactly what
+   most affordable shared cPanel plans require, and it's still secure via the deny rules, just not
+   quite as strong as full isolation.
+4. If you're not sure which of these applies, ask the host's support - "can I set my document root to
+   a subfolder, or do you offer Terminal/SSH access" is enough for them to point you at the right one.
+
+**nginx note:** there's no `.htaccess` equivalent - replicate both rules yourself: deny/return 404 for
+`^/(src|config|logs|database)/`, and disable PHP execution under `/uploads/` (`location ~ ^/uploads/.*\.php$ { return 404; }`), then `try_files`/`fastcgi_pass` the rest to `public/index.php` style routing (this app doesn't use front-controller routing - each `public/*.php` is a real, directly-requested file - so no rewrite-to-index rule is needed beyond the two deny rules above).
+
+## 4. Configure `config/config.php`
+
+Never commit this file (it's gitignored on purpose). Copy the template and fill in real values:
+
+```
+cp config/config.example.php config/config.php
+```
+
+Change at minimum:
+
+| Setting | Production value |
+|---|---|
+| `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASS` | your production DB (a dedicated app user, not `root`) |
+| `APP_ENV` | `'production'` - enables HTTPS redirect + HSTS + the CSP header in `src/bootstrap.php`, and disables `display_errors` |
+| `BASE_URL` | per §3 above, **no trailing slash** |
+| `PAYSTACK_SECRET_KEY` / `PAYSTACK_PUBLIC_KEY` | live keys, set as real environment variables (`getenv(...)` is already wired - don't paste live secrets into the file) |
+| `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_FROM` | your real SMTP provider, also via env vars |
+
+`date_default_timezone_set('Africa/Lagos')` is set in this file too - change it if the business
+operates in a different timezone (it affects `date()`/`sale_date` defaults throughout).
+
+## 5. Database
+
+1. Create the database and a dedicated app user (least privilege - don't use `root` in production):
+   ```sql
+   CREATE DATABASE ims_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE USER 'ims_app'@'localhost' IDENTIFIED BY 'a-strong-password';
+   GRANT ALL PRIVILEGES ON ims_db.* TO 'ims_app'@'localhost';
+   FLUSH PRIVILEGES;
+   ```
+2. Apply every migration in order (there's a real runner - don't hand-run the `.sql` files):
+   ```
+   php database/migrate.php
+   php database/migrate.php --status   # confirm all 23 read [applied]
+   ```
+
+## 6. File permissions
+
+The web server user needs write access to:
+- `logs/` (`src/bootstrap.php` auto-creates it, `0775`, if missing - make sure the parent is writable
+  the first time)
+- `public/uploads/` (product images, expense receipts)
+- `database/backups/` (if you point `database/backup.php` at the default location)
+
+## 7. Cron / scheduled jobs
+
+Nothing runs automatically inside the web requests - these need an external scheduler (cron / Windows
+Task Scheduler, matching the pattern already documented in `docs/BACKUP-DR.md`):
+
+```
+# Daily backup (keeps the newest 14 by default)
+0 2 * * *  php /path/to/ims/database/backup.php --keep=14
+
+# Async email + notification digests
+*/5 * * * * php /path/to/ims/database/run_jobs.php --notify
+
+# Missed-webhook payment reconciliation sweep
+*/15 * * * * php /path/to/ims/database/run_jobs.php --reconcile
+```
+
+Store backup copies off-server too (object storage / another host) - see `docs/BACKUP-DR.md` §1.
+
+## 8. Go-live verification
+
+1. `GET /health.php` → `{"status":"ok", ...}` (checks DB connectivity + migration count + job queue).
+2. `php database/migrate.php --status` → all applied.
+3. `php database/tests/integrity_scenarios.php` → 16/16 (the core ledger gate; safe to run against
+   prod since it creates and cleans up its own disposable test tenant - see `docs/TESTING.md`).
+4. Log in, confirm HTTPS is enforced (HTTP should 301-redirect) and the CSP/security headers are
+   present (`curl -I` the site and check for `Strict-Transport-Security`, `Content-Security-Policy`,
+   `X-Frame-Options`).
+5. Confirm `/config/`, `/src/`, `/database/`, `/logs/` all 403/404 over HTTP.
+
+## 9. Every subsequent release
+
+1. Pull/deploy the new code.
+2. `php database/migrate.php` (applies only what's new/pending - each file only runs once, tracked in
+   `schema_migrations`).
+3. If any Tailwind/token changes landed: `npm run build:css` and deploy the regenerated
+   `public/assets/vendor/app.css`.
+4. Re-run the go-live verification steps above (at minimum `/health.php` + the integrity gate).
