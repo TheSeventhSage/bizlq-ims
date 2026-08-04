@@ -66,6 +66,57 @@ class SaleModel
     }
 
     /**
+     * Sale summary (backlog): the sale's line items grouped by product category, product names
+     * listed under each. Computed fresh from current category assignments (no historical
+     * snapshot), so a category rename/reassignment is reflected on any past sale, same as the
+     * rest of the app treats category as a live attribute.
+     * Returns [['category' => 'Beverages', 'products' => ['Coca-Cola 50cl', 'Bottled Water']], ...].
+     */
+    public static function summary(int $saleId, ?int $tenantId = null): array
+    {
+        $tenantId ??= Tenant::id();
+        $rows = Database::fetchAll(
+            "SELECT DISTINCT COALESCE(c.name, 'Uncategorized') AS category_name, p.name AS product_name
+               FROM sale_items si
+               JOIN products p ON p.id = si.product_id
+               LEFT JOIN categories c ON c.id = p.category_id
+              WHERE si.sale_id = ? AND si.tenant_id = ?
+              ORDER BY category_name, product_name",
+            [$saleId, $tenantId]
+        );
+        $grouped = [];
+        foreach ($rows as $row) {
+            $grouped[$row['category_name']][] = $row['product_name'];
+        }
+        $summary = [];
+        foreach ($grouped as $category => $products) {
+            $summary[] = ['category' => $category, 'products' => $products];
+        }
+        return $summary;
+    }
+
+    /**
+     * Append a note to the sale's existing `notes` (backlog: "note anything again after a sale").
+     * A blank submission is a no-op; an existing note is kept, the new text added on its own line.
+     */
+    public static function appendNote(int $saleId, string $note, ?int $tenantId = null): void
+    {
+        $tenantId ??= Tenant::id();
+        $note = trim($note);
+        if ($note === '') return;
+
+        $current = (string)Database::fetchValue(
+            'SELECT notes FROM sales WHERE id = ? AND tenant_id = ?',
+            [$saleId, $tenantId]
+        );
+        $updated = $current !== '' ? $current . "\n\n" . $note : $note;
+        Database::query(
+            'UPDATE sales SET notes = ? WHERE id = ? AND tenant_id = ?',
+            [$updated, $saleId, $tenantId]
+        );
+    }
+
+    /**
      * Create a sale with line items.
      * $items = [['product_id'=>, 'quantity'=>, 'unit_price'=>], ...]
      * $opts  = optional Enterprise extras:

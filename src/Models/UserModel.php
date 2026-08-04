@@ -114,6 +114,16 @@ class UserModel
         return [true, ''];
     }
 
+    /** Set (or clear) this user's "don't show the sale summary confirmation again" preference. */
+    public static function setHideSummaryModal(int $id, bool $hide, ?int $tenantId = null): void
+    {
+        $tenantId ??= Tenant::id();
+        Database::query(
+            'UPDATE users SET hide_sale_summary_modal = ? WHERE id = ? AND tenant_id = ?',
+            [$hide ? 1 : 0, $id, $tenantId]
+        );
+    }
+
     /** Delete a user. Owners are non-deletable (FR-RBAC-07). */
     public static function delete(int $id, ?int $tenantId = null): array
     {

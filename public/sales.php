@@ -69,10 +69,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $result = SaleModel::create($date, $items, $notes, $opts);
             if ($result['success']) {
+                // "Don't show this confirmation again" (backlog): set from the pre-save preview
+                // modal's checkbox, carried through as a plain hidden field on the real submit.
+                if (!empty($_POST['hide_preview_again'])) {
+                    UserModel::setHideSummaryModal((int)($_SESSION['user_id'] ?? 0), true);
+                }
                 $msg = "Sale #{$result['sale_id']} recorded successfully.";
                 if (!empty($result['invoice_id'])) $msg .= ' Invoice raised.';
                 Flash::success($msg);
-                redirect('sales.php');
+                redirect('sales.php?action=receipt&id=' . $result['sale_id']);
             } else {
                 Flash::error($result['error']);
             }
@@ -84,6 +89,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $result = SaleModel::void($id);
         $result['success'] ? Flash::success("Sale #{$id} voided.") : Flash::error($result['error']);
         redirect('sales.php');
+    }
+
+    // Add/append a note to a sale after the fact (backlog): the always-visible note form on the
+    // sale detail page.
+    if ($postAction === 'save_note') {
+        $id   = Sanitize::int($_POST['sale_id'] ?? 0);
+        $note = Sanitize::string($_POST['note'] ?? '', 500);
+        SaleModel::appendNote($id, $note);
+        redirect('sales.php?action=view&id=' . $id);
     }
 }
 
@@ -115,12 +129,16 @@ if ($action === 'new') {
             if ($rows) $uomMap[$p['id']] = array_map(fn($u) => ['id'=>(int)$u['id'],'name'=>$u['name'],'factor'=>(float)$u['factor']], $rows);
         }
     }
+    // Pre-save confirmation preview (backlog): skip it if this user has permanently dismissed it.
+    $me          = UserModel::find((int)($_SESSION['user_id'] ?? 0));
+    $skipPreview = !empty($me['hide_sale_summary_modal']);
     ob_start(); ?>
     <a href="<?= BASE_URL ?>/sales.php" class="text-sm text-blue-600 hover:underline mb-4 inline-block">← Back to Sales</a>
     <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-6 max-w-3xl">
       <form method="POST" id="sale-form">
         <?= CSRF::field() ?>
         <input type="hidden" name="action" value="create_sale">
+        <input type="hidden" name="hide_preview_again" id="hide-preview-again" value="">
         <div class="grid grid-cols-2 gap-4 mb-6">
           <div>
             <label class="block text-xs font-medium text-slate-700 mb-1">Sale Date</label>
@@ -214,10 +232,39 @@ if ($action === 'new') {
           <?php endif; ?>
         </div>
 
-        <button type="submit" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg text-sm">
+        <button type="button" onclick="showPreview()" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg text-sm">
           Record Sale
         </button>
       </form>
+    </div>
+
+    <!-- Pre-save confirmation preview (backlog): shows product/qty/price/total/date before the
+         sale is actually submitted. No id yet here - that only exists once the sale is saved,
+         after which it's shown on the printable receipt. -->
+    <div id="preview-modal" style="display:none;background:rgba(15,23,42,.5)" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl p-6 w-full max-w-md shadow-lg border border-slate-200">
+        <h3 class="font-bold text-slate-900 mb-1">Confirm this sale</h3>
+        <p class="text-xs text-slate-500 mb-4">Review before it's recorded.</p>
+        <table class="w-full text-sm mb-3">
+          <thead><tr class="text-left text-slate-500 text-xs">
+            <th class="pb-1">Product</th><th class="pb-1 text-right">Qty</th><th class="pb-1 text-right">Price</th>
+          </tr></thead>
+          <tbody id="preview-lines" class="divide-y divide-slate-100"></tbody>
+        </table>
+        <div class="flex justify-between text-sm font-semibold border-t border-slate-200 pt-2 mb-1">
+          <span>Total to pay</span><span id="preview-total">₦0.00</span>
+        </div>
+        <p class="text-xs text-slate-500 mb-1" id="preview-customer"></p>
+        <p class="text-xs text-slate-400 mb-4" id="preview-datetime"></p>
+        <label class="flex items-center gap-2 text-xs text-slate-600 mb-4">
+          <input type="checkbox" id="preview-hide-again" class="rounded border-slate-300 text-indigo-600">
+          Don't show this confirmation again
+        </label>
+        <div class="flex gap-2">
+          <button type="button" onclick="confirmSale()" class="flex-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">Confirm &amp; Record</button>
+          <button type="button" onclick="closePreview()" class="px-4 py-2 border border-slate-300 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
+        </div>
+      </div>
     </div>
 
     <script>
@@ -230,6 +277,8 @@ if ($action === 'new') {
     const taxRates   = <?= json_encode((object)$taxRates) ?>;   // product id → effective %
     const uomEnabled = <?= $uomEnabled ? 'true' : 'false' ?>;
     const uomMap     = <?= json_encode((object)$uomMap) ?>;      // product id → [{id,name,factor}]
+    const custEnabled = <?= $custEnabled ? 'true' : 'false' ?>;
+    const skipPreview = <?= $skipPreview ? 'true' : 'false' ?>;
     let lineCount = 0;
 
     function addLine() {
@@ -399,6 +448,52 @@ if ($action === 'new') {
       set('total-cogs',     '₦' + cogs.toFixed(2));
       set('total-profit',   '₦' + (revenue - cogs).toFixed(2));
     }
+
+    // Pre-save confirmation preview (backlog): built entirely from what's already on the page -
+    // no extra request needed. Only "Confirm" inside the modal actually submits the form.
+    function showPreview() {
+      const form = document.getElementById('sale-form');
+      if (!form.reportValidity()) return; // form.submit() below would skip HTML5 validation
+      if (skipPreview) { form.requestSubmit(); return; }
+
+      const rows = [];
+      document.querySelectorAll('.line-item').forEach(div => {
+        const sel = div.querySelector('select');
+        const p   = productMap[sel?.value];
+        if (!p) return;
+        const qty   = div.querySelector('[name$="[quantity]"]')?.value || '0';
+        const price = parseFloat(div.querySelector('[name$="[unit_price]"]')?.value) || 0;
+        rows.push({ name: p.name, qty, price });
+      });
+      if (!rows.length) { alert('Add at least one product first.'); return; }
+
+      document.getElementById('preview-lines').innerHTML = rows.map(r =>
+        `<tr><td class="py-1">${r.name}</td><td class="py-1 text-right">${r.qty}</td><td class="py-1 text-right">₦${parseFloat(r.price).toFixed(2)}</td></tr>`
+      ).join('');
+
+      const totalEl = taxEnabled ? document.getElementById('total-gross') : document.getElementById('total-revenue');
+      document.getElementById('preview-total').textContent = totalEl ? totalEl.textContent : '₦0.00';
+
+      const custSel = custEnabled ? document.querySelector('[name="customer_id"]') : null;
+      const custText = custSel && custSel.value ? custSel.options[custSel.selectedIndex].text : '';
+      document.getElementById('preview-customer').textContent = custText ? `Customer: ${custText}` : '';
+
+      const saleDate = document.querySelector('[name="sale_date"]')?.value || '';
+      document.getElementById('preview-datetime').textContent = `${saleDate}, ${new Date().toLocaleTimeString()}`;
+
+      document.getElementById('preview-modal').style.display = 'flex';
+    }
+
+    function closePreview() {
+      document.getElementById('preview-modal').style.display = 'none';
+    }
+
+    function confirmSale() {
+      document.getElementById('hide-preview-again').value =
+        document.getElementById('preview-hide-again').checked ? '1' : '';
+      document.getElementById('preview-modal').style.display = 'none';
+      document.getElementById('sale-form').requestSubmit();
+    }
     </script>
     <?php
     $content = ob_get_clean();
@@ -415,9 +510,16 @@ if ($action === 'view' && isset($_GET['id'])) {
         require VIEW_PATH . '/errors/404.php';
         exit;
     }
-    $items = SaleModel::items($saleId);
+    $items   = SaleModel::items($saleId);
+    $summary = SaleModel::summary($saleId);
+
     ob_start(); ?>
-    <a href="<?= BASE_URL ?>/sales.php" class="text-sm text-blue-600 hover:underline mb-4 inline-block">← Back to Sales</a>
+    <div>
+    <div class="flex items-center justify-between mb-4">
+      <a href="<?= BASE_URL ?>/sales.php" class="text-sm text-blue-600 hover:underline inline-block">← Back to Sales</a>
+      <a href="<?= BASE_URL ?>/sales.php?action=receipt&id=<?= $sale['id'] ?>" target="_blank"
+         class="text-sm text-blue-600 hover:underline inline-block">Print receipt</a>
+    </div>
     <div class="max-w-2xl bg-white rounded-xl border border-slate-100 shadow-sm p-6">
       <div class="flex items-start justify-between mb-6">
         <div>
@@ -487,7 +589,7 @@ if ($action === 'view' && isset($_GET['id'])) {
         </tfoot>
       </table>
       <?php if ($sale['status'] === 'completed' && $sale['sale_date'] === date('Y-m-d')): ?>
-      <form method="POST" onsubmit="return confirm('Void this sale? Inventory will be restored.')">
+      <form method="POST" onsubmit="return confirm('Void this sale? Inventory will be restored.')" class="mb-6">
         <?= CSRF::field() ?>
         <input type="hidden" name="action" value="void">
         <input type="hidden" name="sale_id" value="<?= $sale['id'] ?>">
@@ -496,10 +598,145 @@ if ($action === 'view' && isset($_GET['id'])) {
         </button>
       </form>
       <?php endif; ?>
+
+      <!-- Sale summary (backlog): line items grouped by category, and a note you can add to any
+           time after the sale. Always visible here, not just in the one-time confirmation modal. -->
+      <div class="pt-5 border-t border-slate-100">
+        <h3 class="text-sm font-semibold text-slate-700 mb-2">Summary</h3>
+        <?php if ($summary): ?>
+        <ul class="text-sm text-slate-600 space-y-1 mb-4">
+          <?php foreach ($summary as $g): ?>
+          <li><?= e($g['category']) ?> (<?= e(implode(', ', $g['products'])) ?>)</li>
+          <?php endforeach; ?>
+        </ul>
+        <?php endif; ?>
+
+        <?php if (!empty($sale['notes'])): ?>
+        <div class="mb-3">
+          <p class="text-xs font-medium text-slate-500 mb-1">Notes</p>
+          <p class="text-sm text-slate-700 whitespace-pre-line bg-slate-50 rounded-lg p-3 border border-slate-100"><?= e($sale['notes']) ?></p>
+        </div>
+        <?php endif; ?>
+
+        <form method="POST" class="flex gap-2 items-start">
+          <?= CSRF::field() ?>
+          <input type="hidden" name="action" value="save_note">
+          <input type="hidden" name="sale_id" value="<?= $sale['id'] ?>">
+          <textarea name="note" rows="2" maxlength="500" placeholder="Add a note..."
+                    class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm"></textarea>
+          <button type="submit" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-medium whitespace-nowrap">
+            Add note
+          </button>
+        </form>
+      </div>
+    </div>
     </div>
     <?php
     $content = ob_get_clean();
     renderView('', ['pageTitle' => 'Sale Details', 'content' => $content]);
+    exit;
+}
+
+// Printable receipt (backlog): a customer-facing document, shown right after confirming a sale
+// and reachable again any time later from the sale detail page. Mirrors invoice_print.php's
+// standalone/print-friendly pattern - not run through the app shell. Every tier records sales,
+// so this is not Enterprise-gated like invoices are; just needs an authenticated user.
+if ($action === 'receipt' && isset($_GET['id'])) {
+    $saleId = Sanitize::int($_GET['id']);
+    $sale   = SaleModel::find($saleId);
+    if (!$sale) { http_response_code(404); require VIEW_PATH . '/errors/404.php'; exit; }
+    $items    = SaleModel::items($saleId);
+    $business = Database::fetchValue('SELECT business_name FROM tenants WHERE id = ?', [Tenant::id()]) ?: 'BIZLQ';
+    ?><!doctype html>
+    <html lang="en">
+    <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sale #<?= $sale['id'] ?> - <?= e($business) ?></title>
+    <style>
+      body{margin:0;background:#f8fafc}
+      .toolbar{max-width:680px;margin:16px auto;display:flex;gap:8px;justify-content:flex-end;padding:0 24px}
+      .btn{padding:8px 16px;border-radius:8px;font-size:13px;font-weight:600;border:0;cursor:pointer;text-decoration:none;display:inline-block}
+      .btn-print{background:#4338ca;color:#fff}
+      .btn-back{background:#e2e8f0;color:#334155}
+      .sheet{background:#fff;max-width:680px;margin:0 auto;box-shadow:0 1px 3px rgba(0,0,0,.1);border-radius:8px;font-family:Arial,Helvetica,sans-serif;color:#0f172a;padding:24px}
+      @media print{.toolbar{display:none}body{background:#fff}.sheet{box-shadow:none}}
+    </style>
+    </head>
+    <body>
+      <div class="toolbar">
+        <a href="<?= BASE_URL ?>/sales.php?action=view&id=<?= $sale['id'] ?>" class="btn btn-back">← Back</a>
+        <button onclick="window.print()" class="btn btn-print">Print / Save PDF</button>
+      </div>
+      <div class="sheet">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #e2e8f0;padding-bottom:16px;margin-bottom:20px">
+          <div>
+            <div style="font-size:20px;font-weight:bold;color:#4338ca"><?= e($business) ?></div>
+            <div style="font-size:12px;color:#64748b;margin-top:4px">Sale receipt</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:22px;font-weight:bold;letter-spacing:1px;color:#0f172a">RECEIPT</div>
+            <div style="font-size:13px;color:#334155;margin-top:2px">Sale #<?= $sale['id'] ?></div>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;margin-bottom:20px;font-size:13px">
+          <?php if (Tier::feature('customers') && $sale['customer_name']): ?>
+          <div>
+            <div style="color:#94a3b8;font-size:11px;text-transform:uppercase;margin-bottom:4px">Customer</div>
+            <div style="font-weight:bold"><?= e($sale['customer_name']) ?></div>
+            <div style="color:#475569;text-transform:capitalize"><?= e($sale['payment_type'] ?? 'cash') ?></div>
+          </div>
+          <?php endif; ?>
+          <div style="text-align:right;color:#475569;margin-left:auto">
+            <div>Date: <strong><?= e($sale['sale_date']) ?></strong></div>
+            <div>Time: <strong><?= e(date('H:i', strtotime($sale['created_at']))) ?></strong></div>
+          </div>
+        </div>
+
+        <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:20px">
+          <thead>
+            <tr style="background:#f1f5f9;text-align:left">
+              <th style="padding:8px 10px">Item</th>
+              <th style="padding:8px 10px;text-align:right">Qty</th>
+              <th style="padding:8px 10px;text-align:right">Unit price</th>
+              <th style="padding:8px 10px;text-align:right">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php foreach ($items as $l): ?>
+            <tr style="border-bottom:1px solid #e2e8f0">
+              <td style="padding:8px 10px"><?= e($l['product_name']) ?></td>
+              <td style="padding:8px 10px;text-align:right"><?= number_format((float)$l['quantity'], 2) ?></td>
+              <td style="padding:8px 10px;text-align:right"><?= money($l['unit_price']) ?></td>
+              <td style="padding:8px 10px;text-align:right"><?= money($l['line_revenue']) ?></td>
+            </tr>
+            <?php endforeach; ?>
+          </tbody>
+        </table>
+
+        <div style="margin-left:auto;width:260px;font-size:13px">
+          <?php if ((float)($sale['discount_total'] ?? 0) > 0): ?>
+          <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="color:#64748b">Discount</span><span style="color:#b45309">−<?= money($sale['discount_total']) ?></span></div>
+          <?php endif; ?>
+          <?php if (Tier::feature('tax') && (float)($sale['tax_total'] ?? 0) > 0): ?>
+          <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="color:#64748b">Net</span><span><?= money($sale['revenue']) ?></span></div>
+          <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="color:#64748b">Tax</span><span><?= money($sale['tax_total']) ?></span></div>
+          <div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #e2e8f0;font-weight:bold">
+            <span>Total paid</span><span><?= money($sale['gross_total']) ?></span>
+          </div>
+          <?php else: ?>
+          <div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #e2e8f0;font-weight:bold">
+            <span>Total paid</span><span><?= money($sale['revenue']) ?></span>
+          </div>
+          <?php endif; ?>
+        </div>
+
+        <p style="font-size:11px;color:#94a3b8;margin-top:28px;border-top:1px solid #e2e8f0;padding-top:12px">Thank you for your business.</p>
+      </div>
+    </body>
+    </html>
+    <?php
     exit;
 }
 
