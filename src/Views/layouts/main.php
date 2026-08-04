@@ -79,9 +79,10 @@ $notifTones = [
         ['href'=>'categories.php', 'icon'=>'tag',     'label'=>'Categories'],
       ]],
       ['label' => 'Stock', 'items' => [
-        ['href'=>'inventory.php',   'icon'=>'layers',  'label'=>'Inventory'],
-        ['href'=>'movements.php',   'icon'=>'history', 'label'=>'Stock Changes'],
-        ['href'=>'cycle_count.php', 'icon'=>'refresh', 'label'=>'Cycle Count'],
+        ['href'=>'inventory.php',    'icon'=>'layers',  'label'=>'Inventory'],
+        ['href'=>'stock_intake.php', 'icon'=>'scan',    'label'=>'Stock Intake'],
+        ['href'=>'movements.php',    'icon'=>'history', 'label'=>'Stock Changes'],
+        ['href'=>'cycle_count.php',  'icon'=>'refresh', 'label'=>'Cycle Count'],
       ]],
       ['label' => 'Business Day', 'items' => [
         ['href'=>'opening_stock.php', 'icon'=>'sunrise', 'label'=>'Opening Stock'],
@@ -180,6 +181,7 @@ $notifTones = [
       'shield'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>',
       'truck'    => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"/>',
       'percent'  => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 12a7 7 0 11-14 0 7 7 0 0114 0z"/>',
+      'scan'     => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V5a1 1 0 011-1h3M4 16v3a1 1 0 001 1h3m9-16h3a1 1 0 011 1v3m-4 12h3a1 1 0 001-1v-3M5 12h14"/>',
     ];
     $linkBase = 'flex items-center gap-3 px-4 py-2.5 rounded-lg transition-all text-sm font-medium';
 

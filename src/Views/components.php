@@ -37,6 +37,7 @@ if (!function_exists('ui_icon')) {
             'box'         => 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10',
             'history'     => 'M12 8v4l3 3m6-3a9 9 0 11-9-9 9 9 0 016.36 2.64M21 3v6h-6',
             'truck'       => 'M3 7h11v8H3V7zm11 3h4l3 3v2h-7v-5zM7 19a2 2 0 100-4 2 2 0 000 4zm10 0a2 2 0 100-4 2 2 0 000 4z',
+            'scan'        => 'M4 8V5a1 1 0 011-1h3M4 16v3a1 1 0 001 1h3m9-16h3a1 1 0 011 1v3m-4 12h3a1 1 0 001-1v-3M5 12h14',
         ];
         $d = $paths[$name] ?? $paths['dots'];
         return '<svg class="' . e($cls) . '" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="' . $sw . '">'
@@ -146,7 +147,10 @@ if (!function_exists('ui_stat')) {
             $ar  = $up ? '&#9650;' : '&#9660;';
             $delta = '<span class="text-[11px] font-bold px-1.5 py-0.5 rounded-md ' . $cls . '">' . $ar . ' ' . e($o['delta']) . '</span>';
         }
-        $prefix = !empty($o['prefix']) ? '<span class="text-sm font-semibold text-ink-3 mr-0.5">' . e($o['prefix']) . '</span>' : '';
+        // $prefix is always a trusted, config-defined symbol (CURRENCY_SYMBOL, e.g. "&#8358;"),
+        // never user input - render raw like the $ar arrows above, or e() double-escapes the
+        // entity into literal "&#8358;" text (matches how money() also renders it unescaped).
+        $prefix = !empty($o['prefix']) ? '<span class="text-sm font-semibold text-ink-3 mr-0.5">' . $o['prefix'] . '</span>' : '';
         $sub    = !empty($o['sub']) ? '<p class="mt-1 text-xs text-ink-3">' . e($o['sub']) . '</p>' : '';
         return '<div class="bg-surface border border-line rounded-2xl p-4 shadow-sm">'
              . '<div class="flex items-start justify-between gap-2"><p class="text-xs font-semibold text-ink-2">' . e($o['label']) . '</p>' . $delta . '</div>'

@@ -24,21 +24,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_b
         Flash::error('Product not found.');
     } elseif (!BatchModel::isTracked($pid)) {
         Flash::error('That product is not batch-tracked. Enable it on the Units & Barcodes page first.');
-    } elseif ($code === '' || $qty <= 0) {
-        Flash::error('A batch code and a positive quantity are required.');
     } else {
-        Database::beginTransaction();
-        try {
-            $batchId = BatchModel::addBatch($pid, $code, $exp, $qty, $cost);
-            // Keep on-hand == Σ(batches): the opening batch adds real stock via a typed movement.
-            InventoryModel::postMovement($pid, $qty, 'adjustment', $batchId, "Opening batch {$code}", Tenant::id());
-            Database::commit();
-            Flash::success('Batch added.');
-        } catch (Throwable $e) {
-            Database::rollback();
-            Logger::error('Add batch failed: ' . $e->getMessage());
-            Flash::error('Could not add the batch.');
-        }
+        $result = BatchModel::receiveStock($pid, $qty, $code, $exp, $cost);
+        $result['success'] ? Flash::success('Batch added.') : Flash::error($result['error']);
     }
     redirect('batches.php');
 }

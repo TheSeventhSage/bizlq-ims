@@ -169,6 +169,42 @@ class BatchModel
         );
     }
 
+    /**
+     * Receive stock for one product (backlog E: shared by the manual "opening batch" form
+     * on batches.php and the mobile scan-intake session). A batch-tracked product requires a
+     * batch code and is recorded via addBatch(); an untracked product just posts a plain
+     * adjustment -- there is nowhere to store a batch/cost for it, same as before this existed.
+     */
+    public static function receiveStock(int $productId, float $qty, ?string $code = null, ?string $expiry = null,
+                                        float $unitCost = 0, ?int $tenantId = null): array
+    {
+        $tenantId ??= Tenant::id();
+        if (!ProductModel::find($productId, $tenantId)) return ['success' => false, 'error' => 'Product not found.'];
+        if ($qty <= 0) return ['success' => false, 'error' => 'Quantity must be greater than 0.'];
+
+        $tracked = self::isTracked($productId, $tenantId);
+        $code    = trim((string)$code);
+        if ($tracked && $code === '') {
+            return ['success' => false, 'error' => 'A batch code is required for this product.'];
+        }
+
+        Database::beginTransaction();
+        try {
+            if ($tracked) {
+                $batchId = self::addBatch($productId, $code, $expiry, $qty, $unitCost, null, $tenantId);
+                $newQty  = InventoryModel::postMovement($productId, $qty, 'adjustment', $batchId, "Stock intake, batch {$code}", $tenantId);
+            } else {
+                $newQty  = InventoryModel::postMovement($productId, $qty, 'adjustment', null, 'Stock intake', $tenantId);
+            }
+            Database::commit();
+            return ['success' => true, 'new_quantity' => $newQty];
+        } catch (Throwable $e) {
+            Database::rollback();
+            Logger::error('Stock intake failed: ' . $e->getMessage());
+            return ['success' => false, 'error' => 'Could not record this intake.'];
+        }
+    }
+
     /** All batches for the listing page, newest first. */
     public static function all(int $page = 1, ?int $tenantId = null): array
     {
