@@ -1,4 +1,5 @@
 <?php
+
 /**
  * IMS Application Configuration - EXAMPLE TEMPLATE
  *
