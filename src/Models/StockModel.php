@@ -101,7 +101,7 @@ class ClosingStockModel
                       (SELECT SUM(sm.quantity)
                        FROM stock_movements sm
                        WHERE sm.product_id=p.id AND sm.tenant_id=p.tenant_id
-                         AND sm.movement_type IN ('adjustment','cycle_count')
+                         AND sm.movement_type IN ('adjustment','cycle_count','purchase','return','reversal')
                          AND DATE(sm.created_at)=?),
                       0
                     ) AS expected_qty,

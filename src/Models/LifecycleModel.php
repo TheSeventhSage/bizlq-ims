@@ -5,7 +5,7 @@
  */
 class ProductLifecycleModel
 {
-    public static function summary(int $tenantId, int $productId): array
+    public static function summary(int $tenantId, int $productId, string $productCreatedAt): array
     {
         $totalStocked = (float)Database::fetchValue(
             "SELECT COALESCE(SUM(quantity),0) FROM stock_movements
@@ -30,13 +30,12 @@ class ProductLifecycleModel
              WHERE si.tenant_id=? AND si.product_id=? AND s.status='completed'",
             [$tenantId, $productId]
         );
-        $firstMovement = Database::fetchValue(
-            "SELECT MIN(created_at) FROM stock_movements WHERE tenant_id=? AND product_id=?",
-            [$tenantId, $productId]
-        );
-        $daysSinceFirst = $firstMovement
-            ? max(1, (int)ceil((time() - strtotime($firstMovement)) / 86400))
-            : 1;
+        // "First stocked" means when the product was added to the catalog (products.created_at),
+        // not its first stock_movements row - a product created with 0 initial stock can otherwise
+        // sit for days before its first real movement, which used to make an existing product look
+        // like it was "just stocked today" the moment that movement finally landed.
+        $firstStocked   = $productCreatedAt;
+        $daysSinceFirst = max(1, (int)ceil((time() - strtotime($firstStocked)) / 86400));
         $avgDailySales  = round($totalSold / $daysSinceFirst, 2);
         $currentQty     = (float)Database::fetchValue(
             "SELECT COALESCE(quantity,0) FROM inventory WHERE tenant_id=? AND product_id=?",
@@ -49,7 +48,7 @@ class ProductLifecycleModel
 
         return compact(
             'totalStocked','totalSold','revenue','cogs','grossProfit',
-            'firstMovement','avgDailySales','currentQty','daysToStockOut','daysSinceFirst'
+            'firstStocked','avgDailySales','currentQty','daysToStockOut','daysSinceFirst'
         );
     }
 

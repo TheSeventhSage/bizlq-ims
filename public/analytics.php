@@ -23,7 +23,7 @@ switch ($range) {
 // ── Section data ─────────────────────────────────────────────────────────────────
 $performers = AnalyticsModel::performers($tenantId, $from, $to);
 $top5       = array_slice($performers, 0, 5);
-$bottom5    = array_slice(array_reverse($performers), 0, 5);
+$lowest5    = AnalyticsModel::lowestPerformers($tenantId, $from, $to);
 $top10      = array_slice($performers, 0, 10);
 $deadStock  = AnalyticsModel::deadStock($tenantId, $from, $to);
 $deadValue  = array_sum(array_column($deadStock, 'tied_up_value'));
@@ -120,10 +120,11 @@ ob_start(); ?>
     <?php endif; ?>
   </div>
 
-  <!-- Section A: Bottom performers -->
+  <!-- Section A: Lowest performers (genuinely includes zero-sale products, not a mirror of Top 5 -
+       see AnalyticsModel::lowestPerformers()) -->
   <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-5">
-    <h2 class="text-sm font-semibold text-slate-800 mb-4">Bottom 5 by Revenue</h2>
-    <?php if (empty($bottom5)): ?><p class="text-sm text-slate-400">No sales in this period.</p><?php else: ?>
+    <h2 class="text-sm font-semibold text-slate-800 mb-4">Lowest Performers</h2>
+    <?php if (empty($lowest5)): ?><p class="text-sm text-slate-400">No eligible products yet.</p><?php else: ?>
     <table class="w-full text-sm">
       <thead class="border-b border-slate-200"><tr>
         <th class="text-left py-2 font-medium text-slate-600">Product</th>
@@ -132,7 +133,7 @@ ob_start(); ?>
         <th class="text-right py-2 font-medium text-slate-600">Profit</th>
       </tr></thead>
       <tbody class="divide-y divide-slate-100">
-        <?php foreach ($bottom5 as $p): ?>
+        <?php foreach ($lowest5 as $p): ?>
         <tr>
           <td class="py-2 font-medium text-slate-900"><?= e($p['name']) ?>
             <?php if ((float)$p['total_units_sold'] == 0): ?><span class="text-xs text-amber-600">(No sales in period)</span><?php endif; ?>

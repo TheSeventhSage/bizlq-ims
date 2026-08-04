@@ -94,7 +94,7 @@ ob_start(); ?>
         ?>
         <tr class="hover:bg-slate-50">
           <td class="px-4 py-3 text-slate-500 text-xs whitespace-nowrap"><?= $m['created_at'] ?></td>
-          <td class="px-4 py-3 font-medium text-slate-900"><?= e($m['product_name']) ?></td>
+          <td class="px-4 py-3 font-semibold text-ink"><?= e($m['product_name']) ?></td>
           <td class="px-4 py-3 text-slate-500"><?= e($m['unit']) ?></td>
           <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-xs font-medium <?= movementBadge($m['movement_type']) ?>"><?= ucfirst($m['movement_type']) ?></span></td>
           <td class="px-4 py-3 text-right font-mono <?= $m['quantity'] >= 0 ? 'text-green-700' : 'text-red-600' ?>">

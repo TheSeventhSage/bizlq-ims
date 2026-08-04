@@ -37,7 +37,7 @@ if (!$product) {
     exit;
 }
 
-$sum      = ProductLifecycleModel::summary($tenantId, $productId);
+$sum      = ProductLifecycleModel::summary($tenantId, $productId, $product['created_at']);
 $tlPage   = max(1, (int)($_GET['p'] ?? 1));
 $timeline = ProductLifecycleModel::dailyTimeline($tenantId, $productId, $tlPage);
 $tlBase   = BASE_URL . '/product_lifecycle.php?product_id=' . $productId;
@@ -57,7 +57,7 @@ ob_start(); ?>
     <div class="text-sm text-right">
       <p class="text-slate-500">Cost <?= money($product['cost_price']) ?> · Price <?= money($product['selling_price']) ?></p>
       <p class="text-green-700 font-medium">Margin <?= $margin ?>%</p>
-      <p class="text-slate-500">First stocked: <?= $sum['firstMovement'] ? e(date('d M Y', strtotime($sum['firstMovement']))) : '-' ?></p>
+      <p class="text-slate-500">First stocked: <?= e(date('d M Y', strtotime($sum['firstStocked']))) ?></p>
     </div>
   </div>
 </div>
