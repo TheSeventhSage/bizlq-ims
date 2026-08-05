@@ -92,7 +92,7 @@ Change at minimum:
 |---|---|
 | `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASS` | your production DB (a dedicated app user, not `root`) |
 | `APP_ENV` | `'production'` - enables HTTPS redirect + HSTS + the CSP header in `src/bootstrap.php`, and disables `display_errors` |
-| `BASE_URL` | per §3 above, **no trailing slash** |
+| `BASE_URL` | per §3 above, **no trailing slash**. **Must match whichever docroot model you actually used**: if the vhost's Document Root is already the `public/` folder, `BASE_URL` is just the bare domain (`https://yourdomain.com`) - *not* `.../public`. Getting this wrong doesn't show up immediately; it silently breaks every `redirect()`/asset link into a doubled, nonexistent path (`.../public/public/login.php`), which looks like a 404 on the app rather than a config bug. |
 | `PAYSTACK_SECRET_KEY` / `PAYSTACK_PUBLIC_KEY` | live keys, set as real environment variables (`getenv(...)` is already wired - don't paste live secrets into the file) |
 | `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_FROM` | your real SMTP provider, also via env vars |
 
@@ -128,17 +128,40 @@ Nothing runs automatically inside the web requests - these need an external sche
 Task Scheduler, matching the pattern already documented in `docs/BACKUP-DR.md`):
 
 ```
-# Daily backup (keeps the newest 14 by default)
-0 2 * * *  php /path/to/ims/database/backup.php --keep=14
+# Every 5 minutes: notification digests + missed-webhook payment reconciliation (one flag each,
+# both handled by the same script - fine to combine into one cron entry)
+*/5 * * * * php /path/to/ims/database/run_jobs.php --notify --reconcile
 
-# Async email + notification digests
-*/5 * * * * php /path/to/ims/database/run_jobs.php --notify
-
-# Missed-webhook payment reconciliation sweep
-*/15 * * * * php /path/to/ims/database/run_jobs.php --reconcile
+# Daily at 2am: DB backup, keeps the newest 14 by default
+0 2 * * * php /path/to/ims/database/backup.php --keep=14
 ```
 
 Store backup copies off-server too (object storage / another host) - see `docs/BACKUP-DR.md` §1.
+
+### cPanel-specific cron gotchas (hit on first deploy, worth checking up front)
+
+- **Use the account's real PHP binary, not a bare `php`.** Version-pinned binaries are named
+  differently depending on the server's PHP manager: cPanel's own EasyApache uses
+  `/usr/local/bin/ea-phpXX` (e.g. `ea-php82` for 8.2 - the Cron Jobs page's own example,
+  `ea-php99`, is a generic placeholder, `99` isn't literal), CloudLinux uses `/usr/local/bin/alt-phpXX`
+  instead. Check cPanel's Cron Jobs page tip text (it names the right convention for this specific
+  server) or MultiPHP Manager for the exact version, and make sure it's 8.1+ (see §1). Don't assume
+  which naming convention applies - it's server-specific, and guessing wrong just gives a plain
+  "No such file or directory" with no other hint.
+- **Servers with multiple home partitions (`/home`, `/home1`, `/home2`, ...):** if your app's absolute
+  path is under `/home1/youruser/...`, every other path in the same cron command (log redirects, etc.)
+  must use that same prefix - `/home/youruser/...` can silently not exist inside the cron's jailed
+  shell even though it's "the same account," causing e.g.
+  `jailshell: /home/youruser/log.txt: No such file or directory` before your script even runs. Using
+  `~` instead of a hardcoded prefix (`~/log.txt`) sidesteps this entirely.
+- **Test destructive-looking cron output before trusting it.** The migration cron is safe to fire
+  repeatedly (each `.sql` file only ever applies once, tracked in `schema_migrations`) - confirm via
+  its log file, then delete that one-off cron job. The `--notify --reconcile` and `--keep` jobs above
+  are meant to stay scheduled permanently.
+- **`backup.php` shells out to `mysqldump`.** Some jailed environments block `exec()`/`shell_exec()` or
+  don't expose `mysqldump` in the jail's `PATH`. If this cron's log shows a command-not-found or
+  permission error (not a path-typo issue), fall back to cPanel's own Backup Wizard for the DB piece,
+  or ask support for the jailed `mysqldump` path.
 
 ## 8. Go-live verification
 
@@ -159,3 +182,24 @@ Store backup copies off-server too (object storage / another host) - see `docs/B
 3. If any Tailwind/token changes landed: `npm run build:css` and deploy the regenerated
    `public/assets/vendor/app.css`.
 4. Re-run the go-live verification steps above (at minimum `/health.php` + the integrity gate).
+
+## 10. Troubleshooting a fresh deploy
+
+Symptoms actually hit deploying this app to shared cPanel hosting, in the order they tend to appear:
+
+1. **"Not Found" on every page, and even the custom error page 404s too.** Usually ownership, not
+   permissions - if a folder's mode looks fine (e.g. `755`) but you still can't read/write/delete
+   inside it, you likely don't actually own it (common on addon domains provisioned by the host before
+   you touched them). Permission bits only apply to whoever the real owner is; everyone else falls
+   through to the group/other bits. Fix needs the host to `chown -R` it to your account - not
+   something fixable from File Manager alone.
+2. **HTTP 500 on every page after the above is fixed.** Check the account's PHP version first
+   (cPanel → MultiPHP Manager) - this app requires 8.1+ (it uses the `never` return type, a hard parse
+   error on older PHP, which 500s *everything*). Then confirm `config/config.php` actually exists
+   (copied from `config.example.php`, not left missing). cPanel → Metrics → Errors shows the real
+   fatal error/line if it's still unclear.
+3. **Redirects to a URL with a doubled path segment (`.../public/public/login.php` style), 404.**
+   `BASE_URL` mismatch - see the note on it in §4. Fix the constant, not the docroot.
+4. **Cron job's own log file fails to write ("No such file or directory") before your script even
+   runs.** See the multi-home-partition note in §7 - match every path in the command to the same
+   `/home` vs `/home1` prefix (or just use `~`).

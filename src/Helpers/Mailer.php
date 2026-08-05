@@ -111,7 +111,10 @@ class Mailer
             $mail->SMTPAuth   = true;
             $mail->Username   = MAIL_USERNAME;
             $mail->Password   = MAIL_PASSWORD;
-            $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+            // Port 465 is implicit TLS ("SMTPS"); STARTTLS is for 587/25, which
+            // negotiate encryption after connecting in plaintext. Mixing the two up
+            // causes PHPMailer's generic "Could not connect to SMTP host" error.
+            $mail->SMTPSecure = (MAIL_PORT === 465) ? PHPMailer::ENCRYPTION_SMTPS : PHPMailer::ENCRYPTION_STARTTLS;
             $mail->Port       = MAIL_PORT;
 
             $mail->setFrom(MAIL_FROM, MAIL_FROM_NAME);
