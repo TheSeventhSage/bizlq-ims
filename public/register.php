@@ -35,6 +35,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($exists) $errors[] = 'That email address is already registered.';
     }
 
+    // username is the login identifier (uq_username), so it must be unique across
+    // ALL tenants, not just within one - check it explicitly rather than surfacing
+    // the raw duplicate-key error from the insert below.
+    if (!$errors && $username !== '') {
+        $exists = Database::fetchValue('SELECT COUNT(*) FROM users WHERE username = ?', [$username]);
+        if ($exists) $errors[] = 'That username is already taken. Please choose a different one.';
+    }
+
     if (!$errors) {
         $token     = bin2hex(random_bytes(32));
         $trialEnds = date('Y-m-d H:i:s', strtotime('+' . TRIAL_DAYS . ' days'));
@@ -66,6 +74,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
 
             Database::commit();
+        } catch (PDOException $e) {
+            Database::rollback();
+            Logger::error('Registration failed: ' . $e->getMessage());
+            // Pre-checks above catch this in the common case; this is the fallback for a
+            // race (two signups with the same username/email landing at once).
+            if ((int)($e->errorInfo[1] ?? 0) === 1062 && str_contains($e->getMessage(), 'uq_username')) {
+                $errors[] = 'That username is already taken. Please choose a different one.';
+            } elseif ((int)($e->errorInfo[1] ?? 0) === 1062) {
+                $errors[] = 'That email address is already registered.';
+            } else {
+                $errors[] = 'Something went wrong creating your account. Please try again.';
+            }
         } catch (Exception $e) {
             Database::rollback();
             Logger::error('Registration failed: ' . $e->getMessage());
