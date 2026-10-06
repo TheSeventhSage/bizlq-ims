@@ -8,14 +8,25 @@ Permission::require('locations.manage');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     CSRF::require();
-    [$ok, $e] = TransferModel::transfer(
+    $act = $_POST['action'] ?? 'send';
+    if ($act === 'receive' || $act === 'cancel') {
+        [$ok, $e] = $act === 'receive'
+            ? TransferModel::receive((int)($_POST['id'] ?? 0))
+            : TransferModel::cancel((int)($_POST['id'] ?? 0));
+        $ok ? Flash::success($act === 'receive' ? 'Stock received.' : 'Transfer cancelled - stock is back at the source.') : Flash::error($e);
+        redirect('transfers.php');
+    }
+    $args = [
         (int)($_POST['product_id'] ?? 0),
         (int)($_POST['from_location_id'] ?? 0),
         (int)($_POST['to_location_id'] ?? 0),
         (float)($_POST['quantity'] ?? 0),
-        Sanitize::string($_POST['note'] ?? '', 255)
-    );
-    $ok ? Flash::success('Stock transferred.') : Flash::error($e);
+        Sanitize::string($_POST['note'] ?? '', 255),
+    ];
+    // "Move at once" skips the in-transit step, for two places that are really one.
+    $instant = !empty($_POST['instant']);
+    [$ok, $e] = $instant ? TransferModel::transfer(...$args) : TransferModel::dispatch(...$args);
+    $ok ? Flash::success($instant ? 'Stock transferred.' : 'Sent. It stays in transit until it is received.') : Flash::error($e);
     redirect('transfers.php');
 }
 
@@ -51,8 +62,9 @@ ob_start(); ?>
         </select></div>
       <div><label class="block text-xs font-medium text-slate-600 mb-1">Qty</label>
         <input type="number" name="quantity" step="0.01" min="0.01" required class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm text-right"></div>
-      <div class="sm:col-span-4"><input name="note" maxlength="255" placeholder="Note (optional)" class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm"></div>
-      <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">Transfer</button>
+      <div class="sm:col-span-3"><input name="note" maxlength="255" placeholder="Note (optional)" class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm"></div>
+      <label class="text-xs text-slate-600 flex items-center gap-2"><input type="checkbox" name="instant" value="1" class="rounded border-slate-300"> Move at once (skip transit)</label>
+      <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">Send</button>
     </form>
   </div>
   <?php endif; ?>
@@ -64,17 +76,32 @@ ob_start(); ?>
         <th class="text-left px-4 py-3 font-medium text-slate-600">Product</th>
         <th class="text-left px-4 py-3 font-medium text-slate-600">From → To</th>
         <th class="text-right px-4 py-3 font-medium text-slate-600">Qty</th>
+        <th class="text-left px-4 py-3 font-medium text-slate-600">Status</th>
         <th class="text-left px-4 py-3 font-medium text-slate-600">Note</th>
       </tr></thead>
       <tbody class="divide-y divide-slate-100">
         <?php if (!$result['data']): ?>
-        <tr><td colspan="5" class="px-4 py-10 text-center text-slate-400">No transfers yet.</td></tr>
+        <tr><td colspan="6" class="px-4 py-10 text-center text-slate-400">No transfers yet.</td></tr>
         <?php else: foreach ($result['data'] as $t): ?>
         <tr>
           <td class="px-4 py-3 text-slate-500"><?= e(date('d M Y', strtotime($t['created_at']))) ?></td>
           <td class="px-4 py-3 font-medium text-slate-900"><?= e($t['product_name']) ?></td>
           <td class="px-4 py-3 text-slate-700"><?= e($t['from_name']) ?> <span class="text-slate-400">→</span> <?= e($t['to_name']) ?></td>
           <td class="px-4 py-3 text-right font-mono"><?= number_format($t['quantity'], 2) ?> <span class="text-xs text-slate-400"><?= e($t['unit']) ?></span></td>
+          <td class="px-4 py-3">
+            <?php if ($t['status'] === 'in_transit'): ?>
+              <span class="inline-flex px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700">In transit</span>
+              <form method="POST" class="inline-flex gap-2 ml-2">
+                <?= CSRF::field() ?><input type="hidden" name="id" value="<?= (int)$t['id'] ?>">
+                <button name="action" value="receive" class="text-xs font-semibold text-green-700 hover:underline">Receive</button>
+                <button name="action" value="cancel" class="text-xs font-semibold text-red-600 hover:underline" data-confirm="Cancel this transfer and return the stock to <?= e($t['from_name']) ?>?">Cancel</button>
+              </form>
+            <?php elseif ($t['status'] === 'cancelled'): ?>
+              <span class="inline-flex px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-600">Cancelled</span>
+            <?php else: ?>
+              <span class="inline-flex px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-700">Received</span>
+            <?php endif; ?>
+          </td>
           <td class="px-4 py-3 text-slate-500"><?= e($t['note'] ?? '') ?: '-' ?></td>
         </tr>
         <?php endforeach; endif; ?>

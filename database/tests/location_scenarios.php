@@ -7,7 +7,8 @@
  * locations always equals the product total, and an SMB tenant is unaffected. Sections G-O cover
  * per-location sales (FR-LOC-04): a sale, void, return, adjustment, count and cash-up each land at
  * their own location, availability is judged per location, and per-location ledger sums equal the
- * per-location quantities.
+ * per-location quantities. Section O covers the in-transit state (FR-LOC-03): stock dispatched
+ * is at no location until it is received or sent back.
  *
  *   php database/tests/location_scenarios.php
  */
@@ -204,6 +205,45 @@ check('Store + Main drawers add up to the tenant-wide figure', $st + $mn === $al
 check('a cash-up opened for the Store expects the Store figure', (int)$cu['expected_cash'] === $st && (int)$cu['location_id'] === $store);
 CashUpModel::recordCount((int)$cu['id'], $st - 500, 'short', $T);
 check('its variance is against the Store figure', (int)CashUpModel::find((int)$cu['id'], $T)['variance'] === -500);
+
+echo "\n=== O: in-transit transfers (FR-LOC-03) ===\n";
+$TP = stocked($T, $cat2, 'Transit item', 50);        // all 50 at Main
+$transit = fn() => LocationModel::inTransitQty($TP);
+[$dok, $tid] = TransferModel::dispatch($TP, $main, $store, 12, 'to the shop');
+check('dispatch ok', $dok === true, is_string($tid) ? $tid : '');
+check('Main drops by 12 at once (the stock has left)', abs(qAt($TP, $main) - 38) < 0.001, 'main=' . qAt($TP, $main));
+check('the Store has not got it yet', abs(qAt($TP, $store)) < 0.001);
+check('12 are in transit and the product total is unchanged at 50', abs($transit() - 12) < 0.001 && abs(total($T, $TP) - 50) < 0.001);
+check('Main + Store + in transit == total', abs(qAt($TP, $main) + qAt($TP, $store) + $transit() - total($T, $TP)) < 0.001);
+$sold = SaleModel::create(date('Y-m-d'), [['product_id'=>$TP, 'quantity'=>40, 'unit_price'=>9000]]);
+check('stock in transit cannot be sold from Main (Main holds 38)', $sold['success'] === false, $sold['error'] ?? '');
+$sold = SaleModel::create(date('Y-m-d'), [['product_id'=>$TP, 'quantity'=>1, 'unit_price'=>9000]], '', ['location_id'=>$store]);
+check('nor sold at the Store before it arrives', $sold['success'] === false, $sold['error'] ?? '');
+$ledgerTransit = (float)Database::fetchValue('SELECT COALESCE(SUM(quantity),0) FROM stock_movements WHERE tenant_id=? AND product_id=? AND location_id = 0', [$T, $TP]);
+check('the in-transit ledger holds the 12', abs($ledgerTransit - 12) < 0.001);
+check('total ledger still equals on-hand during transit', abs((float)Database::fetchValue('SELECT SUM(quantity) FROM stock_movements WHERE tenant_id=? AND product_id=?', [$T, $TP]) - total($T, $TP)) < 0.001);
+check('Main ledger still equals Main quantity during transit', abs(ledgerAt($T, $TP, null) - qAt($TP, $main)) < 0.001);
+
+[$rok] = TransferModel::receive((int)$tid);
+check('receive ok', $rok === true);
+check('the Store now has 12; nothing in transit; Main unchanged at 38', abs(qAt($TP, $store) - 12) < 0.001 && abs($transit()) < 0.001 && abs(qAt($TP, $main) - 38) < 0.001);
+check('the in-transit ledger is back to zero', abs((float)Database::fetchValue('SELECT COALESCE(SUM(quantity),0) FROM stock_movements WHERE tenant_id=? AND product_id=? AND location_id = 0', [$T, $TP])) < 0.001);
+[$again, $againMsg] = TransferModel::receive((int)$tid);
+check('a transfer cannot be received twice', $again === false, $againMsg);
+[$cn, $cnMsg] = TransferModel::cancel((int)$tid);
+check('nor cancelled after it was received', $cn === false, $cnMsg);
+check('ledgers match quantities after a received transfer', abs(ledgerAt($T, $TP, $store) - qAt($TP, $store)) < 0.001 && abs(ledgerAt($T, $TP, null) - qAt($TP, $main)) < 0.001);
+
+echo "  -- cancel sends it back --\n";
+[$d2, $tid2] = TransferModel::dispatch($TP, $store, $main, 5);      // from a non-main source this time
+check('dispatch from the Store ok; Store 12 -> 7, 5 in transit', $d2 === true && abs(qAt($TP, $store) - 7) < 0.001 && abs($transit() - 5) < 0.001);
+[$c2] = TransferModel::cancel((int)$tid2);
+check('cancel returns the stock to the Store (7 -> 12)', $c2 === true && abs(qAt($TP, $store) - 12) < 0.001 && abs($transit()) < 0.001);
+check('product total never moved (50, nothing sold)', abs(total($T, $TP) - 50) < 0.001);
+[$d3] = TransferModel::dispatch($TP, $store, $main, 99);
+check('dispatching more than the source holds is refused', $d3 === false);
+check('Σ locations == total at the end', abs(qAt($TP, $main) + qAt($TP, $store) - total($T, $TP)) < 0.001);
+check('the in-transit count is zero again', TransferModel::inTransitCount($T) === 0);
 
 echo "\n=== F: SMB tenant unaffected (no locations, INV-1) ===\n";
 $S = makeTenant('smb', 'smb');

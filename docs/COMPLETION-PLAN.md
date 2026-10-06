@@ -168,16 +168,25 @@ Status key: **todo**, **done**, **partial**. Priority from PROJECT-SCOPE. The or
   Main. A headless-Chrome run (`location_sale.js`) sold from a store through the real UI and the
   store's stock dropped, Main's did not.
 
-### 6. #6 Transfer in-transit - M
+### 6. #6 Transfer in-transit - M - DONE 2026-10-06
 
-- `stock_transfers.status` (`in_transit`, `received`, `cancelled`), `received_at`, `received_by`.
-  Dispatch removes stock from the source and records the quantity as in transit (counted in the
-  product total, in no location). Receive adds it to the destination. Cancel returns it to the
-  source. Because Main is derived, in-transit stock must be excluded from Main's remainder: derived
-  Main = total - in transit - Σ non-main. Depends on #4's location-aware ledger.
-- **Migration:** `027_transfer_in_transit.sql`, existing rows backfilled `received`.
-- **Tests:** totals unchanged through dispatch, receive and cancel; Main does not absorb in-transit
-  stock; a transfer cannot be received twice.
+- `stock_transfers.status` (`in_transit`, `received`, `cancelled`), `received_at`, `received_by`
+  (migration 027; existing rows become `received`). `TransferModel::dispatch` takes stock out of the
+  source at once, `receive` lands it at the destination, `cancel` returns it to the source, each in one
+  transaction that also locks the product's inventory row (serialising with sales). The original
+  `transfer()` stays as the immediate path ("Move at once" on the page) for two places that are really one.
+- In-transit stock is at no location, so **Main's derived on-hand is total - held elsewhere - in
+  transit** (`LocationModel::heldElsewhere`, used by the Main withdrawal guard, counts, the location
+  overview and the sale-screen matrix). It cannot be sold from Main or the destination until it arrives.
+- Ledger: dispatch writes -q at the source and +q at pseudo-location 0 ("in transit"), receive or cancel
+  writes -q at 0 and +q at the target, so every step nets to zero on the product total and each location's
+  own ledger (including in transit) stays provable. `ledger_probe.php` counts in-transit stock when it
+  checks for a negative Main.
+- Transfers page: send, a "move at once" checkbox, status badges, Receive and Cancel (with confirm).
+- **Tests:** `location_scenarios.php` Sec. O (82 checks in total): totals unchanged through dispatch,
+  receive and cancel; Main does not absorb in-transit stock; in-transit stock cannot be sold; double
+  receive and cancel-after-receive refused; ledgers match quantities at every step. Verified through the
+  real transfers page in headless Chrome.
 
 ### 7. #5 User-to-location assignment - M
 
@@ -232,7 +241,7 @@ Not planned for build. #20 is covered by the health endpoint and logs; revisit w
 | 3 CSP | done | csp commit |
 | 4 Denials | done | denials commit |
 | 5 Per-location sales | done | location-sales commit |
-| 6 In-transit | todo | |
+| 6 In-transit | done | in-transit commit |
 | 7 User locations | todo | |
 | 8 2FA | todo | |
 | 9 API | todo | |

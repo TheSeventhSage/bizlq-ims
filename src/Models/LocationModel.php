@@ -88,6 +88,23 @@ class LocationModel
         );
     }
 
+    /** Quantity of a product dispatched between locations and not yet received (FR-LOC-03). */
+    public static function inTransitQty(int $productId, ?int $tenantId = null): float
+    {
+        $tenantId ??= Tenant::id();
+        return (float)Database::fetchValue(
+            "SELECT COALESCE(SUM(quantity),0) FROM stock_transfers WHERE tenant_id = ? AND product_id = ? AND status = 'in_transit'",
+            [$tenantId, $productId]
+        );
+    }
+
+    /** Everything the Main Location does NOT hold: stock at other locations plus stock in transit. */
+    public static function heldElsewhere(int $productId, ?int $tenantId = null): float
+    {
+        $tenantId ??= Tenant::id();
+        return self::nonMainQty($productId, $tenantId) + self::inTransitQty($productId, $tenantId);
+    }
+
     /** A product's on-hand at one location (Main is derived from the product total). */
     public static function productQtyAt(int $productId, int $locationId, ?int $tenantId = null): float
     {
@@ -96,7 +113,7 @@ class LocationModel
         if (!$loc) return 0.0;
         if ((int)$loc['is_main'] === 1) {
             $total = (float)Database::fetchValue('SELECT COALESCE(quantity,0) FROM inventory WHERE product_id = ? AND tenant_id = ?', [$productId, $tenantId]);
-            return round($total - self::nonMainQty($productId, $tenantId), 2);
+            return round($total - self::heldElsewhere($productId, $tenantId), 2);
         }
         return (float)Database::fetchValue('SELECT COALESCE(quantity,0) FROM stock_by_location WHERE product_id = ? AND location_id = ? AND tenant_id = ?', [$productId, $locationId, $tenantId]);
     }
@@ -126,6 +143,12 @@ class LocationModel
             [$tenantId]
         ) as $r) {
             $elsewhere[(int)$r['product_id']] = (float)$r['q'];
+        }
+        foreach (Database::fetchAll(
+            "SELECT product_id, SUM(quantity) AS q FROM stock_transfers WHERE tenant_id = ? AND status = 'in_transit' GROUP BY product_id",
+            [$tenantId]
+        ) as $r) {
+            $elsewhere[(int)$r['product_id']] = ($elsewhere[(int)$r['product_id']] ?? 0.0) + (float)$r['q'];
         }
         $matrix = [];
         foreach (Database::fetchAll('SELECT product_id, quantity FROM inventory WHERE tenant_id = ?', [$tenantId]) as $r) {
@@ -169,6 +192,13 @@ class LocationModel
         );
         $byLoc = [];
         $sumNmQty = 0; $sumNmVal = 0;
+        // Stock in transit is at no location, so Main does not count it either.
+        $tr = Database::fetchOne(
+            "SELECT COALESCE(SUM(t.quantity),0) AS qty, COALESCE(SUM(ROUND(t.quantity * p.cost_price)),0) AS val
+               FROM stock_transfers t JOIN products p ON p.id = t.product_id
+              WHERE t.tenant_id = ? AND t.status = 'in_transit'", [$tenantId]
+        ) ?: ['qty' => 0, 'val' => 0];
+        $sumNmQty += (float)$tr['qty']; $sumNmVal += (int)$tr['val'];
         foreach ($nm as $r) { $byLoc[(int)$r['location_id']] = ['qty' => (float)$r['qty'], 'val' => (int)$r['val']]; $sumNmQty += (float)$r['qty']; $sumNmVal += (int)$r['val']; }
 
         $rows = [];

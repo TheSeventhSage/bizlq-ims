@@ -140,7 +140,7 @@ Last audited 2026-10-05 by reading the code; the test suites were not re-run for
 | Reconciliation integrity (FR-RECON) | Built | Day opening/closing reconciliation is tenant-wide; per-location counts via cycle count (RECON-07 partial) |
 | Users and RBAC (FR-RBAC) | Partial | Login is by username, not email; no 2FA; no per-location permissions; denials not in the audit log |
 | Purchasing (FR-PUR) | Built | None |
-| Multi-location (FR-LOC) | Partial | No in-transit transfer state; opening/closing and the day stay tenant-wide, batches not per location |
+| Multi-location (FR-LOC) | Partial | Opening/closing and the day stay tenant-wide, batches and cost lots not per location; no per-location permissions |
 | Customers and invoicing (FR-CUST) | Built | Invoices use browser print-to-PDF, not server-side PDF |
 | Returns (FR-RET) | Built | None |
 | Tax and discounts (FR-TAX) | Built | None |

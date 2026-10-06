@@ -168,7 +168,7 @@ class InventoryModel
             );
         } elseif ($delta < 0 && class_exists('Tier') && Tier::feature('locations')) {
             // Main is "everything not held elsewhere": a withdrawal at Main cannot exceed that.
-            if ($new - LocationModel::nonMainQty($productId, $tenantId) < -0.0000001) {
+            if ($new - LocationModel::heldElsewhere($productId, $tenantId) < -0.0000001) {
                 throw new RuntimeException('Insufficient stock at the Main Location.');
             }
         }
@@ -215,7 +215,7 @@ class InventoryModel
                 [$target, $tenantId, $loc['non_main_id'], $productId]
             );
         } else {
-            $delta = $target - ($current - LocationModel::nonMainQty($productId, $tenantId));   // Main's derived on-hand
+            $delta = $target - ($current - LocationModel::heldElsewhere($productId, $tenantId));   // Main's derived on-hand
         }
         Database::query(
             'UPDATE inventory SET quantity=? WHERE product_id=? AND tenant_id=?',
@@ -261,6 +261,12 @@ class InventoryModel
             return 0.0;
         }
         return (float)$row['quantity'];
+    }
+
+    /** Lock a product's inventory row for the rest of the caller's transaction (serialises it with sales). */
+    public static function lockProduct(int $productId, int $tenantId): float
+    {
+        return self::lockRow($productId, $tenantId);
     }
 
     /** Lock the inventory row FOR UPDATE (creating it at 0 if missing); return current qty. */

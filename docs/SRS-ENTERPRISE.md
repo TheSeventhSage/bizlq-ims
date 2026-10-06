@@ -231,7 +231,7 @@ approvals or per-location permissions.
   (Main Location).
 - **FR-LOC-02** Inventory is tracked **per location** (`stock_by_location`); the product-level
   total is the sum across locations.
-- **FR-LOC-03** Stock transfers move quantity between locations with an **in-transit** state *(as built: single-step, no in-transit; see Appendix B)* and a
+- **FR-LOC-03** Stock transfers move quantity between locations with an **in-transit** state *(built: dispatch, receive, cancel, plus an immediate "move at once" path)* and a
   two-sided ledger (out at source, in at destination).
 - **FR-LOC-04** Sales, opening/closing, and adjustments operate on a selected location.
 - **FR-LOC-05 (SMB compatibility)** SMB tenants operate against the single implicit Main Location
@@ -402,7 +402,7 @@ All new tables carry `tenant_id` and are optional to SMB operation (INV-1).
 
 Every enterprise module (tier and upgrade, reconciliation, purchasing, customers, returns, tax,
 units/batches/barcodes, cash-up, audit, notifications) is built. The gaps are: per-location
-permissions (FR-RBAC-06), tenant-wide day opening/closing (FR-RECON-07 partial), transfer in-transit state (FR-LOC-03), 2FA
+permissions (FR-RBAC-06), tenant-wide day opening/closing (FR-RECON-07 partial), 2FA
 (FR-RBAC-03), email login (FR-RBAC-02), demand forecasting (FR-ANALYTICS-03), API writes (FR-API-01;
 the read API is already rate limited at 120 requests a minute per token).
 CI, integer-kobo money (NFR-MAINT-03) and the CSP nonce refactor were completed 2026-10-06.
@@ -432,7 +432,7 @@ Open work is tracked in [PROJECT-SCOPE.md](PROJECT-SCOPE.md) Sec. 4.
 | FR-RBAC-07, 08 | B | Owner protection in `UserModel`/`RoleModel` |
 | FR-PUR-01..06 | B | `SupplierModel`, `PurchaseOrderModel`, `CostLotModel` (FIFO), `purchasing_scenarios.php` |
 | FR-LOC-01, 02, 05 | B | `LocationModel`; Main Location is the derived remainder |
-| FR-LOC-03 | P | Transfers are single-step, attributed; no in-transit state |
+| FR-LOC-03 | B | Dispatch, receive and cancel with an in-transit state (migration 027); Main's derived on-hand excludes stock in transit; `location_scenarios.php` Sec. O. An immediate transfer remains for two places that are really one |
 | FR-LOC-04 | P | Sales, voids, returns, adjustments and cycle counts operate on a selected location (migration 026; `location_scenarios.php` Sec. G-N); opening/closing remain tenant-wide |
 | FR-CUST-01..04 | B | `CustomerModel`, `InvoiceModel`; sales carry `customer_id` |
 | FR-CUST-05 | P | Printable invoice (browser print-to-PDF) and emailed; no server-side PDF |

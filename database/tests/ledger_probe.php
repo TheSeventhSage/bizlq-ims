@@ -48,15 +48,17 @@ echo $divergent === 0
     : "NOTE - divergences above pre-date the Phase-0.1 fix (frozen baseline) unless they involve movements created after it.\n";
 
 // Location invariant (FR-LOC): Main is the derived remainder, so the other locations together can never
-// hold more than the product total. A negative Main means stock was moved or sold somewhere it was not.
+// (and stock in transit) can never hold more than the product total. A negative Main means stock was
+// moved or sold somewhere it was not.
 $negMain = Database::fetchAll(
-    "SELECT p.tenant_id, p.id AS product_id, p.name, i.quantity AS total, COALESCE(SUM(sbl.quantity),0) AS elsewhere
+    "SELECT p.tenant_id, p.id AS product_id, p.name, i.quantity AS total,
+            COALESCE((SELECT SUM(sbl.quantity) FROM stock_by_location sbl JOIN locations l ON l.id = sbl.location_id AND l.is_main = 0
+                       WHERE sbl.product_id = p.id AND sbl.tenant_id = p.tenant_id), 0)
+          + COALESCE((SELECT SUM(t.quantity) FROM stock_transfers t
+                       WHERE t.product_id = p.id AND t.tenant_id = p.tenant_id AND t.status = 'in_transit'), 0) AS elsewhere
        FROM products p
        JOIN inventory i ON i.product_id = p.id AND i.tenant_id = p.tenant_id
-       JOIN stock_by_location sbl ON sbl.product_id = p.id AND sbl.tenant_id = p.tenant_id
-       JOIN locations l ON l.id = sbl.location_id AND l.is_main = 0
       WHERE {$where}
-      GROUP BY p.tenant_id, p.id, p.name, i.quantity
      HAVING elsewhere > total + 0.0001",
     $params
 );

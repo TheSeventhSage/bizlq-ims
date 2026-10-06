@@ -60,7 +60,7 @@ backlog is built except G1, G2, H2 and H3.
 | 1 Tier and wizard | Done |
 | 2 RBAC | Done except 2FA, email login and per-location permissions |
 | 3 Purchasing | Done |
-| 4 Multi-location | Partly done: locations, per-location stock, transfers, per-location sales/adjustments/counts/cash-up. No in-transit state; opening/closing tenant-wide |
+| 4 Multi-location | Partly done: locations, per-location stock, transfers, per-location sales/adjustments/counts/cash-up. In-transit transfers; opening/closing tenant-wide |
 | 5 Customers and invoicing | Done (PDF is browser print-to-PDF) |
 | 6 Returns and tax | Done |
 | 7 Units, batches, barcodes | Done |
@@ -80,7 +80,7 @@ Priority: **H** correctness or contract gap, **M** planned feature, **L** later 
 | 3 | ~~CSP nonce refactor, drop `unsafe-inline` and `unsafe-eval`~~ | H | Phase 10 | **Done 2026-10-06** for scripts: per-request nonce, no inline handlers (`assets/js/ui.js` + `data-*`), Alpine CSP build 3.17.4 with components in `assets/js/components.js`, policy sent in every environment. `style-src` keeps `unsafe-inline` on purpose (inline `style=` attributes cannot run code) |
 | 4 | ~~Per-location sales, adjustments, counts, cash-up~~ | M | FR-LOC-04, FR-RECON-07 | **Done 2026-10-06** (migration 026). Main stays derived; the drift is fixed; per-location ledger sums are tested. Opening/closing stay tenant-wide by design; batches and cost lots are not per location |
 | 5 | Per-location permissions / user-to-location assignment | M | FR-RBAC-06 | Roles are tenant-wide today |
-| 6 | Transfer in-transit state | M | FR-LOC-03 | Transfers are single-step |
+| 6 | ~~Transfer in-transit state~~ | M | FR-LOC-03 | **Done 2026-10-06** (migration 027): dispatch, receive, cancel; in-transit stock is at no location |
 | 7 | 2FA (TOTP), enforceable per role | M | FR-RBAC-03, NFR-SEC-09 | No code |
 | 8 | Email login | M | FR-RBAC-01/02 | Login is by `username`. Decide: change the SRS or the code |
 | 9 | ~~Denied-permission events in the tenant audit log~~ | M | FR-RBAC-05 | **Done 2026-10-06**: `Permission::recordDenial` writes `permission.denied`; the stale comment is fixed |
@@ -103,7 +103,7 @@ Things that are marked done or documented as fact but do not match the code, or 
 
 1. **SRS says email + password login; the code logs in by username.** One of them must change (#8).
 2. ~~SRS says API is rate-limited; it has no rate limit~~ (#11). Wrong the other way: `public/api/v1.php` already limits each token to 120 requests a minute. Only write endpoints are missing.
-3. **SRS says transfers have an in-transit state; they do not** (#6). The README now says so.
+3. ~~SRS says transfers have an in-transit state; they do not~~ (#6). They do now (2026-10-06).
 4. ~~"Money in minor units" is a Phase 0.2 exit criterion that was never met~~ (#2). Done 2026-10-06:
    money is integer kobo end to end. Replaying a seeded fixture with the new integer math gave
    exactly the same 49 aggregate figures as the old float math, so no reported number moved.
