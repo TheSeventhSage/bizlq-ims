@@ -17,36 +17,35 @@ class CashUpModel
     public static function expectedCash(string $date, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
-        $sales = (float)Database::fetchValue(
+        $sales = (int)Database::fetchValue(
             "SELECT COALESCE(SUM(gross_total),0) FROM sales
               WHERE tenant_id = ? AND status = 'completed' AND payment_type = 'cash' AND sale_date = ?",
             [$tenantId, $date]
         );
-        $receipts = (float)Database::fetchValue(
+        $receipts = (int)Database::fetchValue(
             "SELECT COALESCE(SUM(amount),0) FROM customer_payments
               WHERE tenant_id = ? AND method = 'cash' AND paid_on = ?",
             [$tenantId, $date]
         );
-        $refunds = (float)Database::fetchValue(
+        $refunds = (int)Database::fetchValue(
             "SELECT COALESCE(SUM(refund_gross),0) FROM `returns`
               WHERE tenant_id = ? AND refund_method = 'cash' AND return_date = ?",
             [$tenantId, $date]
         );
-        $expected = round($sales + $receipts - $refunds, 2);
-        return ['sales' => round($sales, 2), 'receipts' => round($receipts, 2),
-                'refunds' => round($refunds, 2), 'expected' => $expected];
+        $expected = $sales + $receipts - $refunds;
+        return ['sales' => $sales, 'receipts' => $receipts, 'refunds' => $refunds, 'expected' => $expected];
     }
 
-    public static function threshold(?int $tenantId = null): float
+    public static function threshold(?int $tenantId = null): int
     {
         $tenantId ??= Tenant::id();
-        return (float)Database::fetchValue('SELECT cash_variance_threshold FROM tenants WHERE id = ?', [$tenantId]);
+        return (int)Database::fetchValue('SELECT cash_variance_threshold FROM tenants WHERE id = ?', [$tenantId]);
     }
 
     /** Does this cash-up's variance require manager approval (over threshold)? */
     public static function requiresApproval(array $cashUp, ?int $tenantId = null): bool
     {
-        return abs((float)$cashUp['variance']) > self::threshold($tenantId);
+        return abs((int)$cashUp['variance']) > self::threshold($tenantId);
     }
 
     public static function find(int $id, ?int $tenantId = null): ?array
@@ -86,7 +85,7 @@ class CashUpModel
     }
 
     /** Record the counted drawer amount → status 'counted', computes variance. */
-    public static function recordCount(int $id, float $counted, string $note = '', ?int $tenantId = null): array
+    public static function recordCount(int $id, int $counted, string $note = '', ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
         $c = self::find($id, $tenantId);
@@ -95,8 +94,7 @@ class CashUpModel
 
         // Recompute expected at count time so it reflects the final day figure.
         $expected = self::expectedCash($c['business_date'], $tenantId)['expected'];
-        $counted  = round($counted, 2);
-        $variance = round($counted - $expected, 2);
+        $variance = $counted - $expected;
         Database::query(
             'UPDATE cash_ups SET expected_cash = ?, counted_cash = ?, variance = ?, note = ?,
                     status = "counted", counted_by = ?, counted_at = NOW()

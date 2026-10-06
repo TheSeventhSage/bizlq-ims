@@ -70,9 +70,9 @@ ob_start(); ?>
     ['Total Units Stocked', number_format($sum['totalStocked'], 2), ''],
     ['Total Units Sold',    number_format($sum['totalSold'], 2), ''],
     ['Avg Daily Sales',     number_format($sum['avgDailySales'], 2), ''],
-    ['Total Revenue',       number_format($sum['revenue'], 2), CURRENCY_SYMBOL],
-    ['Total Cost of Goods', number_format($sum['cogs'], 2), CURRENCY_SYMBOL],
-    ['Total Gross Profit',  number_format($sum['grossProfit'], 2), CURRENCY_SYMBOL],
+    ['Total Revenue',       Money::format($sum['revenue']), CURRENCY_SYMBOL],
+    ['Total Cost of Goods', Money::format($sum['cogs']), CURRENCY_SYMBOL],
+    ['Total Gross Profit',  Money::format($sum['grossProfit']), CURRENCY_SYMBOL],
     ['Projected Stock-Out', $sum['daysToStockOut'] === null ? '∞' : (int)$sum['daysToStockOut'] . ' days', ''],
   ];
   foreach ($cards as [$label, $value, $prefix]): ?>

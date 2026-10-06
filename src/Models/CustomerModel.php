@@ -29,10 +29,10 @@ class CustomerModel
     }
 
     /** A customer's outstanding balance: Σ(total − amount_paid) over open invoices. */
-    public static function balance(int $id, ?int $tenantId = null): float
+    public static function balance(int $id, ?int $tenantId = null): int
     {
         $tenantId ??= Tenant::id();
-        return (float)Database::fetchValue(
+        return (int)Database::fetchValue(
             "SELECT COALESCE(SUM(total - amount_paid),0) FROM invoices
              WHERE customer_id = ? AND tenant_id = ? AND status IN ('unpaid','partial')",
             [$id, $tenantId]
@@ -51,7 +51,7 @@ class CustomerModel
             'INSERT INTO customers (tenant_id, name, email, phone, address, credit_limit, notes)
              VALUES (?,?,?,?,?,?,?)',
             [$tenantId, $name, ($d['email'] ?? '') ?: null, ($d['phone'] ?? '') ?: null,
-             ($d['address'] ?? '') ?: null, (float)($d['credit_limit'] ?? 0), ($d['notes'] ?? '') ?: null]
+             ($d['address'] ?? '') ?: null, (int)($d['credit_limit'] ?? 0), ($d['notes'] ?? '') ?: null]
         );
         return [true, (int)Database::lastInsertId()];
     }
@@ -68,7 +68,7 @@ class CustomerModel
             'UPDATE customers SET name=?, email=?, phone=?, address=?, credit_limit=?, notes=?, is_active=?
              WHERE id=? AND tenant_id=?',
             [$name, ($d['email'] ?? '') ?: null, ($d['phone'] ?? '') ?: null, ($d['address'] ?? '') ?: null,
-             (float)($d['credit_limit'] ?? 0), ($d['notes'] ?? '') ?: null,
+             (int)($d['credit_limit'] ?? 0), ($d['notes'] ?? '') ?: null,
              !empty($d['is_active']) ? 1 : 0, $id, $tenantId]
         );
         return [true, ''];
@@ -103,14 +103,14 @@ class CustomerModel
             [$tenantId]
         );
 
-        $buckets = fn() => ['current' => 0.0, 'd30' => 0.0, 'd60' => 0.0, 'd90' => 0.0, 'd90plus' => 0.0, 'total' => 0.0];
+        $buckets = fn() => ['current' => 0, 'd30' => 0, 'd60' => 0, 'd90' => 0, 'd90plus' => 0, 'total' => 0];
         $byCustomer = [];
         $totals = $buckets();
 
         foreach ($rows as $r) {
             $cid = (int)$r['customer_id'];
             $byCustomer[$cid] ??= ['name' => $r['customer_name']] + $buckets();
-            $amt = (float)$r['outstanding'];
+            $amt = (int)$r['outstanding'];
             $d   = (int)$r['days_over'];
             $b = $d <= 0 ? 'current' : ($d <= 30 ? 'd30' : ($d <= 60 ? 'd60' : ($d <= 90 ? 'd90' : 'd90plus')));
             $byCustomer[$cid][$b] += $amt;

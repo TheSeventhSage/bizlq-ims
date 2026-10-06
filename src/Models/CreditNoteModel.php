@@ -13,17 +13,14 @@
  */
 class CreditNoteModel
 {
-    private const EPS = 0.005;
-
     /**
      * Issue a credit note and settle what it can against open invoices.
      * **The caller MUST already own a transaction** (ReturnModel::create does).
      * Returns the new credit-note id.
      */
-    public static function issueInTransaction(int $customerId, float $amount, ?int $returnId,
+    public static function issueInTransaction(int $customerId, int $amount, ?int $returnId,
                                               string $issuedOn, int $tenantId): int
     {
-        $amount = round($amount, 2);
         if ($amount <= 0) throw new RuntimeException('Credit note amount must be greater than zero.');
 
         $n = (int)Database::fetchValue('SELECT COUNT(*) FROM credit_notes WHERE tenant_id = ?', [$tenantId]) + 1;
@@ -37,12 +34,12 @@ class CreditNoteModel
         $noteId = (int)Database::lastInsertId();
 
         // Settle against open invoices oldest-first. A remainder is fine - it stays as credit.
-        $leftover = 0.0;
+        $leftover = 0;
         InvoiceModel::allocateInTransaction(
             $customerId, $amount, 'credit_note', $number, 'Credit note ' . $number,
             $issuedOn, $tenantId, false, $leftover
         );
-        $applied = round($amount - $leftover, 2);
+        $applied = $amount - $leftover;
         if ($applied > 0) {
             Database::query('UPDATE credit_notes SET applied_amount = ? WHERE id = ? AND tenant_id = ?',
                 [$applied, $noteId, $tenantId]);
@@ -51,10 +48,10 @@ class CreditNoteModel
     }
 
     /** Standing (unapplied) credit for a customer - money the business still owes them. */
-    public static function unappliedCredit(int $customerId, ?int $tenantId = null): float
+    public static function unappliedCredit(int $customerId, ?int $tenantId = null): int
     {
         $tenantId ??= Tenant::id();
-        return (float)Database::fetchValue(
+        return (int)Database::fetchValue(
             'SELECT COALESCE(SUM(amount - applied_amount),0) FROM credit_notes WHERE customer_id = ? AND tenant_id = ?',
             [$customerId, $tenantId]
         );
@@ -87,24 +84,24 @@ class CreditNoteModel
     public static function applyStandingCreditInTransaction(int $customerId, int $tenantId): void
     {
         $notes = Database::fetchAll(
-            'SELECT * FROM credit_notes WHERE customer_id = ? AND tenant_id = ? AND (amount - applied_amount) > ?
+            'SELECT * FROM credit_notes WHERE customer_id = ? AND tenant_id = ? AND (amount - applied_amount) > 0
              ORDER BY issued_on, id',
-            [$customerId, $tenantId, self::EPS]
+            [$customerId, $tenantId]
         );
         foreach ($notes as $note) {
-            $avail = round((float)$note['amount'] - (float)$note['applied_amount'], 2);
-            if ($avail <= self::EPS) continue;
-            $leftover = 0.0;
+            $avail = (int)$note['amount'] - (int)$note['applied_amount'];
+            if ($avail <= 0) continue;
+            $leftover = 0;
             InvoiceModel::allocateInTransaction(
                 $customerId, $avail, 'credit_note', $note['note_number'],
                 'Credit note ' . $note['note_number'], date('Y-m-d'), $tenantId, false, $leftover
             );
-            $applied = round($avail - $leftover, 2);
+            $applied = $avail - $leftover;
             if ($applied > 0) {
                 Database::query('UPDATE credit_notes SET applied_amount = applied_amount + ? WHERE id = ? AND tenant_id = ?',
                     [$applied, $note['id'], $tenantId]);
             }
-            if ($leftover > self::EPS) break; // nothing left to settle against
+            if ($leftover > 0) break; // nothing left to settle against
         }
     }
 }

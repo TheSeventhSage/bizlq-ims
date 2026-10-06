@@ -31,8 +31,8 @@ if (($_GET['export'] ?? '') === 'csv') {
     $out = fopen('php://output', 'w');
     fputcsv($out, ['Product', 'Unit', 'Category', 'Quantity', 'Cost price', 'Selling price', 'Inventory value', 'Reorder level', 'Status']);
     foreach ($rows as $r) {
-        fputcsv($out, [$r['name'], $r['unit'], $r['category_name'], $r['quantity'], $r['cost_price'],
-                       $r['selling_price'], $r['inventory_value'], $r['reorder_level'], $r['stock_status']]);
+        fputcsv($out, [$r['name'], $r['unit'], $r['category_name'], $r['quantity'], Money::input((int)$r['cost_price']),
+                       Money::input((int)$r['selling_price']), Money::input((int)$r['inventory_value']), $r['reorder_level'], $r['stock_status']]);
     }
     fclose($out);
     exit;
@@ -138,11 +138,11 @@ if (isset($_GET['purchases'])) {
     $history = PurchaseOrderModel::historyForProduct($productId);
 
     // Vendor roll-up from the receipt rows.
-    $vendors = []; $totalQty = 0.0; $totalSpent = 0.0;
+    $vendors = []; $totalQty = 0.0; $totalSpent = 0;
     foreach ($history as $h) {
         $vendors[$h['supplier_name']] = ($vendors[$h['supplier_name']] ?? 0) + (float)$h['quantity'];
         $totalQty   += (float)$h['quantity'];
-        $totalSpent += (float)$h['line_total'];
+        $totalSpent += (int)$h['line_total'];
     }
 
     ob_start(); ?>
@@ -166,7 +166,7 @@ if (isset($_GET['purchases'])) {
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
         <?= ui_stat(['label' => count($vendors) === 1 ? 'Vendor' : 'Vendors', 'value' => count($vendors)]) ?>
         <?= ui_stat(['label' => 'Total received', 'value' => number_format($totalQty, 2) . ' ' . $product['unit']]) ?>
-        <?= ui_stat(['label' => 'Total spent', 'value' => number_format($totalSpent, 2), 'prefix' => CURRENCY_SYMBOL]) ?>
+        <?= ui_stat(['label' => 'Total spent', 'value' => Money::format($totalSpent), 'prefix' => CURRENCY_SYMBOL]) ?>
       </div>
       <div class="flex flex-wrap gap-2 mb-4">
         <?php foreach ($vendors as $vname => $vqty): ?>
@@ -227,7 +227,7 @@ ob_start(); ?>
 
   <!-- Total value + filter toolbar -->
   <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-4">
-    <?= ui_stat(['label' => 'Total inventory value', 'value' => number_format($total, 2), 'prefix' => CURRENCY_SYMBOL]) ?>
+    <?= ui_stat(['label' => 'Total inventory value', 'value' => Money::format($total), 'prefix' => CURRENCY_SYMBOL]) ?>
     <div class="sm:col-span-3">
       <form method="GET" class="flex flex-wrap items-center gap-2">
         <div class="flex items-center gap-2 flex-1 min-w-[200px] px-3 py-2 bg-surface border border-line rounded-lg shadow-sm">

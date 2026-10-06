@@ -38,7 +38,7 @@ $reference = 'ims_' . $tenantId . '_' . time() . '_' . bin2hex(random_bytes(4));
 // webhook grants the correct level (pro vs enterprise).
 Database::query(
     "INSERT INTO payments (tenant_id, reference, amount, plan, status) VALUES (?,?,?,?,'pending')",
-    [$tenantId, $reference, $amountNgn, $targetPlan]
+    [$tenantId, $reference, $amountKobo, $targetPlan]   // payments.amount is kobo, like every money column
 );
 
 try {

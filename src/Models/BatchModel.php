@@ -31,7 +31,7 @@ class BatchModel
 
     /** Record a received batch (quantities in BASE units). */
     public static function addBatch(int $productId, string $code, ?string $expiry, float $qty,
-                                    float $unitCost = 0, ?int $grnLineId = null, ?int $tenantId = null): int
+                                    int $unitCost = 0, ?int $grnLineId = null, ?int $tenantId = null): int
     {
         $tenantId ??= Tenant::id();
         Database::query(
@@ -176,7 +176,7 @@ class BatchModel
      * adjustment -- there is nowhere to store a batch/cost for it, same as before this existed.
      */
     public static function receiveStock(int $productId, float $qty, ?string $code = null, ?string $expiry = null,
-                                        float $unitCost = 0, ?int $tenantId = null): array
+                                        int $unitCost = 0, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
         if (!ProductModel::find($productId, $tenantId)) return ['success' => false, 'error' => 'Product not found.'];

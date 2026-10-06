@@ -37,7 +37,7 @@ class AnalyticsModel
             "SELECT p.name, p.unit, c.name AS category,
                     COALESCE(i.quantity,0) AS current_stock,
                     p.cost_price,
-                    COALESCE(i.quantity,0) * p.cost_price AS tied_up_value
+                    ROUND(COALESCE(i.quantity,0) * p.cost_price) AS tied_up_value
              FROM products p
              LEFT JOIN categories c ON c.id=p.category_id
              LEFT JOIN inventory i ON i.product_id=p.id AND i.tenant_id=?

@@ -33,7 +33,7 @@ class ProductModel
         $rows = Database::fetchAll(
             "SELECT p.*, c.name AS category_name,
                     COALESCE(i.quantity, 0) AS quantity,
-                    COALESCE(i.quantity, 0) * p.cost_price AS inventory_value,
+                    ROUND(COALESCE(i.quantity, 0) * p.cost_price) AS inventory_value,
                     CASE WHEN p.selling_price > 0 AND p.cost_price > 0
                          THEN ROUND(((p.selling_price - p.cost_price) / p.cost_price) * 100, 2)
                          ELSE 0 END AS margin_pct

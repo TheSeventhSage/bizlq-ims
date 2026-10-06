@@ -44,19 +44,19 @@ $out = fopen('php://output', 'w');
 $w = fn(array $row) => fputcsv($out, $row);
 
 if ($type === 'pl') {
-    $revenue = (float)Database::fetchValue("SELECT COALESCE(SUM(amount),0) FROM financial_ledger WHERE tenant_id=? AND type='revenue' AND ledger_date BETWEEN ? AND ?", [$tid, $from, $to]);
-    $cogs    = (float)Database::fetchValue("SELECT COALESCE(SUM(amount),0) FROM financial_ledger WHERE tenant_id=? AND type='cogs' AND ledger_date BETWEEN ? AND ?", [$tid, $from, $to]);
-    $expense = (float)Database::fetchValue("SELECT COALESCE(SUM(amount),0) FROM financial_ledger WHERE tenant_id=? AND type='expense' AND ledger_date BETWEEN ? AND ?", [$tid, $from, $to]);
+    $revenue = (int)Database::fetchValue("SELECT COALESCE(SUM(amount),0) FROM financial_ledger WHERE tenant_id=? AND type='revenue' AND ledger_date BETWEEN ? AND ?", [$tid, $from, $to]);
+    $cogs    = (int)Database::fetchValue("SELECT COALESCE(SUM(amount),0) FROM financial_ledger WHERE tenant_id=? AND type='cogs' AND ledger_date BETWEEN ? AND ?", [$tid, $from, $to]);
+    $expense = (int)Database::fetchValue("SELECT COALESCE(SUM(amount),0) FROM financial_ledger WHERE tenant_id=? AND type='expense' AND ledger_date BETWEEN ? AND ?", [$tid, $from, $to]);
     $gross   = $revenue - $cogs;
     $net     = $gross - $expense;
     $w(['Profit & Loss', "{$from} to {$to}"]);
     $w([]);
     $w(['Line', 'Amount']);
-    $w(['Revenue (net of tax)', number_format($revenue, 2, '.', '')]);
-    $w(['Cost of goods sold', number_format(-$cogs, 2, '.', '')]);
-    $w(['Gross profit', number_format($gross, 2, '.', '')]);
-    $w(['Operating expenses', number_format(-$expense, 2, '.', '')]);
-    $w(['Net profit', number_format($net, 2, '.', '')]);
+    $w(['Revenue (net of tax)', Money::input($revenue)]);
+    $w(['Cost of goods sold', Money::input(-$cogs)]);
+    $w(['Gross profit', Money::input($gross)]);
+    $w(['Operating expenses', Money::input(-$expense)]);
+    $w(['Net profit', Money::input($net)]);
     fclose($out); exit;
 }
 
@@ -65,10 +65,10 @@ if ($type === 'vat') {
     $w(['VAT Return', "{$from} to {$to}"]);
     $w([]);
     $w(['Line', 'Net', 'Tax']);
-    $w(['Output tax (sales)', number_format($v['sales_net'] ?? 0, 2, '.', ''), number_format($v['output_tax'] ?? 0, 2, '.', '')]);
-    $w(['Less returns', number_format(-($v['returns_net'] ?? 0), 2, '.', ''), number_format(-($v['returns_tax'] ?? 0), 2, '.', '')]);
-    $w(['Input tax (purchases)', number_format($v['purchases_net'] ?? 0, 2, '.', ''), number_format($v['input_tax'] ?? 0, 2, '.', '')]);
-    $w(['Net VAT payable', '', number_format($v['net_payable'] ?? 0, 2, '.', '')]);
+    $w(['Output tax (sales)', Money::input($v['sales_net'] ?? 0), Money::input($v['output_tax'] ?? 0)]);
+    $w(['Less returns', Money::input(-($v['returns_net'] ?? 0)), Money::input(-($v['returns_tax'] ?? 0))]);
+    $w(['Input tax (purchases)', Money::input($v['purchases_net'] ?? 0), Money::input($v['input_tax'] ?? 0)]);
+    $w(['Net VAT payable', '', Money::input($v['net_payable'] ?? 0)]);
     fclose($out); exit;
 }
 
@@ -81,7 +81,7 @@ $rows = Database::fetchAll(
     [$tid, $from, $to]
 );
 foreach ($rows as $r) {
-    $w([$r['ledger_date'], $r['type'], number_format((float)$r['amount'], 2, '.', ''),
+    $w([$r['ledger_date'], $r['type'], Money::input((int)$r['amount']),
         trim(($r['reference_type'] ?? '') . ' ' . ($r['reference_id'] ?? '')), $r['description']]);
 }
 fclose($out); exit;

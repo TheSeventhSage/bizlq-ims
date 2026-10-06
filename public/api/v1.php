@@ -21,6 +21,11 @@ function apiOut(array $data, int $code = 200): never {
     exit;
 }
 
+// Money in responses: v1 has always returned naira as a decimal number, and keeps doing so, so
+// existing clients do not break. Every money field also has an exact integer `<field>_kobo`
+// twin (the stored value); new integrations should read those.
+function apiMoney(int $kobo): float { return (float)Money::input($kobo); }
+
 // ── Authenticate ───────────────────────────────────────────────────────────────
 // Some server setups (CGI/FastCGI, and often XAMPP) don't expose the Authorization header in
 // $_SERVER, so also look via getallheaders(); ?access_token= is the last-resort fallback.
@@ -73,8 +78,10 @@ switch ($resource) {
         );
         apiOut(['data' => array_map(fn($p) => [
             'id' => (int)$p['id'], 'name' => $p['name'], 'sku' => $p['sku'],
-            'unit' => $p['unit'], 'selling_price' => (float)$p['selling_price'],
-            'cost_price' => (float)$p['cost_price'], 'quantity' => (float)$p['quantity'],
+            'unit' => $p['unit'],
+            'selling_price' => apiMoney((int)$p['selling_price']), 'selling_price_kobo' => (int)$p['selling_price'],
+            'cost_price' => apiMoney((int)$p['cost_price']), 'cost_price_kobo' => (int)$p['cost_price'],
+            'quantity' => (float)$p['quantity'],
             'reorder_level' => (float)$p['reorder_level'],
         ], $rows), 'count' => count($rows)]);
 
@@ -94,15 +101,17 @@ switch ($resource) {
         $res = SaleModel::all([], $page, $tenantId);
         apiOut(['data' => array_map(fn($s) => [
             'id' => (int)$s['id'], 'sale_date' => $s['sale_date'], 'status' => $s['status'],
-            'revenue' => (float)$s['revenue'], 'tax_total' => (float)($s['tax_total'] ?? 0),
-            'gross_total' => (float)($s['gross_total'] ?? $s['revenue']), 'gross_profit' => (float)$s['gross_profit'],
+            'revenue' => apiMoney((int)$s['revenue']), 'revenue_kobo' => (int)$s['revenue'],
+            'tax_total' => apiMoney((int)($s['tax_total'] ?? 0)), 'tax_total_kobo' => (int)($s['tax_total'] ?? 0),
+            'gross_total' => apiMoney((int)($s['gross_total'] ?? $s['revenue'])), 'gross_total_kobo' => (int)($s['gross_total'] ?? $s['revenue']),
+            'gross_profit' => apiMoney((int)$s['gross_profit']), 'gross_profit_kobo' => (int)$s['gross_profit'],
         ], $res['data']), 'pagination' => $res['pagination']]);
 
     case 'purchase-orders':
         $res = PurchaseOrderModel::all([], $page, $tenantId);
         apiOut(['data' => array_map(fn($po) => [
             'id' => (int)$po['id'], 'status' => $po['status'], 'supplier_id' => (int)$po['supplier_id'],
-            'subtotal' => (float)$po['subtotal'], 'created_at' => $po['created_at'],
+            'subtotal' => apiMoney((int)$po['subtotal']), 'subtotal_kobo' => (int)$po['subtotal'], 'created_at' => $po['created_at'],
         ], $res['data']), 'pagination' => $res['pagination']]);
 
     case '':

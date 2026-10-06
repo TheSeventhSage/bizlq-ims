@@ -26,7 +26,7 @@ $top5       = array_slice($performers, 0, 5);
 $lowest5    = AnalyticsModel::lowestPerformers($tenantId, $from, $to);
 $top10      = array_slice($performers, 0, 10);
 $deadStock  = AnalyticsModel::deadStock($tenantId, $from, $to);
-$deadValue  = array_sum(array_column($deadStock, 'tied_up_value'));
+$deadValue  = (int)array_sum(array_column($deadStock, 'tied_up_value'));
 $categories = AnalyticsModel::categoryBreakdown($tenantId, $from, $to);
 
 // Period-over-period comparison
@@ -45,9 +45,9 @@ $metrics = [
 ];
 
 $chartCatLabels = json_encode(array_column($categories, 'category'));
-$chartCatData   = json_encode(array_map(fn($c) => (float)$c['revenue'], $categories));
+$chartCatData   = json_encode(array_map(fn($c) => ((int)$c['revenue']) / 100, $categories));  // chart axes are naira
 $chartTopLabels = json_encode(array_column($top10, 'name'));
-$chartTopData   = json_encode(array_map(fn($p) => (float)$p['total_revenue'], $top10));
+$chartTopData   = json_encode(array_map(fn($p) => ((int)$p['total_revenue']) / 100, $top10));
 
 $ranges = ['last7'=>'Last 7 days','last30'=>'Last 30 days','last90'=>'Last 90 days','this_month'=>'This month','last_month'=>'Last month','custom'=>'Custom'];
 
@@ -75,7 +75,7 @@ ob_start(); ?>
   <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
     <?php foreach ($metrics as [$label, $curV, $prevV]):
       $delta = $curV - $prevV;
-      $pct   = $prevV != 0 ? round($delta / abs($prevV) * 100, 1) : ($curV != 0 ? 100 : 0);
+      $pct   = $prevV != 0 ? round($delta / abs($prevV) * 100, 1) : ($curV != 0 ? 100 : 0);   // ratio of two kobo amounts, not money
       $up    = $delta >= 0;
     ?>
     <div class="border border-slate-100 rounded-lg p-3">

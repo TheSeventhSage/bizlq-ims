@@ -108,12 +108,12 @@ class NotificationModel
         // Daily sales summary (yesterday)
         if ((int)$prefs['daily_summary'] === 1 && $prefs['daily_summary_last_sent'] !== $today) {
             $y = date('Y-m-d', strtotime('-1 day'));
-            $rev = (float)Database::fetchValue("SELECT COALESCE(SUM(revenue),0) FROM sales WHERE tenant_id=? AND status='completed' AND sale_date=?", [$tenantId, $y]);
-            $gp  = (float)Database::fetchValue("SELECT COALESCE(SUM(gross_profit),0) FROM sales WHERE tenant_id=? AND status='completed' AND sale_date=?", [$tenantId, $y]);
+            $rev = (int)Database::fetchValue("SELECT COALESCE(SUM(revenue),0) FROM sales WHERE tenant_id=? AND status='completed' AND sale_date=?", [$tenantId, $y]);
+            $gp  = (int)Database::fetchValue("SELECT COALESCE(SUM(gross_profit),0) FROM sales WHERE tenant_id=? AND status='completed' AND sale_date=?", [$tenantId, $y]);
             $cnt = (int)Database::fetchValue("SELECT COUNT(*) FROM sales WHERE tenant_id=? AND status='completed' AND sale_date=?", [$tenantId, $y]);
             self::queueEmail($to, "Daily summary for {$y}",
-                "<h2>Summary - {$y}</h2><p>Sales: <strong>{$cnt}</strong><br>Revenue: <strong>" . number_format($rev, 2)
-                . "</strong><br>Gross profit: <strong>" . number_format($gp, 2) . '</strong></p>', $tenantId);
+                "<h2>Summary - {$y}</h2><p>Sales: <strong>{$cnt}</strong><br>Revenue: <strong>" . Money::format($rev)
+                . "</strong><br>Gross profit: <strong>" . Money::format($gp) . '</strong></p>', $tenantId);
             Database::query('UPDATE notification_prefs SET daily_summary_last_sent = ? WHERE tenant_id = ?', [$today, $tenantId]);
             $queued++;
         }

@@ -149,40 +149,44 @@ class TaxModel
     {
         $tenantId ??= Tenant::id();
 
-        $salesNet = (float)Database::fetchValue(
+        // All figures are integer kobo. Per-line values are rounded once, in SQL, so the report
+        // is the sum of real document amounts rather than one rounding of a long float total.
+        $sum = fn(string $sql, array $p) => (int)Database::fetchValue($sql, $p);
+
+        $salesNet = $sum(
             "SELECT COALESCE(SUM(si.line_revenue),0) FROM sale_items si
                JOIN sales s ON s.id = si.sale_id
               WHERE s.tenant_id = ? AND s.status = 'completed' AND s.sale_date BETWEEN ? AND ?",
             [$tenantId, $from, $to]
         );
-        $outputTax = (float)Database::fetchValue(
+        $outputTax = $sum(
             "SELECT COALESCE(SUM(si.tax_amount),0) FROM sale_items si
                JOIN sales s ON s.id = si.sale_id
               WHERE s.tenant_id = ? AND s.status = 'completed' AND s.sale_date BETWEEN ? AND ?",
             [$tenantId, $from, $to]
         );
-        $returnsNet = (float)Database::fetchValue(
+        $returnsNet = $sum(
             "SELECT COALESCE(SUM(rl.line_net),0) FROM return_lines rl
                JOIN `returns` r ON r.id = rl.return_id
               WHERE r.tenant_id = ? AND r.return_date BETWEEN ? AND ?",
             [$tenantId, $from, $to]
         );
-        $returnsTax = (float)Database::fetchValue(
+        $returnsTax = $sum(
             "SELECT COALESCE(SUM(rl.tax_amount),0) FROM return_lines rl
                JOIN `returns` r ON r.id = rl.return_id
               WHERE r.tenant_id = ? AND r.return_date BETWEEN ? AND ?",
             [$tenantId, $from, $to]
         );
         // Input tax: goods received in the period, taxed at the rate on their PO line.
-        $purchaseNet = (float)Database::fetchValue(
-            "SELECT COALESCE(SUM(gl.quantity * gl.unit_cost),0)
+        $purchaseNet = $sum(
+            "SELECT COALESCE(SUM(ROUND(gl.quantity * gl.unit_cost)),0)
                FROM grn_lines gl
                JOIN goods_receipts g ON g.id = gl.grn_id
               WHERE g.tenant_id = ? AND DATE(g.created_at) BETWEEN ? AND ?",
             [$tenantId, $from, $to]
         );
-        $inputTax = (float)Database::fetchValue(
-            "SELECT COALESCE(SUM(gl.quantity * gl.unit_cost * pl.tax_rate / 100),0)
+        $inputTax = $sum(
+            "SELECT COALESCE(SUM(ROUND(ROUND(gl.quantity * gl.unit_cost) * pl.tax_rate / 100)),0)
                FROM grn_lines gl
                JOIN goods_receipts g ON g.id = gl.grn_id
                JOIN po_lines pl ON pl.id = gl.po_line_id
@@ -190,18 +194,17 @@ class TaxModel
             [$tenantId, $from, $to]
         );
 
-        $netOutput = round($outputTax - $returnsTax, 2);
-        $inputTax  = round($inputTax, 2);
+        $netOutput = $outputTax - $returnsTax;
         return [
             'from' => $from, 'to' => $to,
-            'sales_net'    => round($salesNet, 2),
-            'output_tax'   => round($outputTax, 2),
-            'returns_net'  => round($returnsNet, 2),
-            'returns_tax'  => round($returnsTax, 2),
+            'sales_net'    => $salesNet,
+            'output_tax'   => $outputTax,
+            'returns_net'  => $returnsNet,
+            'returns_tax'  => $returnsTax,
             'net_output_tax' => $netOutput,
-            'purchases_net' => round($purchaseNet, 2),
+            'purchases_net' => $purchaseNet,
             'input_tax'    => $inputTax,
-            'net_payable'  => round($netOutput - $inputTax, 2),
+            'net_payable'  => $netOutput - $inputTax,
         ];
     }
 }

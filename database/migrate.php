@@ -10,6 +10,8 @@
  * Usage:
  *   php database/migrate.php            apply pending migrations
  *   php database/migrate.php --status   list applied / pending, apply nothing
+ *   php database/migrate.php --confirm-backup   required by data conversions (e.g. 024) on a
+ *                                       database that holds rows: take a backup first
  */
 
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit('CLI only'); }
@@ -29,7 +31,9 @@ $pdo->exec(
      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
 );
 
-$files = array_map('basename', glob($dir . '/*.sql'));
+// A migration is a .sql file, or a .php file for changes that need logic (a verified data
+// conversion). A .php migration runs with $pdo and $argv in scope and signals failure by throwing.
+$files = array_map('basename', array_merge(glob($dir . '/*.sql'), glob($dir . '/*.php')));
 sort($files);
 $applied = array_column(Database::fetchAll('SELECT version FROM schema_migrations'), 'version');
 
@@ -65,11 +69,14 @@ if (empty($pending)) { fwrite(STDOUT, "Up to date. Nothing to apply.\n"); exit; 
 $record = $pdo->prepare('INSERT INTO schema_migrations (version) VALUES (?)');
 foreach ($pending as $f) {
     fwrite(STDOUT, "Applying {$f} ... ");
-    $sql = file_get_contents($dir . '/' . $f);
     try {
         // DDL auto-commits in MySQL, so we do not wrap in a transaction. Migrations
         // must therefore be written idempotently (IF NOT EXISTS / repeatable MODIFY).
-        $pdo->exec($sql);
+        if (str_ends_with($f, '.php')) {
+            (static function (PDO $pdo, string $file, array $argv) { require $file; })($pdo, $dir . '/' . $f, $argv);
+        } else {
+            $pdo->exec(file_get_contents($dir . '/' . $f));
+        }
         $record->execute([$f]);
         fwrite(STDOUT, "OK\n");
     } catch (Throwable $e) {

@@ -30,7 +30,7 @@ switch ($report) {
     $data  = Database::fetchAll(
         "SELECT p.name, c.name AS category, p.unit, p.cost_price, p.selling_price,
                 COALESCE(i.quantity,0) AS quantity,
-                COALESCE(i.quantity,0) * p.cost_price AS inventory_value,
+                ROUND(COALESCE(i.quantity,0) * p.cost_price) AS inventory_value,
                 CASE WHEN COALESCE(i.quantity,0)=0 THEN 'Out of Stock'
                      WHEN COALESCE(i.quantity,0)<=p.reorder_level THEN 'Low'
                      ELSE 'OK' END AS stock_status
@@ -43,7 +43,7 @@ switch ($report) {
     );
     if ($export) csvOut(
         ['Product','Category','Unit','Cost Price','Selling Price','Quantity','Inventory Value','Status'],
-        array_map(fn($r)=>[$r['name'],$r['category'],$r['unit'],$r['cost_price'],$r['selling_price'],$r['quantity'],$r['inventory_value'],$r['stock_status']], $data),
+        array_map(fn($r)=>[$r['name'],$r['category'],$r['unit'],Money::input((int)$r['cost_price']),Money::input((int)$r['selling_price']),$r['quantity'],Money::input((int)$r['inventory_value']),$r['stock_status']], $data),
         'inventory_report.csv'
     );
     break;
@@ -63,7 +63,7 @@ switch ($report) {
     );
     if ($export) csvOut(
         ['Sale #','Date','Products','Revenue','COGS','Gross Profit','Status'],
-        array_map(fn($r)=>[$r['id'],$r['sale_date'],$r['products'],$r['revenue'],$r['cogs'],$r['gross_profit'],$r['status']], $data),
+        array_map(fn($r)=>[$r['id'],$r['sale_date'],$r['products'],Money::input((int)$r['revenue']),Money::input((int)$r['cogs']),Money::input((int)$r['gross_profit']),$r['status']], $data),
         "sales_report_{$from}_{$to}.csv"
     );
     break;
@@ -78,7 +78,7 @@ switch ($report) {
     );
     if ($export) csvOut(
         ['Date','Category','Amount','Description'],
-        array_map(fn($r)=>[$r['expense_date'],$r['category'],$r['amount'],$r['description']], $data),
+        array_map(fn($r)=>[$r['expense_date'],$r['category'],Money::input((int)$r['amount']),$r['description']], $data),
         "expenses_report_{$from}_{$to}.csv"
     );
     break;

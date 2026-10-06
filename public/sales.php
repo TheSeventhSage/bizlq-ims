@@ -46,9 +46,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $items[] = [
                 'product_id' => Sanitize::int($item['product_id']),
                 'quantity'   => Sanitize::decimal($item['quantity']),
-                'unit_price' => Sanitize::decimal($item['unit_price']),
+                'unit_price' => Sanitize::money($item['unit_price']),
                 // FR-TAX-04: line discount. Ignored unless the tax/discount feature is on.
-                'discount'   => Tier::feature('tax') ? Sanitize::decimal($item['discount'] ?? 0) : 0,
+                'discount'   => Tier::feature('tax') ? Sanitize::money($item['discount'] ?? 0) : 0,
                 // FR-UOM-01: the unit the qty/price were entered in. Ignored unless UoM is on.
                 'uom_id'     => Tier::feature('uom') ? (((int)($item['uom_id'] ?? 0)) ?: null) : null,
             ];
@@ -62,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $opts['due_date']    = Sanitize::date($_POST['due_date'] ?? '') ?: null;
         }
         if (Tier::feature('tax') && !empty($_POST['order_discount'])) {
-            $opts['order_discount'] = Sanitize::decimal($_POST['order_discount']);
+            $opts['order_discount'] = Sanitize::money($_POST['order_discount']);
         }
         if (empty($items)) {
             Flash::error('Add at least one product to the sale.');
@@ -273,6 +273,34 @@ if ($action === 'new') {
       'selling_price'=>$p['selling_price'],'cost_price'=>$p['cost_price'],'quantity'=>$p['quantity']
     ], $allProducts)) ?>;
     const productMap = Object.fromEntries(products.map(p => [p.id, p]));
+
+    // Money is integer kobo end to end. This mirrors Money.php exactly (same half-away-from-zero
+    // rounding, applied once per product), so the preview shows what the server will record.
+    // Prices in `products` are kobo; text typed in the price fields is naira.
+    const K = {
+      parse(v) {
+        const s = String(v ?? '').replace(/[^0-9.\-]/g, '');
+        if (!s || s === '-' || s === '.') return 0;
+        const neg = s[0] === '-';
+        const [w, f = ''] = s.replace('-', '').split('.');
+        const frac = (f + '000').slice(0, 3);
+        const k = parseInt(w || '0', 10) * 100 + parseInt(frac.slice(0, 2), 10) + (parseInt(frac[2], 10) >= 5 ? 1 : 0);
+        return neg ? -k : k;
+      },
+      fmt(k) {
+        const neg = k < 0; k = Math.abs(k);
+        return (neg ? '-' : '') + Math.floor(k / 100).toLocaleString('en-US') + '.' + String(k % 100).padStart(2, '0');
+      },
+      input(k) { return (k / 100).toFixed(2); },
+      scaled(k, n, d) {
+        if (!k || !n || !d) return 0;
+        const p = BigInt(k) * BigInt(n), s = p < 0n ? -1n : 1n, a = p < 0n ? -p : p;
+        return Number(s * ((a * 2n + BigInt(d)) / (2n * BigInt(d))));
+      },
+      mulQty(k, q) { return K.scaled(k, Math.round(q * 10000), 10000); },
+      pct(k, r)    { return K.scaled(k, Math.round(r * 100), 10000); },
+      ratio(k, n, d) { return K.scaled(k, Math.round(n * 10000), Math.round(d * 10000)); },
+    };
     const taxEnabled = <?= $taxEnabled ? 'true' : 'false' ?>;
     const taxRates   = <?= json_encode((object)$taxRates) ?>;   // product id → effective %
     const uomEnabled = <?= $uomEnabled ? 'true' : 'false' ?>;
@@ -344,7 +372,7 @@ if ($action === 'new') {
         }
       }
       if (p) {
-        document.getElementById(`price-${idx}`).value = p.selling_price;
+        document.getElementById(`price-${idx}`).value = K.input(p.selling_price);
         recalcLine(idx);
       }
     }
@@ -357,7 +385,7 @@ if ($action === 'new') {
       if (!p) return;
       const opt = usel.options[usel.selectedIndex];
       const factor = parseFloat(opt?.dataset?.factor) || 1;
-      document.getElementById(`price-${idx}`).value = (p.selling_price * factor).toFixed(2);
+      document.getElementById(`price-${idx}`).value = K.input(K.mulQty(p.selling_price, factor));
       recalcLine(idx);
     }
 
@@ -396,57 +424,64 @@ if ($action === 'new') {
 
     function recalcLine(idx) {
       const qty   = parseFloat(document.getElementById(`qty-${idx}`)?.value) || 0;
-      const price = parseFloat(document.getElementById(`price-${idx}`)?.value) || 0;
-      const disc  = parseFloat(document.getElementById(`disc-${idx}`)?.value) || 0;
-      const net   = Math.max(qty * price - disc, 0);
+      const price = K.parse(document.getElementById(`price-${idx}`)?.value);
+      const disc  = K.parse(document.getElementById(`disc-${idx}`)?.value);
+      const net   = Math.max(K.mulQty(price, qty) - disc, 0);
       const el = document.getElementById(`line-total-${idx}`);
-      if (el) el.value = '₦' + net.toFixed(2);
+      if (el) el.value = '₦' + K.fmt(net);
       recalcAll();
     }
 
     // Mirrors SaleModel::create - line discount, then the order discount pro-rata, then tax.
+    // All kobo; the last line takes the order-discount rounding remainder, as on the server.
     function recalcAll() {
       const lines = [];
       document.querySelectorAll('.line-item').forEach(div => {
         const sel   = div.querySelector('select');
         const p     = productMap[sel?.value];
         const qty   = parseFloat(div.querySelector('[name$="[quantity]"]')?.value) || 0;
-        const price = parseFloat(div.querySelector('[name$="[unit_price]"]')?.value) || 0;
-        const disc  = parseFloat(div.querySelector('[name$="[discount]"]')?.value) || 0;
-        const list  = qty * price;
+        const price = K.parse(div.querySelector('[name$="[unit_price]"]')?.value);
+        const disc  = K.parse(div.querySelector('[name$="[discount]"]')?.value);
+        const list  = K.mulQty(price, qty);
         const factor = uomEnabled ? lineFactor(div) : 1;   // COGS is per BASE unit
+        const baseQty = Math.round(qty * factor * 10000) / 10000;
         lines.push({
           list,
           discount: Math.min(Math.max(disc, 0), list),
-          cogs: p ? qty * factor * p.cost_price : 0,
+          cogs: p ? K.mulQty(p.cost_price, baseQty) : 0,
           rate: (taxEnabled && p) ? (parseFloat(taxRates[p.id]) || 0) : 0,
         });
       });
 
       const subtotal  = lines.reduce((s, l) => s + l.list, 0);
       const afterLine = lines.reduce((s, l) => s + (l.list - l.discount), 0);
-      let orderDisc   = parseFloat(document.getElementById('order-discount')?.value) || 0;
+      let orderDisc   = K.parse(document.getElementById('order-discount')?.value);
       orderDisc = Math.min(Math.max(orderDisc, 0), afterLine);
 
-      let revenue = 0, tax = 0, cogs = 0, discount = 0;
-      lines.forEach(l => {
-        const base  = l.list - l.discount;
-        const share = afterLine > 0 ? orderDisc * (base / afterLine) : 0;
-        const net   = base - share;
+      let revenue = 0, tax = 0, cogs = 0, discount = 0, allocated = 0;
+      lines.forEach((l, i) => {
+        const base = l.list - l.discount;
+        let share = 0;
+        if (afterLine > 0 && orderDisc > 0) {
+          share = (i === lines.length - 1) ? orderDisc - allocated : K.ratio(orderDisc, base, afterLine);
+          share = Math.min(share, base);
+          allocated += share;
+        }
+        const net = base - share;
         revenue  += net;
-        tax      += net * l.rate / 100;
+        tax      += K.pct(net, l.rate);
         cogs     += l.cogs;
         discount += l.discount + share;
       });
 
       const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-      set('total-subtotal', '₦' + subtotal.toFixed(2));
-      set('total-discount', '−₦' + discount.toFixed(2));
-      set('total-revenue',  '₦' + revenue.toFixed(2));
-      set('total-tax',      '₦' + tax.toFixed(2));
-      set('total-gross',    '₦' + (revenue + tax).toFixed(2));
-      set('total-cogs',     '₦' + cogs.toFixed(2));
-      set('total-profit',   '₦' + (revenue - cogs).toFixed(2));
+      set('total-subtotal', '₦' + K.fmt(subtotal));
+      set('total-discount', '−₦' + K.fmt(discount));
+      set('total-revenue',  '₦' + K.fmt(revenue));
+      set('total-tax',      '₦' + K.fmt(tax));
+      set('total-gross',    '₦' + K.fmt(revenue + tax));
+      set('total-cogs',     '₦' + K.fmt(cogs));
+      set('total-profit',   '₦' + K.fmt(revenue - cogs));
     }
 
     // Pre-save confirmation preview (backlog): built entirely from what's already on the page -
@@ -462,13 +497,13 @@ if ($action === 'new') {
         const p   = productMap[sel?.value];
         if (!p) return;
         const qty   = div.querySelector('[name$="[quantity]"]')?.value || '0';
-        const price = parseFloat(div.querySelector('[name$="[unit_price]"]')?.value) || 0;
+        const price = K.parse(div.querySelector('[name$="[unit_price]"]')?.value);
         rows.push({ name: p.name, qty, price });
       });
       if (!rows.length) { alert('Add at least one product first.'); return; }
 
       document.getElementById('preview-lines').innerHTML = rows.map(r =>
-        `<tr><td class="py-1">${r.name}</td><td class="py-1 text-right">${r.qty}</td><td class="py-1 text-right">₦${parseFloat(r.price).toFixed(2)}</td></tr>`
+        `<tr><td class="py-1">${r.name}</td><td class="py-1 text-right">${r.qty}</td><td class="py-1 text-right">₦${K.fmt(r.price)}</td></tr>`
       ).join('');
 
       const totalEl = taxEnabled ? document.getElementById('total-gross') : document.getElementById('total-revenue');

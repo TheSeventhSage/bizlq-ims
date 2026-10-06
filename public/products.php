@@ -15,8 +15,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $data = [
             'category_id'      => Sanitize::int($_POST['category_id'] ?? 0),
             'name'             => Sanitize::string($_POST['name'] ?? '', 200),
-            'cost_price'       => Sanitize::decimal($_POST['cost_price'] ?? 0),
-            'selling_price'    => Sanitize::decimal($_POST['selling_price'] ?? 0),
+            'cost_price'       => Sanitize::money($_POST['cost_price'] ?? 0),
+            'selling_price'    => Sanitize::money($_POST['selling_price'] ?? 0),
             'unit'             => Sanitize::string($_POST['unit'] ?? 'pieces', 50),
             'reorder_level'    => Sanitize::int($_POST['reorder_level'] ?? 0),
             'description'      => Sanitize::string($_POST['description'] ?? ''),
@@ -83,7 +83,7 @@ if (($_GET['export'] ?? '') === 'csv') {
     $out = fopen('php://output', 'w');
     fputcsv($out, ['Product', 'Category', 'Unit', 'Cost price', 'Selling price', 'Margin %', 'Quantity', 'Reorder level']);
     foreach ($rows as $r) {
-        fputcsv($out, [$r['name'], $r['category_name'], $r['unit'], $r['cost_price'], $r['selling_price'],
+        fputcsv($out, [$r['name'], $r['category_name'], $r['unit'], Money::input((int)$r['cost_price']), Money::input((int)$r['selling_price']),
                        $r['margin_pct'], $r['quantity'], $r['reorder_level']]);
     }
     fclose($out);
@@ -146,11 +146,11 @@ if ($action === 'create' || $action === 'edit') {
             </div>
             <div>
               <label class="<?= $labelCls ?>">Cost price (<?= CURRENCY_SYMBOL ?>) <span class="text-danger">*</span></label>
-              <input type="number" name="cost_price" step="0.01" min="0" required value="<?= $product['cost_price'] ?? '' ?>" class="<?= $inputCls ?>">
+              <input type="number" name="cost_price" step="0.01" min="0" required value="<?= isset($product['cost_price']) ? Money::input((int)$product['cost_price']) : '' ?>" class="<?= $inputCls ?>">
             </div>
             <div>
               <label class="<?= $labelCls ?>">Selling price (<?= CURRENCY_SYMBOL ?>) <span class="text-danger">*</span></label>
-              <input type="number" name="selling_price" step="0.01" min="0" required value="<?= $product['selling_price'] ?? '' ?>" class="<?= $inputCls ?>">
+              <input type="number" name="selling_price" step="0.01" min="0" required value="<?= isset($product['selling_price']) ? Money::input((int)$product['selling_price']) : '' ?>" class="<?= $inputCls ?>">
             </div>
             <?php if ($action === 'create'): ?>
             <div>

@@ -16,7 +16,7 @@ class TenantModel
             "SELECT COUNT(*) FROM tenants
              WHERE plan='pro' AND (plan_expires_at IS NULL OR plan_expires_at >= NOW())"
         );
-        $totalRevenue = (float)Database::fetchValue(
+        $totalRevenue = (int)Database::fetchValue(
             "SELECT COALESCE(SUM(amount),0) FROM payments WHERE status='success'"
         );
         $expiringSoon = (int)Database::fetchValue(

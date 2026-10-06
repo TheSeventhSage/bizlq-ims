@@ -14,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $cid = (int)($_POST['customer_id'] ?? 0);
         [$ok, $res] = InvoiceModel::recordCustomerPayment(
             $cid,
-            Sanitize::decimal($_POST['amount'] ?? 0),
+            Sanitize::money($_POST['amount'] ?? 0),
             $_POST['method'] ?? 'cash',
             Sanitize::string($_POST['reference'] ?? '', 120),
             Sanitize::string($_POST['note'] ?? '', 255),
@@ -29,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'email'        => Sanitize::string($_POST['email'] ?? '', 200),
         'phone'        => Sanitize::string($_POST['phone'] ?? '', 60),
         'address'      => Sanitize::string($_POST['address'] ?? '', 400),
-        'credit_limit' => Sanitize::decimal($_POST['credit_limit'] ?? 0),
+        'credit_limit' => Sanitize::money($_POST['credit_limit'] ?? 0),
         'notes'        => Sanitize::string($_POST['notes'] ?? '', 500),
         'is_active'    => isset($_POST['is_active']) ? 1 : 0,
     ];
@@ -84,7 +84,7 @@ if (($_GET['action'] ?? '') === 'view' && isset($_GET['id'])) {
         <h3 class="text-sm font-semibold text-slate-700 mb-3">Record a payment (applied to oldest invoices first)</h3>
         <form method="POST" class="grid sm:grid-cols-5 gap-3 items-end">
           <?= CSRF::field() ?><input type="hidden" name="action" value="payment"><input type="hidden" name="customer_id" value="<?= $customer['id'] ?>">
-          <div><label class="block text-xs font-medium text-slate-600 mb-1">Amount *</label><input type="number" name="amount" step="0.01" min="0.01" max="<?= $balance ?>" required class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm text-right"></div>
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Amount *</label><input type="number" name="amount" step="0.01" min="0.01" max="<?= Money::input($balance) ?>" required class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm text-right"></div>
           <div><label class="block text-xs font-medium text-slate-600 mb-1">Method</label>
             <select name="method" class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm bg-white">
               <option value="cash">Cash</option><option value="transfer">Transfer</option><option value="card">Card</option><option value="other">Other</option>
@@ -181,7 +181,7 @@ ob_start(); ?>
             <div><label class="block text-xs font-medium text-slate-600 mb-1">Email</label><input name="email" value="<?= e($c['email'] ?? '') ?>" class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm"></div>
             <div><label class="block text-xs font-medium text-slate-600 mb-1">Phone</label><input name="phone" value="<?= e($c['phone'] ?? '') ?>" class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm"></div>
             <div class="sm:col-span-2"><label class="block text-xs font-medium text-slate-600 mb-1">Address</label><input name="address" value="<?= e($c['address'] ?? '') ?>" class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm"></div>
-            <div><label class="block text-xs font-medium text-slate-600 mb-1">Credit limit (₦)</label><input type="number" name="credit_limit" step="0.01" min="0" value="<?= (float)$c['credit_limit'] ?>" class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm text-right"></div>
+            <div><label class="block text-xs font-medium text-slate-600 mb-1">Credit limit (₦)</label><input type="number" name="credit_limit" step="0.01" min="0" value="<?= Money::input((int)$c['credit_limit']) ?>" class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm text-right"></div>
             <label class="inline-flex items-center gap-2 text-sm text-slate-700 pb-1.5"><input type="checkbox" name="is_active" value="1" <?= $c['is_active'] ? 'checked' : '' ?> class="rounded border-slate-300 text-indigo-600"> Active</label>
             <div class="flex gap-2">
               <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">Save</button>

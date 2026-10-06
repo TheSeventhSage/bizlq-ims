@@ -74,7 +74,7 @@ class ExpenseModel
         return 'uploads/' . $filename;
     }
 
-    public static function create(string $category, float $amount, string $date, string $desc, ?string $receiptPath = null): int
+    public static function create(string $category, int $amount, string $date, string $desc, ?string $receiptPath = null): int
     {
         $tenantId = Tenant::id();
         Database::beginTransaction();
@@ -98,7 +98,7 @@ class ExpenseModel
         }
     }
 
-    public static function update(int $id, string $category, float $amount, string $date, string $desc, ?string $receiptPath = null): void
+    public static function update(int $id, string $category, int $amount, string $date, string $desc, ?string $receiptPath = null): void
     {
         $tenantId = Tenant::id();
         Database::beginTransaction();
@@ -116,7 +116,7 @@ class ExpenseModel
                 Database::query(
                     'INSERT INTO financial_ledger (tenant_id, type, amount, reference_id, reference_type, ledger_date, description)
                      VALUES (?,"expense",?,?,"expense",?,?)',
-                    [$tenantId, -(float)$old['amount'], $id, $old['expense_date'], "Reversal (edit) of expense #{$id}"]
+                    [$tenantId, -(int)$old['amount'], $id, $old['expense_date'], "Reversal (edit) of expense #{$id}"]
                 );
             }
             Database::query(
@@ -145,7 +145,7 @@ class ExpenseModel
                 Database::query(
                     'INSERT INTO financial_ledger (tenant_id, type, amount, reference_id, reference_type, ledger_date, description)
                      VALUES (?,"expense",?,?,"expense",?,?)',
-                    [$tenantId, -(float)$exp['amount'], $id, $exp['expense_date'], "Reversal (delete) of expense #{$id}"]
+                    [$tenantId, -(int)$exp['amount'], $id, $exp['expense_date'], "Reversal (delete) of expense #{$id}"]
                 );
             }
             Database::commit();
@@ -155,10 +155,10 @@ class ExpenseModel
         }
     }
 
-    public static function todayTotal(?int $tenantId = null): float
+    public static function todayTotal(?int $tenantId = null): int
     {
         $tenantId ??= Tenant::id();
-        return (float)Database::fetchValue(
+        return (int)Database::fetchValue(
             'SELECT COALESCE(SUM(amount),0) FROM expenses WHERE expense_date=? AND tenant_id=?',
             [date('Y-m-d'), $tenantId]
         );
@@ -196,18 +196,18 @@ class FinancialModel
     public static function pnl(string $from, string $to, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
-        $revenue = (float)Database::fetchValue(
+        $revenue = (int)Database::fetchValue(
             "SELECT COALESCE(SUM(revenue),0) FROM sales WHERE sale_date BETWEEN ? AND ? AND status='completed' AND tenant_id=?",
             [$from, $to, $tenantId]
         );
-        $cogs = (float)Database::fetchValue(
+        $cogs = (int)Database::fetchValue(
             "SELECT COALESCE(SUM(cogs),0) FROM sales WHERE sale_date BETWEEN ? AND ? AND status='completed' AND tenant_id=?",
             [$from, $to, $tenantId]
         );
         $grossProfit = $revenue - $cogs;
 
         $expenses       = ExpenseModel::summaryByCategory($from, $to, $tenantId);
-        $totalExpenses  = array_sum(array_column($expenses, 'total'));
+        $totalExpenses  = (int)array_sum(array_column($expenses, 'total'));
         $netProfit      = $grossProfit - $totalExpenses;
 
         return compact('revenue','cogs','grossProfit','expenses','totalExpenses','netProfit');
@@ -225,9 +225,9 @@ class FinancialModel
             'SELECT * FROM expenses WHERE expense_date=? AND tenant_id=? ORDER BY id DESC',
             [$date, $tenantId]
         );
-        $revenue  = array_sum(array_filter(array_column($sales, 'revenue'),
+        $revenue  = (int)array_sum(array_filter(array_column($sales, 'revenue'),
             fn($v, $k) => $sales[$k]['status'] === 'completed', ARRAY_FILTER_USE_BOTH));
-        $totalExp = array_sum(array_column($expenses, 'amount'));
+        $totalExp = (int)array_sum(array_column($expenses, 'amount'));
 
         return compact('sales','expenses','revenue','totalExp','date');
     }
@@ -237,16 +237,16 @@ class FinancialModel
         $pnl  = self::pnl($from, $to, $tenantId);
         $rows = [['Metric', 'Amount']];
         $rows[] = ['Period', "{$from} to {$to}"];
-        $rows[] = ['Total Revenue', number_format($pnl['revenue'], 2)];
-        $rows[] = ['Total COGS', number_format($pnl['cogs'], 2)];
-        $rows[] = ['Gross Profit', number_format($pnl['grossProfit'], 2)];
+        $rows[] = ['Total Revenue', Money::input($pnl['revenue'])];
+        $rows[] = ['Total COGS', Money::input($pnl['cogs'])];
+        $rows[] = ['Gross Profit', Money::input($pnl['grossProfit'])];
         $rows[] = ['', ''];
         $rows[] = ['Expenses by Category', ''];
         foreach ($pnl['expenses'] as $e) {
-            $rows[] = [$e['category'], number_format($e['total'], 2)];
+            $rows[] = [$e['category'], Money::input((int)$e['total'])];
         }
-        $rows[] = ['Total Expenses', number_format($pnl['totalExpenses'], 2)];
-        $rows[] = ['Net Profit', number_format($pnl['netProfit'], 2)];
+        $rows[] = ['Total Expenses', Money::input($pnl['totalExpenses'])];
+        $rows[] = ['Net Profit', Money::input($pnl['netProfit'])];
 
         $out = fopen('php://temp', 'r+');
         foreach ($rows as $r) fputcsv($out, $r);

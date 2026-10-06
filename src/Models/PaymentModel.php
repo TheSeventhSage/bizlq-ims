@@ -56,7 +56,7 @@ class PaymentModel
             Database::commit();
 
             // NFR-REL: queue a receipt email out-of-band (never block the webhook on SMTP).
-            self::queueReceipt((int)$payment['tenant_id'], $grantPlan, (float)$payment['amount'], $reference);
+            self::queueReceipt((int)$payment['tenant_id'], $grantPlan, (int)$payment['amount'], $reference);
             return ['applied' => true, 'plan' => $grantPlan];
         } catch (Throwable $e) {
             Database::rollback();
@@ -126,7 +126,7 @@ class PaymentModel
     }
 
     /** Queue a payment-receipt email if the tenant wants receipts (best-effort, non-blocking). */
-    private static function queueReceipt(int $tenantId, string $plan, float $amount, string $reference): void
+    private static function queueReceipt(int $tenantId, string $plan, int $amount, string $reference): void
     {
         try {
             if (!class_exists('NotificationModel') || !class_exists('JobModel')) return;
@@ -137,10 +137,10 @@ class PaymentModel
             $html = '<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#0f172a">'
                   . '<h2 style="color:#2563eb">Payment received</h2>'
                   . '<p>Your ' . htmlspecialchars(ucfirst($plan)) . ' subscription is active.</p>'
-                  . '<p>Amount: <strong>' . number_format($amount, 2) . '</strong><br>Reference: ' . htmlspecialchars($reference) . '</p>'
+                  . '<p>Amount: <strong>' . Money::format($amount) . '</strong><br>Reference: ' . htmlspecialchars($reference) . '</p>'
                   . '<p style="font-size:12px;color:#94a3b8">Thank you for using BIZLQ.</p></div>';
             JobModel::enqueue('email', ['to' => $to, 'to_name' => '', 'subject' => 'Your BIZLQ payment receipt',
-                'html' => $html, 'text' => "Payment received for {$plan}. Amount {$amount}. Ref {$reference}."], $tenantId);
+                'html' => $html, 'text' => "Payment received for {$plan}. Amount " . Money::format($amount) . ". Ref {$reference}."], $tenantId);
         } catch (Throwable $e) {
             Logger::error('Receipt enqueue failed: ' . $e->getMessage());
         }

@@ -15,7 +15,7 @@ if (!$inv) { http_response_code(404); require VIEW_PATH . '/errors/404.php'; exi
 
 $business = Database::fetchValue('SELECT business_name FROM tenants WHERE id = ?', [Tenant::id()]) ?: 'BIZLQ';
 $lines    = $inv['sale_id'] ? SaleModel::items((int)$inv['sale_id']) : [];
-$outstanding = round((float)$inv['total'] - (float)$inv['amount_paid'], 2);
+$outstanding = (int)$inv['total'] - (int)$inv['amount_paid'];
 $isReceipt   = $inv['status'] === 'paid';
 
 /** Render the invoice body as standalone HTML (shared by the on-screen page and the email). */

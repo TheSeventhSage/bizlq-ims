@@ -12,7 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $invId = (int)($_POST['invoice_id'] ?? 0);
         [$ok, $e] = InvoiceModel::recordPayment(
             $invId,
-            Sanitize::decimal($_POST['amount'] ?? 0),
+            Sanitize::money($_POST['amount'] ?? 0),
             $_POST['method'] ?? 'cash',
             Sanitize::string($_POST['reference'] ?? '', 120),
             Sanitize::string($_POST['note'] ?? '', 255),
@@ -30,7 +30,7 @@ if (($_GET['action'] ?? '') === 'view' && isset($_GET['id'])) {
     if (!$inv) { http_response_code(404); require VIEW_PATH . '/errors/404.php'; exit; }
     $lines       = $inv['sale_id'] ? SaleModel::items((int)$inv['sale_id']) : [];
     $payments    = InvoiceModel::payments((int)$inv['id']);
-    $outstanding = round((float)$inv['total'] - (float)$inv['amount_paid'], 2);
+    $outstanding = (int)$inv['total'] - (int)$inv['amount_paid'];
     $canPay      = in_array($inv['status'], ['unpaid', 'partial'], true);
 
     ob_start(); ?>
@@ -61,7 +61,7 @@ if (($_GET['action'] ?? '') === 'view' && isset($_GET['id'])) {
       <div x-show="payOpen" x-cloak class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 mb-4">
         <form method="POST" class="grid sm:grid-cols-5 gap-3 items-end">
           <?= CSRF::field() ?><input type="hidden" name="action" value="payment"><input type="hidden" name="invoice_id" value="<?= $inv['id'] ?>">
-          <div><label class="block text-xs font-medium text-slate-600 mb-1">Amount *</label><input type="number" name="amount" step="0.01" min="0.01" max="<?= $outstanding ?>" value="<?= $outstanding ?>" required class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm text-right"></div>
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Amount *</label><input type="number" name="amount" step="0.01" min="0.01" max="<?= Money::input($outstanding) ?>" value="<?= Money::input($outstanding) ?>" required class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm text-right"></div>
           <div><label class="block text-xs font-medium text-slate-600 mb-1">Method</label>
             <select name="method" class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm bg-white"><option value="cash">Cash</option><option value="transfer">Transfer</option><option value="card">Card</option><option value="other">Other</option></select></div>
           <div><label class="block text-xs font-medium text-slate-600 mb-1">Date</label><input type="date" name="paid_on" value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>" class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm"></div>

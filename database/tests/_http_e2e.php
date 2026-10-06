@@ -23,7 +23,7 @@ if ($mode === 'setup') {
     foreach (['E2E-Alpha' => 40, 'E2E-Beta' => 25] as $name => $qty) {
         Database::query(
             "INSERT INTO products (tenant_id, category_id, name, cost_price, selling_price, unit, reorder_level)
-             VALUES (?,?,?,?,?,'pieces',5)", [$t, $c, $name, 10, 20]
+             VALUES (?,?,?,?,?,'pieces',5)", [$t, $c, $name, 1000, 2000]   // kobo: cost 10.00, price 20.00
         );
         $p = (int)Database::lastInsertId();
         Database::query("INSERT INTO inventory (tenant_id, product_id, quantity) VALUES (?,?,?)", [$t, $p, $qty]);

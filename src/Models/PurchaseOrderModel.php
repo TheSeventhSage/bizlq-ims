@@ -52,7 +52,7 @@ class PurchaseOrderModel
         $tenantId ??= Tenant::id();
         return Database::fetchAll(
             "SELECT gr.created_at AS received_at, s.name AS supplier_name,
-                    gl.quantity, gl.unit_cost, (gl.quantity * gl.unit_cost) AS line_total,
+                    gl.quantity, gl.unit_cost, ROUND(gl.quantity * gl.unit_cost) AS line_total,
                     gr.po_id, gr.id AS grn_id
              FROM grn_lines gl
              JOIN goods_receipts gr ON gr.id = gl.grn_id
@@ -80,7 +80,7 @@ class PurchaseOrderModel
         return Database::fetchAll('SELECT * FROM goods_receipts WHERE po_id = ? AND tenant_id = ? ORDER BY id DESC', [$poId, $tenantId]);
     }
 
-    /** Create a draft PO. $lines = [['product_id','quantity','unit_cost'], ...]. */
+    /** Create a draft PO. $lines = [['product_id','quantity','unit_cost' (kobo)], ...]. */
     public static function create(int $supplierId, string $note, ?string $expectedDate, array $lines, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
@@ -91,7 +91,7 @@ class PurchaseOrderModel
         foreach ($lines as $l) {
             $pid = (int)($l['product_id'] ?? 0);
             $qty = round((float)($l['quantity'] ?? 0), 2);
-            $cost = round((float)($l['unit_cost'] ?? 0), 2);
+            $cost = (int)($l['unit_cost'] ?? 0);
             if ($pid <= 0 || $qty <= 0) continue;
             // FR-UOM-01: order in an alternate unit; store the factor so receipt converts to base.
             $uomId  = ($uomEnabled && !empty($l['uom_id'])) ? (int)$l['uom_id'] : null;
@@ -104,7 +104,7 @@ class PurchaseOrderModel
         Database::beginTransaction();
         try {
             $subtotal = 0;
-            foreach ($clean as $l) $subtotal += round($l['quantity'] * $l['unit_cost'], 2);
+            foreach ($clean as $l) $subtotal += Money::mulQty($l['unit_cost'], $l['quantity']);
 
             Database::query(
                 'INSERT INTO purchase_orders (tenant_id, supplier_id, status, note, expected_date, subtotal, created_by)
@@ -187,7 +187,7 @@ class PurchaseOrderModel
 
             foreach ($toReceive as $lineId => $qty) {
                 $line = $byId[$lineId];
-                $cost = (float)$line['unit_cost'];   // cost per ORDERED unit (e.g. per carton)
+                $cost = (int)$line['unit_cost'];     // kobo per ORDERED unit (e.g. per carton)
 
                 // FR-UOM-01: a PO line may be ordered in an alternate unit. `$qty` above is in the
                 // ordered unit (its outstanding is tracked that way, and VAT input tax = qty × cost
@@ -195,7 +195,7 @@ class PurchaseOrderModel
                 // stock, and cost each base unit accordingly. factor 1 ⇒ no-op (SMB / no UoM).
                 $factor   = max((float)($line['uom_factor'] ?? 1), 0.0000001);
                 $baseQty  = round($qty * $factor, 4);
-                $baseCost = round($cost / $factor, 4);   // per base unit, so lot value == qty × cost
+                $baseCost = Money::perUnit($cost, $factor);   // kobo per base unit, so lot value == qty x cost
 
                 Database::query(
                     'INSERT INTO grn_lines (tenant_id, grn_id, po_line_id, product_id, quantity, unit_cost) VALUES (?,?,?,?,?,?)',

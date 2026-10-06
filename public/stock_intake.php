@@ -20,7 +20,7 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'scan') {
         'name'             => $hit['name'],
         'unit'             => $hit['unit'],
         'is_batch_tracked' => (bool)$hit['is_batch_tracked'] && Tier::feature('batches'),
-        'cost_price'       => (float)$hit['cost_price'],
+        'cost_price'       => ((int)$hit['cost_price']) / 100,   // naira for the form field
     ] : ['error' => 'No product matches that code.']);
 }
 
@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax'] ?? '') === 'receive
     $qty  = Sanitize::decimal($_POST['quantity'] ?? 0);
     $code = Sanitize::string($_POST['code'] ?? '', 80) ?: null;
     $exp  = Sanitize::date($_POST['expiry_date'] ?? '') ?: null;
-    $cost = Sanitize::decimal($_POST['unit_cost'] ?? 0);
+    $cost = Sanitize::money($_POST['unit_cost'] ?? 0);
 
     $product = ProductModel::find($pid);
     if (!$product) {

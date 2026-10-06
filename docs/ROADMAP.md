@@ -14,7 +14,7 @@ Every `FR-*` / `NFR-*` reference is specified in **[SRS-ENTERPRISE.md](SRS-ENTER
 
 | Phase | Status |
 |---|---|
-| 0 Foundation fixes | Done except integer-minor-unit money (CI added 2026-10-06) |
+| 0 Foundation fixes | Done (CI and integer-kobo money added 2026-10-06) |
 | 1 Tier and wizard | Done |
 | 2 RBAC | Done except 2FA, email login, per-location permissions |
 | 3 Purchasing | Done |

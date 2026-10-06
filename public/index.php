@@ -28,9 +28,9 @@ $profitByDate  = array_column($salesTrend,   'gross_profit', 'date');
 $expenseByDate = array_column($expenseTrend, 'amount',   'date');
 
 $chartLabels  = json_encode(array_map(fn($d) => date('d M', strtotime($d)), $dateRange));
-$chartSales   = json_encode(array_map(fn($d) => (float)($salesByDate[$d]   ?? 0), $dateRange));
-$chartProfit  = json_encode(array_map(fn($d) => (float)($profitByDate[$d]  ?? 0), $dateRange));
-$chartExpense = json_encode(array_map(fn($d) => (float)($expenseByDate[$d] ?? 0), $dateRange));
+$chartSales   = json_encode(array_map(fn($d) => ((int)($salesByDate[$d]   ?? 0)) / 100, $dateRange));  // chart axes are naira
+$chartProfit  = json_encode(array_map(fn($d) => ((int)($profitByDate[$d]  ?? 0)) / 100, $dateRange));
+$chartExpense = json_encode(array_map(fn($d) => ((int)($expenseByDate[$d] ?? 0)) / 100, $dateRange));
 
 $hour  = (int)date('G');
 $greet = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
@@ -48,13 +48,13 @@ ob_start(); ?>
   $cur  = CURRENCY_SYMBOL;
   $kpis = [
     ['label' => 'Total products',   'value' => number_format($totalProducts)],
-    ['label' => 'Inventory value',  'value' => number_format($totalInvValue, 2),   'prefix' => $cur],
-    ['label' => 'Revenue today',    'value' => number_format($todayRevenue, 2),    'prefix' => $cur],
-    ['label' => 'Expenses today',   'value' => number_format($todayExpenses, 2),   'prefix' => $cur],
-    ['label' => 'Gross profit',     'value' => number_format($todayGrossProfit, 2), 'prefix' => $cur],
+    ['label' => 'Inventory value',  'value' => Money::format($totalInvValue),   'prefix' => $cur],
+    ['label' => 'Revenue today',    'value' => Money::format($todayRevenue),    'prefix' => $cur],
+    ['label' => 'Expenses today',   'value' => Money::format($todayExpenses),   'prefix' => $cur],
+    ['label' => 'Gross profit',     'value' => Money::format($todayGrossProfit), 'prefix' => $cur],
     [
       'label' => 'Net profit',
-      'value' => number_format($todayNetProfit, 2),
+      'value' => Money::format($todayNetProfit),
       'prefix' => $cur,
       'sub' => $todayNetProfit >= 0 ? 'In profit today' : 'Below break-even'
     ],

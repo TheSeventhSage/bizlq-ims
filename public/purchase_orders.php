@@ -13,7 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'create') {
         $lines = [];
         foreach (($_POST['product_id'] ?? []) as $i => $pid) {
-            $lines[] = ['product_id' => (int)$pid, 'quantity' => (float)($_POST['quantity'][$i] ?? 0), 'unit_cost' => (float)($_POST['unit_cost'][$i] ?? 0),
+            $lines[] = ['product_id' => (int)$pid, 'quantity' => (float)($_POST['quantity'][$i] ?? 0), 'unit_cost' => Sanitize::money($_POST['unit_cost'][$i] ?? 0),
                         'uom_id' => ((int)($_POST['uom_id'][$i] ?? 0)) ?: null];
         }
         [$ok, $res] = PurchaseOrderModel::create(
@@ -87,7 +87,7 @@ if ($id && ($po = PurchaseOrderModel::find($id))) {
                 <td class="px-4 py-3 font-medium text-slate-900"><?= e($l['product_name']) ?> <span class="text-xs text-slate-400"><?= e($l['unit']) ?></span></td>
                 <td class="px-4 py-3 text-right font-mono"><?= number_format($l['quantity_ordered'], 2) ?></td>
                 <td class="px-4 py-3 text-right font-mono"><?= number_format($l['quantity_received'], 2) ?></td>
-                <td class="px-4 py-3 text-right font-mono"><?= CURRENCY_SYMBOL ?><?= number_format($l['unit_cost'], 2) ?></td>
+                <td class="px-4 py-3 text-right font-mono"><?= CURRENCY_SYMBOL ?><?= Money::format((int)$l['unit_cost']) ?></td>
                 <?php if ($canReceive): ?>
                 <td class="px-4 py-3 text-right align-top">
                   <?php if ($out > 0.0001): ?>
@@ -109,7 +109,7 @@ if ($id && ($po = PurchaseOrderModel::find($id))) {
           </table>
           <div class="px-4 py-3 flex items-center justify-between border-t border-slate-100 bg-slate-50">
             <span class="text-sm text-slate-500">Subtotal</span>
-            <span class="text-sm font-semibold text-slate-800"><?= CURRENCY_SYMBOL ?><?= number_format($po['subtotal'], 2) ?></span>
+            <span class="text-sm font-semibold text-slate-800"><?= CURRENCY_SYMBOL ?><?= Money::format((int)$po['subtotal']) ?></span>
           </div>
         </div>
 
@@ -187,7 +187,7 @@ ob_start(); ?>
           <div class="grid grid-cols-12 gap-2 mb-2 items-center">
             <select :name="'product_id['+i+']'" class="<?= $poUomEnabled ? 'col-span-4' : 'col-span-6' ?> px-2 py-1.5 border border-slate-300 rounded text-sm bg-white" x-model="line.pid">
               <option value="">Product…</option>
-              <?php foreach ($products as $p): ?><option value="<?= $p['id'] ?>" data-cost="<?= $p['cost_price'] ?>"><?= e($p['name']) ?></option><?php endforeach; ?>
+              <?php foreach ($products as $p): ?><option value="<?= $p['id'] ?>" data-cost="<?= Money::input((int)$p['cost_price']) ?>"><?= e($p['name']) ?></option><?php endforeach; ?>
             </select>
             <?php if ($poUomEnabled): ?>
             <select :name="'uom_id['+i+']'" class="col-span-2 px-2 py-1.5 border border-slate-300 rounded text-sm bg-white" x-model="line.uom" x-show="(uoms[line.pid]||[]).length" x-cloak>
@@ -224,7 +224,7 @@ ob_start(); ?>
           <td class="px-4 py-3 font-medium text-indigo-600">PO #<?= $po['id'] ?></td>
           <td class="px-4 py-3 text-slate-700"><?= e($po['supplier_name']) ?></td>
           <td class="px-4 py-3 text-right text-slate-600"><?= (int)$po['line_count'] ?></td>
-          <td class="px-4 py-3 text-right font-mono"><?= CURRENCY_SYMBOL ?><?= number_format($po['subtotal'], 2) ?></td>
+          <td class="px-4 py-3 text-right font-mono"><?= CURRENCY_SYMBOL ?><?= Money::format((int)$po['subtotal']) ?></td>
           <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-xs font-medium <?= $statusBadge[$po['status']] ?>"><?= ucfirst($po['status']) ?></span></td>
           <td class="px-4 py-3 text-slate-500"><?= e(date('d M Y', strtotime($po['created_at']))) ?></td>
         </tr>

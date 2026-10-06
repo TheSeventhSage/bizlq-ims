@@ -63,7 +63,7 @@ if ($mode === 'create') {
             Database::query(
                 "INSERT INTO products (tenant_id, category_id, name, cost_price, selling_price, unit, reorder_level)
                  VALUES (?, ?, ?, ?, ?, 'pieces', ?)",
-                [$tid, $cid, $name, 100, 150, $reorder]
+                [$tid, $cid, $name, 10000, 15000, $reorder]   // kobo: cost 100.00, price 150.00
             );
             $pid = (int)Database::lastInsertId();
             Database::query('INSERT INTO inventory (tenant_id, product_id, quantity) VALUES (?, ?, ?)', [$tid, $pid, $qty]);

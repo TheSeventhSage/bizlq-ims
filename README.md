@@ -146,8 +146,8 @@ Last audited 2026-10-05 by reading the code; the test suites were not re-run for
 | Cash-up (FR-CASH) | Built | Tenant-wide scope until per-location sales |
 | Analytics (FR-ANALYTICS) | Partial | No demand forecasting or hourly patterns; not per-location |
 | Audit, notifications (FR-AUDIT, FR-NOTIF) | Partial | No `updated_by`; email is the only channel |
-| REST API (FR-API) | Partial | Read-only, 4 resources, no rate limit |
-| Production polish (NFR) | Partial | No CI; money is DECIMAL with float math, not integer minor units; CSP still allows `unsafe-inline` |
+| REST API (FR-API) | Partial | Read-only, 4 resources, 120 requests a minute per token |
+| Production polish (NFR) | Partial | CI and integer-kobo money done; CSP still allows `unsafe-inline` and `unsafe-eval` |
 | Post-Enterprise backlog | Mostly built | Not built: G1 global user stamp, G2 location tracking, H2 service items, H3 extra taxes |
 | UI revamp | In progress | Design system, shell and dashboard done; most pages not yet restyled |
 
@@ -265,7 +265,7 @@ ims/
 
 `database/tests/integrity_scenarios.php` is the core regression gate (ledger/stock invariants) - run
 it after any change touching stock, sales, or money. See **[`docs/TESTING.md`](docs/TESTING.md)** for
-the full gate matrix (12 self-cleaning suites, each creates and tears down its own disposable test
+the full gate matrix (13 self-cleaning suites, each creates and tears down its own disposable test
 tenant). Run them against a local or staging database, never production: a crashed run can leave
 test tenants behind, and the billing and reliability suites exercise plan-granting paths.
 

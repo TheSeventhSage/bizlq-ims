@@ -58,7 +58,7 @@ ob_start(); ?>
       </div>
       <div class="mt-4 flex items-end justify-between">
         <div><p class="text-xs text-slate-400">On hand</p><p class="text-lg font-bold text-slate-900"><?= number_format($loc['total_qty'], 0) ?></p></div>
-        <div class="text-right"><p class="text-xs text-slate-400">Value</p><p class="text-sm font-semibold text-slate-700"><?= CURRENCY_SYMBOL ?><?= number_format($loc['total_value'], 2) ?></p></div>
+        <div class="text-right"><p class="text-xs text-slate-400">Value</p><p class="text-sm font-semibold text-slate-700"><?= CURRENCY_SYMBOL ?><?= Money::format((int)$loc['total_value']) ?></p></div>
       </div>
       <?php if ((int)$loc['is_main'] === 0): ?>
       <div x-show="editing===<?= $loc['id'] ?>" x-cloak class="mt-4 pt-4 border-t border-slate-100">

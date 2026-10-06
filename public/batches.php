@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_b
     $code  = Sanitize::string($_POST['code'] ?? '', 80);
     $exp   = Sanitize::date($_POST['expiry_date'] ?? '') ?: null;
     $qty   = Sanitize::decimal($_POST['quantity'] ?? 0);
-    $cost  = Sanitize::decimal($_POST['unit_cost'] ?? 0);
+    $cost  = Sanitize::money($_POST['unit_cost'] ?? 0);
     $product = ProductModel::find($pid);
 
     if (!$product) {

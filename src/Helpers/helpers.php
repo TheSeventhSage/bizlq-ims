@@ -226,6 +226,11 @@ class Sanitize
     {
         return round((float)$v, 2);
     }
+    /** A naira amount typed by a person (form field, CSV) -> integer kobo. Quantities use decimal(). */
+    public static function money(mixed $v): int
+    {
+        return Money::parse($v);
+    }
     public static function int(mixed $v): int
     {
         return (int)$v;
@@ -261,11 +266,11 @@ function jsonResponse(array $data, int $code = 200): never
 }
 
 /**
- * Format currency.
+ * Format currency. Takes integer KOBO (every amount in the app is kobo, see Money).
  */
-function money(float $v): string
+function money(int $kobo): string
 {
-    return CURRENCY_SYMBOL . number_format($v, 2);
+    return CURRENCY_SYMBOL . Money::format($kobo);
 }
 
 /**

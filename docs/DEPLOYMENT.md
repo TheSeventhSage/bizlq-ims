@@ -111,7 +111,7 @@ operates in a different timezone (it affects `date()`/`sale_date` defaults throu
 2. Apply every migration in order (there's a real runner - don't hand-run the `.sql` files):
    ```
    php database/migrate.php
-   php database/migrate.php --status   # confirm all 23 read [applied]
+   php database/migrate.php --status   # confirm all 25 read [applied]
    ```
 
 ## 6. File permissions
@@ -182,6 +182,24 @@ Store backup copies off-server too (object storage / another host) - see `docs/B
 3. If any Tailwind/token changes landed: `npm run build:css` and deploy the regenerated
    `public/assets/vendor/app.css`.
 4. Re-run the go-live verification steps above (at minimum `/health.php` + the integrity gate).
+
+### Upgrading an existing database across migration 024 (money becomes integer kobo)
+
+This is the one release that rewrites data, so do it deliberately, once, on each database that
+already holds sales:
+
+1. Put the site in maintenance (or do it out of hours) and **take a backup** (see `BACKUP-DR.md`).
+2. `php database/tools/money_totals.php --out=before.json`
+3. `php database/migrate.php --confirm-backup`. Without that flag the migration refuses to touch a
+   database that holds money. It converts column by column, verifies each before renaming it, and
+   keeps the old naira values in nullable `*_legacy_naira` columns.
+4. `php database/tools/money_totals.php --out=after.json`, then
+   `php database/tools/money_totals.php --compare=before.json,after.json` must print `0 differences`.
+   (On Windows pass full `C:/...` paths.)
+5. Deploy the new code **at the same time**: old code cannot read the new columns and new code
+   cannot read the old ones.
+6. Rollback: restore the backup. The `*_legacy_naira` columns are removed only by a later migration,
+   after you have signed off the comparison.
 
 ## 10. Troubleshooting a fresh deploy
 

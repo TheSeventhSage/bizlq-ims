@@ -14,7 +14,7 @@
  */
 class ReturnModel
 {
-    private const EPS = 0.005;
+    private const EPS = 0.005; // quantity tolerance (units, not money)
 
     /** How much of a sale line has already been returned. */
     public static function returnedQty(int $saleItemId, ?int $tenantId = null): float
@@ -34,10 +34,10 @@ class ReturnModel
         foreach ($lines as &$l) {
             $l['returned_qty']   = self::returnedQty((int)$l['id'], $tenantId);
             $l['returnable_qty'] = round((float)$l['quantity'] - $l['returned_qty'], 2);
-            // Net unit price actually charged (i.e. after any discount on the original line).
+            // Net unit price actually charged (i.e. after any discount on the original line), kobo.
             $l['net_unit_price'] = (float)$l['quantity'] > 0
-                ? round((float)$l['line_revenue'] / (float)$l['quantity'], 4)
-                : 0.0;
+                ? Money::perUnit((int)$l['line_revenue'], (float)$l['quantity'])
+                : 0;
         }
         return $lines;
     }
@@ -89,19 +89,20 @@ class ReturnModel
                 return ['success' => false, 'error' => "Cannot return {$qty} - only {$returnable} of that line remains returnable."];
             }
 
-            // Refund the NET price actually charged (pro-rata of any discount), plus its tax.
-            $netUnit  = (float)$si['quantity'] > 0 ? (float)$si['line_revenue'] / (float)$si['quantity'] : 0.0;
-            $lineNet  = round($qty * $netUnit, 2);
+            // Refund the NET price actually charged (pro-rata of any discount), plus its tax. Both the
+            // refund and the cost restored are the returned share of the ORIGINAL line, so returning
+            // the whole line reverses its revenue and cost to the kobo.
+            $lineNet  = Money::ratio((int)$si['line_revenue'], $qty, (float)$si['quantity']);
             $taxRate  = (float)$si['tax_rate'];
-            $lineTax  = round($lineNet * $taxRate / 100, 2);
-            $unitCost = (float)$si['unit_cost'];   // post-FIFO actual cost of the original line
-            $lineCogs = round($qty * $unitCost, 2);
+            $lineTax  = Money::pct($lineNet, $taxRate);
+            $unitCost = (int)$si['unit_cost'];     // post-FIFO actual cost of the original line
+            $lineCogs = Money::ratio((int)$si['line_cogs'], $qty, (float)$si['quantity']);
 
             $prepared[] = [
                 'sale_item_id' => (int)$si['id'],
                 'product_id'   => (int)$si['product_id'],
                 'quantity'     => $qty,
-                'unit_price'   => (float)$si['unit_price'],
+                'unit_price'   => (int)$si['unit_price'],
                 'unit_cost'    => $unitCost,
                 'line_net'     => $lineNet,
                 'tax_rate'     => $taxRate,
@@ -111,10 +112,10 @@ class ReturnModel
         }
         if (!$prepared) return ['success' => false, 'error' => 'Select at least one line (with a quantity) to return.'];
 
-        $refundNet   = round(array_sum(array_column($prepared, 'line_net')), 2);
-        $refundTax   = round(array_sum(array_column($prepared, 'tax_amount')), 2);
-        $refundGross = round($refundNet + $refundTax, 2);
-        $cogsBack    = round(array_sum(array_column($prepared, 'line_cogs')), 2);
+        $refundNet   = array_sum(array_column($prepared, 'line_net'));
+        $refundTax   = array_sum(array_column($prepared, 'tax_amount'));
+        $refundGross = $refundNet + $refundTax;
+        $cogsBack    = array_sum(array_column($prepared, 'line_cogs'));
 
         $useFifo = class_exists('Tier') && Tier::feature('purchasing');
 

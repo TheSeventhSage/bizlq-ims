@@ -10,7 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (in_array($postAction, ['create', 'update'])) {
         $cat    = Sanitize::string($_POST['category'] ?? '', 50);
-        $amount = Sanitize::decimal($_POST['amount'] ?? 0);
+        $amount = Sanitize::money($_POST['amount'] ?? 0);
         $date   = Sanitize::date($_POST['expense_date'] ?? date('Y-m-d')) ?? date('Y-m-d');
         $desc   = Sanitize::string($_POST['description'] ?? '');
 
@@ -89,7 +89,7 @@ ob_start(); ?>
       <div>
         <label class="block text-xs font-medium text-slate-700 mb-1">Amount (<?= CURRENCY_SYMBOL ?>) *</label>
         <input type="number" name="amount" step="0.01" min="0.01" required
-               value="<?= $editExp['amount'] ?? '' ?>"
+               value="<?= isset($editExp['amount']) ? Money::input((int)$editExp['amount']) : '' ?>"
                class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
       </div>
       <div>

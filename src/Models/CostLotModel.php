@@ -10,7 +10,7 @@
 class CostLotModel
 {
     /** Record a received lot. */
-    public static function addLot(int $productId, float $unitCost, float $qty, ?int $grnLineId, ?int $tenantId = null): int
+    public static function addLot(int $productId, int $unitCost, float $qty, ?int $grnLineId, ?int $tenantId = null): int
     {
         $tenantId ??= Tenant::id();
         Database::query(
@@ -24,13 +24,14 @@ class CostLotModel
     /**
      * Consume $qty of a product FIFO, returning the total cost. Must run inside the sale's
      * transaction - it row-locks the lots (FOR UPDATE). Any quantity beyond available lots is
-     * costed at $fallbackCost (e.g. stock that pre-dates purchasing) and creates no allocation.
+     * costed at $fallbackCost (kobo per unit; e.g. stock that pre-dates purchasing) and creates no
+     * allocation. Returns the total cost in kobo.
      */
-    public static function consumeFifo(int $saleId, int $saleItemId, int $productId, float $qty, float $fallbackCost, ?int $tenantId = null): float
+    public static function consumeFifo(int $saleId, int $saleItemId, int $productId, float $qty, int $fallbackCost, ?int $tenantId = null): int
     {
         $tenantId ??= Tenant::id();
         $remaining = $qty;
-        $totalCost = 0.0;
+        $totalCost = 0;
 
         $lots = Database::fetchAll(
             'SELECT id, unit_cost, quantity_remaining FROM cost_lots
@@ -42,7 +43,7 @@ class CostLotModel
         foreach ($lots as $lot) {
             if ($remaining <= 0.0000001) break;
             $take = min($remaining, (float)$lot['quantity_remaining']);
-            $totalCost += round($take * (float)$lot['unit_cost'], 2);
+            $totalCost += Money::mulQty((int)$lot['unit_cost'], $take);
             Database::query(
                 'UPDATE cost_lots SET quantity_remaining = quantity_remaining - ? WHERE id = ?',
                 [$take, $lot['id']]
@@ -57,9 +58,9 @@ class CostLotModel
 
         // Shortfall (no lot available) falls back to the product's static cost.
         if ($remaining > 0.0000001) {
-            $totalCost += round($remaining * $fallbackCost, 2);
+            $totalCost += Money::mulQty($fallbackCost, $remaining);
         }
-        return round($totalCost, 2);
+        return $totalCost;
     }
 
     /** Restore the lots a sale consumed (on void), then clear its allocations. */
@@ -80,11 +81,11 @@ class CostLotModel
     }
 
     /** Total on-hand stock value from remaining lots (for reporting). */
-    public static function onHandValue(?int $tenantId = null): float
+    public static function onHandValue(?int $tenantId = null): int
     {
         $tenantId ??= Tenant::id();
-        return (float)Database::fetchValue(
-            'SELECT COALESCE(SUM(quantity_remaining * unit_cost), 0) FROM cost_lots WHERE tenant_id = ?',
+        return (int)Database::fetchValue(
+            'SELECT COALESCE(SUM(ROUND(quantity_remaining * unit_cost)), 0) FROM cost_lots WHERE tenant_id = ?',
             [$tenantId]
         );
     }

@@ -19,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'save_settings') {
         Permission::require('settings.manage');
         $mode = ($_POST['operating_mode'] ?? 'daily') === 'continuous' && Tier::isEnterprise() ? 'continuous' : 'daily';
-        $threshold = max(0, Sanitize::decimal($_POST['cash_variance_threshold'] ?? 0));
+        $threshold = max(0, Sanitize::money($_POST['cash_variance_threshold'] ?? 0));
         $lock = Sanitize::date($_POST['period_lock_date'] ?? '') ?: null;
         $prev = Database::fetchOne('SELECT operating_mode, cash_variance_threshold, period_lock_date FROM tenants WHERE id = ?', [Tenant::id()]);
         Database::query(
@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'count') {
-        [$ok, $e] = CashUpModel::recordCount((int)($_POST['id'] ?? 0), Sanitize::decimal($_POST['counted_cash'] ?? 0), Sanitize::string($_POST['note'] ?? '', 500));
+        [$ok, $e] = CashUpModel::recordCount((int)($_POST['id'] ?? 0), Sanitize::money($_POST['counted_cash'] ?? 0), Sanitize::string($_POST['note'] ?? '', 500));
         $ok ? Flash::success('Count recorded.') : Flash::error($e);
         redirect('cash_up.php?date=' . $date);
     }
@@ -64,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $tenant   = Database::fetchOne('SELECT operating_mode, period_lock_date, cash_variance_threshold FROM tenants WHERE id = ?', [Tenant::id()]);
 $continuous = ($tenant['operating_mode'] ?? 'daily') === 'continuous';
-$threshold  = (float)($tenant['cash_variance_threshold'] ?? 0);
+$threshold  = (int)($tenant['cash_variance_threshold'] ?? 0);
 $breakdown  = CashUpModel::expectedCash($date);
 $existing   = Database::fetchOne(
     'SELECT * FROM cash_ups WHERE tenant_id = ? AND business_date = ? ORDER BY id',
@@ -104,7 +104,7 @@ ob_start(); ?>
       </div>
       <div class="grid sm:grid-cols-2 gap-3">
         <div><label class="block text-xs font-medium text-slate-600 mb-1">Variance approval threshold (₦)</label>
-          <input type="number" name="cash_variance_threshold" step="0.01" min="0" value="<?= $threshold ?>" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm text-right">
+          <input type="number" name="cash_variance_threshold" step="0.01" min="0" value="<?= Money::input($threshold) ?>" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm text-right">
           <p class="text-xs text-slate-400 mt-1">A variance beyond this needs manager approval.</p></div>
         <div><label class="block text-xs font-medium text-slate-600 mb-1">Period lock date <span class="text-slate-400 font-normal">(continuous)</span></label>
           <input type="date" name="period_lock_date" value="<?= e($tenant['period_lock_date'] ?? '') ?>" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
@@ -152,7 +152,7 @@ ob_start(); ?>
       <div class="grid sm:grid-cols-3 gap-3 text-sm mb-3">
         <div><div class="text-xs text-slate-500">Expected</div><div class="font-semibold"><?= money($cu['expected_cash']) ?></div></div>
         <div><div class="text-xs text-slate-500">Counted</div><div class="font-semibold"><?= money($cu['counted_cash']) ?></div></div>
-        <div><div class="text-xs text-slate-500">Variance</div><div class="font-bold <?= abs((float)$cu['variance']) < 0.005 ? 'text-slate-900' : ((float)$cu['variance'] < 0 ? 'text-red-600' : 'text-amber-600') ?>"><?= (float)$cu['variance'] > 0 ? '+' : '' ?><?= money($cu['variance']) ?></div></div>
+        <div><div class="text-xs text-slate-500">Variance</div><div class="font-bold <?= (int)$cu['variance'] === 0 ? 'text-slate-900' : ((float)$cu['variance'] < 0 ? 'text-red-600' : 'text-amber-600') ?>"><?= (float)$cu['variance'] > 0 ? '+' : '' ?><?= money($cu['variance']) ?></div></div>
       </div>
       <?php if ($cu['status'] === 'counted'): ?>
         <?php if ($needsApproval && !$canApprove): ?>
@@ -212,7 +212,7 @@ ob_start(); ?>
           <td class="px-4 py-3 text-slate-600"><?= e($h['shift']) ?></td>
           <td class="px-4 py-3 text-right"><?= money($h['expected_cash']) ?></td>
           <td class="px-4 py-3 text-right"><?= $h['status'] === 'open' ? '-' : money($h['counted_cash']) ?></td>
-          <td class="px-4 py-3 text-right <?= abs((float)$h['variance']) < 0.005 ? 'text-slate-500' : ((float)$h['variance'] < 0 ? 'text-red-600' : 'text-amber-600') ?>"><?= $h['status'] === 'open' ? '-' : ((float)$h['variance'] > 0 ? '+' : '') . money($h['variance']) ?></td>
+          <td class="px-4 py-3 text-right <?= (int)$h['variance'] === 0 ? 'text-slate-500' : ((float)$h['variance'] < 0 ? 'text-red-600' : 'text-amber-600') ?>"><?= $h['status'] === 'open' ? '-' : ((float)$h['variance'] > 0 ? '+' : '') . money($h['variance']) ?></td>
           <td class="px-4 py-3"><?= cashUpBadge($h['status']) ?></td>
         </tr>
         <?php endforeach; endif; ?>

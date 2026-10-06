@@ -60,7 +60,7 @@ class ReorderModel
                 'avg_daily'     => $avgDaily,
                 'days_left'     => $daysLeft,
                 'suggested_qty' => $suggested,
-                'cost_price'    => (float)$r['cost_price'],
+                'cost_price'    => (int)$r['cost_price'],
                 'supplier_id'   => $supplierId,
                 'supplier_name' => $supplierName,
                 'reason'        => $belowReorder ? 'At/below reorder level' : "~{$daysLeft}d of stock left",

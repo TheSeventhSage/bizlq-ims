@@ -118,15 +118,15 @@ class LocationModel
     {
         $tenantId ??= Tenant::id();
         $totalQty = (float)Database::fetchValue('SELECT COALESCE(SUM(quantity),0) FROM inventory WHERE tenant_id = ?', [$tenantId]);
-        $totalVal = (float)Database::fetchValue(
-            'SELECT COALESCE(SUM(i.quantity * p.cost_price),0) FROM inventory i JOIN products p ON p.id = i.product_id WHERE i.tenant_id = ?',
+        $totalVal = (int)Database::fetchValue(
+            'SELECT COALESCE(SUM(ROUND(i.quantity * p.cost_price)),0) FROM inventory i JOIN products p ON p.id = i.product_id WHERE i.tenant_id = ?',
             [$tenantId]
         );
         // Non-main aggregates per location.
         $nm = Database::fetchAll(
             "SELECT sbl.location_id,
                     COALESCE(SUM(sbl.quantity),0) AS qty,
-                    COALESCE(SUM(sbl.quantity * p.cost_price),0) AS val
+                    COALESCE(SUM(ROUND(sbl.quantity * p.cost_price)),0) AS val
              FROM stock_by_location sbl JOIN products p ON p.id = sbl.product_id
              JOIN locations l ON l.id = sbl.location_id
              WHERE sbl.tenant_id = ? AND l.is_main = 0
@@ -135,15 +135,15 @@ class LocationModel
         );
         $byLoc = [];
         $sumNmQty = 0; $sumNmVal = 0;
-        foreach ($nm as $r) { $byLoc[(int)$r['location_id']] = ['qty' => (float)$r['qty'], 'val' => (float)$r['val']]; $sumNmQty += (float)$r['qty']; $sumNmVal += (float)$r['val']; }
+        foreach ($nm as $r) { $byLoc[(int)$r['location_id']] = ['qty' => (float)$r['qty'], 'val' => (int)$r['val']]; $sumNmQty += (float)$r['qty']; $sumNmVal += (int)$r['val']; }
 
         $rows = [];
         foreach (self::all($tenantId) as $loc) {
             if ((int)$loc['is_main'] === 1) {
-                $rows[] = $loc + ['total_qty' => round($totalQty - $sumNmQty, 2), 'total_value' => round($totalVal - $sumNmVal, 2)];
+                $rows[] = $loc + ['total_qty' => round($totalQty - $sumNmQty, 2), 'total_value' => $totalVal - $sumNmVal];
             } else {
                 $a = $byLoc[(int)$loc['id']] ?? ['qty' => 0, 'val' => 0];
-                $rows[] = $loc + ['total_qty' => round($a['qty'], 2), 'total_value' => round($a['val'], 2)];
+                $rows[] = $loc + ['total_qty' => round($a['qty'], 2), 'total_value' => $a['val']];
             }
         }
         return $rows;

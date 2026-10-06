@@ -118,12 +118,15 @@ class SaleModel
 
     /**
      * Create a sale with line items.
-     * $items = [['product_id'=>, 'quantity'=>, 'unit_price'=>], ...]
+     * $items = [['product_id'=>, 'quantity'=>, 'unit_price'=>], ...]   (unit_price in KOBO; quantity decimal)
      * $opts  = optional Enterprise extras:
      *            ['customer_id'=>int, 'credit'=>bool, 'due_date'=>?string,   (FR-CUST)
-     *             'order_discount'=>float]                                    (FR-TAX-04)
-     *          Line-level discounts ride on each $item as 'discount'.
+     *             'order_discount'=>int kobo]                                 (FR-TAX-04)
+     *          Line-level discounts ride on each $item as 'discount' (kobo).
      *          Empty for SMB / anonymous cash sales - the path below is then byte-identical (INV-1).
+     *
+     * ALL MONEY IS INTEGER KOBO (Money). Every product of money and a quantity or a rate is
+     * rounded exactly once, half away from zero, so a sale's totals are the exact sum of its lines.
      *
      * MONEY MODEL (FR-TAX-03): `revenue` is NET - after discount, excluding tax. VAT is collected
      * for the tax authority, so it is never revenue. `gross_total` (= revenue + tax) is what the
@@ -167,7 +170,7 @@ class SaleModel
             $totalCogs      = 0;
             $totalDiscount  = 0;
             $totalTax       = 0;
-            $listSubtotal   = 0; // Σ qty × price, before any discount
+            $listSubtotal   = 0; // sum of qty x price, before any discount
 
             // Validate stock and price each line at list, capturing any line discount.
             foreach ($items as &$item) {
@@ -190,32 +193,33 @@ class SaleModel
                     );
                 }
 
-                $item['unit_cost']  = $product['cost_price'];              // always per BASE unit
-                $item['unit_price'] = $item['unit_price'] ?? $product['selling_price'];
+                $item['unit_cost']  = (int)$product['cost_price'];         // kobo, always per BASE unit
+                $item['unit_price'] = isset($item['unit_price']) ? (int)$item['unit_price'] : (int)$product['selling_price'];
                 // Money comes from what was typed (exact); stock comes from the base conversion.
-                // Deriving list_total from uomQty × price avoids any per-unit rounding drift.
-                $item['list_total'] = round($uomQty * (float)$item['unit_price'], 2);
+                // Deriving list_total from uomQty x price avoids any per-unit rounding drift.
+                $item['list_total'] = Money::mulQty($item['unit_price'], $uomQty);
 
                 $item['uom_id']       = $uomId;
                 $item['uom_factor']   = $factor;
                 $item['uom_quantity'] = $uomId ? $uomQty : null;
                 $item['quantity']     = $baseQty;   // BASE from here on - the one stock unit
                 if ($uomId) {
-                    // Re-express the price per base unit so `quantity × unit_price == line_revenue`
-                    // still holds for every downstream reader. Only touched when a UoM is in play.
-                    $item['unit_price'] = $baseQty > 0 ? round($item['list_total'] / $baseQty, 2) : 0;
+                    // Re-express the price per base unit so `quantity x unit_price == line_revenue`
+                    // still holds (to the kobo) for every downstream reader. Only touched when a
+                    // UoM is in play.
+                    $item['unit_price'] = $baseQty > 0 ? Money::perUnit($item['list_total'], $baseQty) : 0;
                 }
 
                 // FR-TAX-04: a line discount can never exceed the line itself.
-                $item['discount_amount'] = min(max(round((float)($item['discount'] ?? 0), 2), 0), $item['list_total']);
-                $item['line_cogs']  = round($baseQty * (float)$item['unit_cost'], 2);
+                $item['discount_amount'] = min(max((int)($item['discount'] ?? 0), 0), $item['list_total']);
+                $item['line_cogs']  = Money::mulQty($item['unit_cost'], $baseQty);
                 $listSubtotal += $item['list_total'];
             }
             unset($item);
 
             // FR-TAX-04: an order-level discount is allocated across the lines pro-rata to what
             // each still owes after its own line discount, so it lands BEFORE tax is computed.
-            $orderDiscount = max(round((float)($opts['order_discount'] ?? 0), 2), 0);
+            $orderDiscount = max((int)($opts['order_discount'] ?? 0), 0);
             if ($orderDiscount > 0) {
                 $afterLine = array_sum(array_map(fn($i) => $i['list_total'] - $i['discount_amount'], $items));
                 $orderDiscount = min($orderDiscount, $afterLine);
@@ -225,11 +229,11 @@ class SaleModel
                         $base = $item['list_total'] - $item['discount_amount'];
                         // Give the last line the rounding remainder so the allocation sums exactly.
                         $share = $idx === $last
-                            ? round($orderDiscount - $allocated, 2)
-                            : round($orderDiscount * ($base / $afterLine), 2);
+                            ? $orderDiscount - $allocated
+                            : Money::ratio($orderDiscount, $base, $afterLine);
                         $share = min($share, $base);
-                        $item['discount_amount'] = round($item['discount_amount'] + $share, 2);
-                        $allocated = round($allocated + $share, 2);
+                        $item['discount_amount'] += $share;
+                        $allocated += $share;
                     }
                     unset($item);
                 }
@@ -237,10 +241,10 @@ class SaleModel
 
             // Net, tax and gross per line (FR-TAX-03). rateForProduct() returns 0 for SMB.
             foreach ($items as &$item) {
-                $item['line_revenue']      = round($item['list_total'] - $item['discount_amount'], 2);
+                $item['line_revenue']      = $item['list_total'] - $item['discount_amount'];
                 $item['tax_rate']          = TaxModel::rateForProduct((int)$item['product_id'], $tenantId);
-                $item['tax_amount']        = round($item['line_revenue'] * $item['tax_rate'] / 100, 2);
-                $item['line_gross_profit'] = round($item['line_revenue'] - $item['line_cogs'], 2);
+                $item['tax_amount']        = Money::pct($item['line_revenue'], $item['tax_rate']);
+                $item['line_gross_profit'] = $item['line_revenue'] - $item['line_cogs'];
                 $totalRevenue  += $item['line_revenue'];
                 $totalCogs     += $item['line_cogs'];
                 $totalDiscount += $item['discount_amount'];
@@ -248,12 +252,8 @@ class SaleModel
             }
             unset($item);
 
-            $totalRevenue  = round($totalRevenue, 2);
-            $totalCogs     = round($totalCogs, 2);
-            $totalDiscount = round($totalDiscount, 2);
-            $totalTax      = round($totalTax, 2);
-            $grossTotal    = round($totalRevenue + $totalTax, 2);
-            $grossProfit   = round($totalRevenue - $totalCogs, 2);
+            $grossTotal  = $totalRevenue + $totalTax;
+            $grossProfit = $totalRevenue - $totalCogs;
 
             // Insert sale header. created_by (D2) is the logged-in operator, exactly the same
             // $_SESSION['user_id'] ?? null stamp already used by PurchaseOrderModel/TransferModel/
@@ -305,12 +305,12 @@ class SaleModel
                     // cost for any quantity that pre-dates purchasing). Rewrite the line.
                     $lineCogs = CostLotModel::consumeFifo(
                         $saleId, $saleItemId, (int)$item['product_id'],
-                        (float)$item['quantity'], (float)$item['unit_cost'], $tenantId
+                        (float)$item['quantity'], (int)$item['unit_cost'], $tenantId
                     );
-                    $unitCost = $item['quantity'] > 0 ? round($lineCogs / $item['quantity'], 2) : 0;
+                    $unitCost = $item['quantity'] > 0 ? Money::perUnit($lineCogs, $item['quantity']) : 0;
                     Database::query(
                         'UPDATE sale_items SET unit_cost=?, line_cogs=?, line_gross_profit=? WHERE id=?',
-                        [$unitCost, $lineCogs, round($item['line_revenue'] - $lineCogs, 2), $saleItemId]
+                        [$unitCost, $lineCogs, $item['line_revenue'] - $lineCogs, $saleItemId]
                     );
                     $actualCogs += $lineCogs;
                 } else {
@@ -319,11 +319,11 @@ class SaleModel
             }
 
             // Final COGS: FIFO-derived for Enterprise, static for SMB (identical to $totalCogs).
-            $finalCogs = round($actualCogs, 2);
-            if ($useFifo && abs($finalCogs - $totalCogs) > 0.001) {
+            $finalCogs = $actualCogs;
+            if ($useFifo && $finalCogs !== $totalCogs) {
                 Database::query(
                     'UPDATE sales SET cogs=?, gross_profit=? WHERE id=? AND tenant_id=?',
-                    [$finalCogs, round($totalRevenue - $finalCogs, 2), $saleId, $tenantId]
+                    [$finalCogs, $totalRevenue - $finalCogs, $saleId, $tenantId]
                 );
             }
 
@@ -414,12 +414,12 @@ class SaleModel
             Database::query(
                 'INSERT INTO financial_ledger (tenant_id, type, amount, reference_id, reference_type, ledger_date, description)
                  VALUES (?,"revenue",?,?,"sale",?,?)',
-                [$tenantId, -(float)$sale['revenue'], $saleId, $sale['sale_date'], "Reversal (void) of Sale #{$saleId}"]
+                [$tenantId, -(int)$sale['revenue'], $saleId, $sale['sale_date'], "Reversal (void) of Sale #{$saleId}"]
             );
             Database::query(
                 'INSERT INTO financial_ledger (tenant_id, type, amount, reference_id, reference_type, ledger_date, description)
                  VALUES (?,"cogs",?,?,"sale",?,?)',
-                [$tenantId, -(float)$sale['cogs'], $saleId, $sale['sale_date'], "Reversal (void) of Sale #{$saleId}"]
+                [$tenantId, -(int)$sale['cogs'], $saleId, $sale['sale_date'], "Reversal (void) of Sale #{$saleId}"]
             );
             Database::commit();
             return ['success' => true];
@@ -430,19 +430,19 @@ class SaleModel
         }
     }
 
-    public static function todayRevenue(?int $tenantId = null): float
+    public static function todayRevenue(?int $tenantId = null): int
     {
         $tenantId ??= Tenant::id();
-        return (float)Database::fetchValue(
+        return (int)Database::fetchValue(
             "SELECT COALESCE(SUM(revenue),0) FROM sales WHERE sale_date=? AND status='completed' AND tenant_id=?",
             [date('Y-m-d'), $tenantId]
         );
     }
 
-    public static function todayGrossProfit(?int $tenantId = null): float
+    public static function todayGrossProfit(?int $tenantId = null): int
     {
         $tenantId ??= Tenant::id();
-        return (float)Database::fetchValue(
+        return (int)Database::fetchValue(
             "SELECT COALESCE(SUM(gross_profit),0) FROM sales WHERE sale_date=? AND status='completed' AND tenant_id=?",
             [date('Y-m-d'), $tenantId]
         );

@@ -11,20 +11,18 @@
  */
 class InvoiceModel
 {
-    private const EPS = 0.005;
-
     /** Create an invoice for a credit sale. MUST run inside the sale's transaction. */
-    public static function createForSale(int $saleId, int $customerId, float $total,
+    public static function createForSale(int $saleId, int $customerId, int $total,
                                          string $invoiceDate, ?string $dueDate, ?int $tenantId = null): int
     {
         $tenantId ??= Tenant::id();
         $n = (int)Database::fetchValue('SELECT COUNT(*) FROM invoices WHERE tenant_id = ?', [$tenantId]) + 1;
         $number = 'INV-' . str_pad((string)$n, 6, '0', STR_PAD_LEFT);
-        $status = $total <= self::EPS ? 'paid' : 'unpaid';
+        $status = $total <= 0 ? 'paid' : 'unpaid';
         Database::query(
             'INSERT INTO invoices (tenant_id, customer_id, sale_id, invoice_number, invoice_date, due_date, total, amount_paid, status)
              VALUES (?,?,?,?,?,?,?,0,?)',
-            [$tenantId, $customerId, $saleId, $number, $invoiceDate, $dueDate ?: null, round($total, 2), $status]
+            [$tenantId, $customerId, $saleId, $number, $invoiceDate, $dueDate ?: null, $total, $status]
         );
         return (int)Database::lastInsertId();
     }
@@ -92,7 +90,7 @@ class InvoiceModel
      * no nested transactions, so the transaction boundary lives in the callers, not here.
      * Row-locks the invoice (FOR UPDATE) so concurrent payments can't over-apply. Throws on error.
      */
-    public static function applyPaymentInTransaction(int $invoiceId, float $amount, string $method,
+    public static function applyPaymentInTransaction(int $invoiceId, int $amount, string $method,
                                                      string $reference, string $note,
                                                      string $paidOn, int $tenantId): void
     {
@@ -104,13 +102,13 @@ class InvoiceModel
         if ($inv['status'] === 'void') throw new RuntimeException('This invoice has been voided.');
         if ($inv['status'] === 'paid') throw new RuntimeException('This invoice is already fully paid.');
 
-        $outstanding = round((float)$inv['total'] - (float)$inv['amount_paid'], 2);
-        if ($amount - $outstanding > self::EPS) {
-            throw new RuntimeException('Payment exceeds the outstanding balance of ' . number_format($outstanding, 2) . '.');
+        $outstanding = (int)$inv['total'] - (int)$inv['amount_paid'];
+        if ($amount > $outstanding) {
+            throw new RuntimeException('Payment exceeds the outstanding balance of ' . Money::format($outstanding) . '.');
         }
 
-        $newPaid = round((float)$inv['amount_paid'] + $amount, 2);
-        $status  = $newPaid + self::EPS >= (float)$inv['total'] ? 'paid' : 'partial';
+        $newPaid = (int)$inv['amount_paid'] + $amount;
+        $status  = $newPaid >= (int)$inv['total'] ? 'paid' : 'partial';
         Database::query('UPDATE invoices SET amount_paid = ?, status = ? WHERE id = ? AND tenant_id = ?',
             [$newPaid, $status, $invoiceId, $tenantId]);
         Database::query(
@@ -124,12 +122,11 @@ class InvoiceModel
     /**
      * Record a payment against a single invoice (FR-CUST-04). Returns [ok, errorOrEmpty].
      */
-    public static function recordPayment(int $invoiceId, float $amount, string $method = 'cash',
+    public static function recordPayment(int $invoiceId, int $amount, string $method = 'cash',
                                          string $reference = '', string $note = '',
                                          ?string $paidOn = null, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
-        $amount = round($amount, 2);
         if ($amount <= 0) return [false, 'Payment amount must be greater than zero.'];
         $paidOn = $paidOn ?: date('Y-m-d');
 
@@ -150,12 +147,11 @@ class InvoiceModel
      * The whole allocation is one transaction - it applies in full or not at all.
      * Returns [ok, errorOrAllocatedCount].
      */
-    public static function recordCustomerPayment(int $customerId, float $amount, string $method = 'cash',
+    public static function recordCustomerPayment(int $customerId, int $amount, string $method = 'cash',
                                                  string $reference = '', string $note = '',
                                                  ?string $paidOn = null, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
-        $amount = round($amount, 2);
         if ($amount <= 0) return [false, 'Payment amount must be greater than zero.'];
         $paidOn = $paidOn ?: date('Y-m-d');
 
@@ -178,9 +174,9 @@ class InvoiceModel
      * payment can't exceed what's owed); a credit note instead keeps the remainder as standing
      * credit, so it passes false.
      */
-    public static function allocateInTransaction(int $customerId, float $amount, string $method,
+    public static function allocateInTransaction(int $customerId, int $amount, string $method,
                                                  string $reference, string $note, string $paidOn,
-                                                 int $tenantId, bool $mustApplyAll, float &$leftover = 0): int
+                                                 int $tenantId, bool $mustApplyAll, int &$leftover = 0): int
     {
         $open = Database::fetchAll(
             "SELECT id, (total - amount_paid) AS outstanding FROM invoices
@@ -190,19 +186,19 @@ class InvoiceModel
         );
         if (!$open && $mustApplyAll) throw new RuntimeException('This customer has no open invoices.');
 
-        $remaining = round($amount, 2);
+        $remaining = $amount;
         $applied   = 0;
         foreach ($open as $inv) {
-            if ($remaining <= self::EPS) break;
-            $pay = min($remaining, round((float)$inv['outstanding'], 2));
+            if ($remaining <= 0) break;
+            $pay = min($remaining, (int)$inv['outstanding']);
             if ($pay <= 0) continue;
             self::applyPaymentInTransaction((int)$inv['id'], $pay, $method, $reference, $note, $paidOn, $tenantId);
-            $remaining = round($remaining - $pay, 2);
+            $remaining -= $pay;
             $applied++;
         }
-        if ($mustApplyAll && $remaining > self::EPS) {
-            throw new RuntimeException('Payment of ' . number_format($amount, 2) .
-                ' exceeds total outstanding by ' . number_format($remaining, 2) . '.');
+        if ($mustApplyAll && $remaining > 0) {
+            throw new RuntimeException('Payment of ' . Money::format($amount) .
+                ' exceeds total outstanding by ' . Money::format($remaining) . '.');
         }
         $leftover = $remaining;
         return $applied;
@@ -219,7 +215,7 @@ class InvoiceModel
         $inv = Database::fetchOne('SELECT * FROM invoices WHERE sale_id = ? AND tenant_id = ?', [$saleId, $tenantId]);
         if (!$inv) return [true, '']; // cash sale - nothing to void
         if ($inv['status'] === 'void') return [true, ''];
-        if ((float)$inv['amount_paid'] > self::EPS) {
+        if ((int)$inv['amount_paid'] > 0) {
             return [false, 'This credit sale has recorded payments; issue a return/credit note instead of voiding.'];
         }
         Database::query("UPDATE invoices SET status = 'void' WHERE id = ? AND tenant_id = ?", [$inv['id'], $tenantId]);
@@ -227,10 +223,10 @@ class InvoiceModel
     }
 
     /** Total open receivables across all customers. */
-    public static function totalOutstanding(?int $tenantId = null): float
+    public static function totalOutstanding(?int $tenantId = null): int
     {
         $tenantId ??= Tenant::id();
-        return (float)Database::fetchValue(
+        return (int)Database::fetchValue(
             "SELECT COALESCE(SUM(total - amount_paid),0) FROM invoices
               WHERE tenant_id = ? AND status IN ('unpaid','partial')",
             [$tenantId]

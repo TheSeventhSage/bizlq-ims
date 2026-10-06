@@ -73,39 +73,38 @@ Status key: **todo**, **done**, **partial**. Priority from PROJECT-SCOPE. The or
   database; a green run on GitHub is the final proof and cannot be observed from this session.
 - **Docs:** TESTING.md Sec. 6 note, PROJECT-SCOPE #1 done, PHASE-0 banner.
 
-### 2. #2 Integer kobo - H (own phase, nothing else mixed in)
+### 2. #2 Integer kobo - H - DONE 2026-10-06 (own phase, nothing else mixed in)
 
-- **Scope:** every money column becomes `BIGINT` kobo: about 45 `DECIMAL(12,2)` columns across
-  `products`, `sales`, `sale_items`, `financial_ledger`, `expenses`, `invoices`, `payments`,
-  `po_lines`, `goods_receipts` lines, `cost_lots`, `returns`, `credit_notes`, `customers.credit_limit`,
-  `cash_up_records`, `tenants.cash_variance_threshold`. Quantities and tax rates stay `DECIMAL`.
-  No `round()` on money remains in the models; line totals are computed once, in integers, and
-  allocations (order discount, tax) use largest-remainder so they sum exactly.
-- **Approach:**
-  1. Add `src/Helpers/Money.php`: `Money::toKobo(string|float $naira): int` (parse a decimal string,
-     never multiply a float), `Money::fromKobo(int): string`, `Money::format(int)`, `Money::mulQty(int $kobo, string $qty): int` (half-up on one rounding point), `Money::pct(int, string $rate)`.
-  2. **Verification tool first:** `database/tools/money_totals.php` snapshots, per tenant, every
-     stored total and the recomputed total from lines (sale revenue vs sum of lines, ledger sums,
-     invoice balances, receivables, stock value) into a JSON file. It is run before and after the
-     migration and the two files are diffed (after multiplied by 100). A mismatch aborts the deploy.
-  3. Migration `024_money_kobo.sql`: for each column, `ALTER ... ADD COLUMN x_k BIGINT`, `UPDATE x_k =
-     ROUND(x*100)` using `DECIMAL` arithmetic (exact), verify row counts, then rename columns.
-     Additive first so a failure leaves the original columns intact; the rename step is a second
-     migration `025`. Backup required before running (BACKUP-DR.md).
-  4. Convert models in dependency order: `Money` helper, `ProductModel`, `TaxModel`, `SaleModel`,
-     `CostLotModel`, `FinancialModel`, `InvoiceModel`/`PaymentModel`, `ReturnModel`/`CreditNoteModel`,
-     `PurchaseOrderModel`, `CashUpModel`, analytics, then views (`money()` takes kobo; forms parse
-     with `Money::toKobo`), CSV export, API (API v1 keeps a naira decimal string for compatibility
-     and adds `*_kobo` integers; versioned, documented).
-- **Dependencies:** none, but done before any new money-touching feature.
-- **Risk:** highest of the plan. Every report and every form is affected. Mitigations: additive
-  migration, the before/after totals diff, the gate suites updated to assert integer arithmetic,
-  and a new `money_scenarios.php` gate (rounding vectors, discount allocation sums exactly, tax
-  per line, FIFO line cogs).
-- **Rollback:** restore the pre-migration backup; the additive columns make a partial failure
-  recoverable without a restore.
-- **Exit criterion (from the roadmap):** no float arithmetic on money in `SaleModel` or
-  `FinancialModel`.
+- **What shipped:** every money column (43, across 20 tables) is `BIGINT` kobo. `src/Helpers/Money.php`
+  is the only place money meets a decimal: `parse` (naira text in), `format`/`input` (out),
+  `mulQty`, `pct`, `ratio`, `perUnit` (each rounds once, half away from zero, on scaled integers, no
+  bcmath), `split` (largest remainder). Models, pages, CSV exports and the sales-builder JS (a
+  kobo mirror of the server math, so the preview equals the receipt) were converted. API v1 keeps
+  its naira decimals and adds exact `*_kobo` twins. Subscription payments are stored in kobo too.
+- **Migration (revised from the first draft):** `024_money_kobo.php`, a PHP migration (the runner
+  now accepts `.php`). Per column: add `c__k`, fill with `ROUND(c*100)`, verify the sum and every
+  row, then rename the original to a nullable `c_legacy_naira` and move the new column in. The old
+  values are **kept**, not dropped: a destructive drop is a separate migration to be written after the
+  owner signs off the verification (`026+` numbering below assumes it is added later). It refuses to
+  run on a database with non-zero money without `--confirm-backup`.
+- **Verification actually run (local database, backup taken first):**
+  1. `money_totals.php` before and after: 5 tenants, 245 figures (every column sum plus
+     cross-table reconciliations), **0 differences**.
+  2. `page_snapshot.php` over 66 pages of a seeded Enterprise fixture tenant (fractional quantities,
+     line and order discounts, tax, FIFO across two lots, credit sales, part payments, returns,
+     credit notes, a voided sale, cash-up): only intended differences (form fields show `250000.50`,
+     CSV exports lose the thousands separators and the 4-decimal stock values, inventory total
+     44,505.98 became 44,505.99 because it is now the sum of rounded line values).
+  3. **Replay:** the same fixture re-created through the new integer code produced exactly the same
+     49 aggregate figures as the old float code, so no reported number moves.
+  4. New gate `money_scenarios.php` (39 checks); `returns_tax_scenarios.php` rewritten to state
+     amounts in naira through `N()`/`K()`; all 13 gates green; fresh-database run (the CI path) green.
+- **Bug found on the way and fixed (migration 025):** `categories.name` was unique platform-wide, so
+  two businesses could not both have a category called "Beverages". Now unique per tenant.
+- **Still to do for this item:** run on production with `--confirm-backup` after a backup and a
+  `money_totals.php` before file; later, a migration to drop the `*_legacy_naira` columns.
+- **Known leftovers:** `?ajax=product` on `sales.php` returns kobo and is unused; the plan prices in
+  `config.php` stay naira constants and are multiplied at the payment boundary.
 
 ### 3. #3 CSP nonce - H
 
@@ -142,7 +141,7 @@ Status key: **todo**, **done**, **partial**. Priority from PROJECT-SCOPE. The or
   derived Main must stay non-negative. `stock_movements` gains a nullable `location_id` (NULL means
   Main) so the ledger can be summed per location. Transfers write paired ledger rows
   (`transfer_out` / `transfer_in`, net zero on the product total).
-- **Migration:** `026_location_sales.sql`: `stock_movements.location_id`, `sales.location_id`,
+- **Migration:** `027_location_sales.sql`: `stock_movements.location_id`, `sales.location_id`,
   `cash_up_records.location_id` already exists, opening/closing tables get `location_id`. All
   nullable, backfilled NULL (= Main), so existing data keeps its meaning.
 - **Behaviour:** Enterprise sale page gets a location selector defaulting to the user's assigned
@@ -162,7 +161,7 @@ Status key: **todo**, **done**, **partial**. Priority from PROJECT-SCOPE. The or
   product total, in no location). Receive adds it to the destination. Cancel returns it to the
   source. Because Main is derived, in-transit stock must be excluded from Main's remainder: derived
   Main = total - in transit - Σ non-main. Depends on #4's location-aware ledger.
-- **Migration:** `027_transfer_in_transit.sql`, existing rows backfilled `received`.
+- **Migration:** `028_transfer_in_transit.sql`, existing rows backfilled `received`.
 - **Tests:** totals unchanged through dispatch, receive and cancel; Main does not absorb in-transit
   stock; a transfer cannot be received twice.
 
@@ -171,7 +170,7 @@ Status key: **todo**, **done**, **partial**. Priority from PROJECT-SCOPE. The or
 - `user_locations (user_id, location_id)`; a user with no rows sees all locations (today's
   behaviour). With rows, sale, transfer, count and cash-up pages restrict to those locations.
   Permission keys stay tenant-wide; assignment narrows the data scope, not the action set.
-- **Migration:** `028_user_locations.sql`. **Tests:** `rbac_scenarios.php` extended.
+- **Migration:** `029_user_locations.sql`. **Tests:** `rbac_scenarios.php` extended.
 
 ### 8. #7 2FA (TOTP) - M
 
@@ -179,7 +178,7 @@ Status key: **todo**, **done**, **partial**. Priority from PROJECT-SCOPE. The or
   drift), `users.totp_secret` (encrypted with an app key from config), recovery codes (hashed),
   enrolment page with QR drawn client-side from the otpauth URI, per-role enforcement flag
   `roles.require_2fa`, Owner may always enrol. Super admin separate and out of scope.
-- **Migration:** `029_two_factor.sql`. **Tests:** RFC 6238 vectors, replay of a used code rejected,
+- **Migration:** `030_two_factor.sql`. **Tests:** RFC 6238 vectors, replay of a used code rejected,
   recovery code single use, enforced role cannot reach pages before enrolment.
 
 ### 9. #11 API: rate limit and writes - M
@@ -215,7 +214,7 @@ Not planned for build. #20 is covered by the health endpoint and logs; revisit w
 |---|---|---|
 | 0 Housekeeping | done | docs commit |
 | 1 CI | done (first remote run pending) | ci commit |
-| 2 Kobo | todo | |
+| 2 Kobo | done (production run pending) | kobo commit |
 | 3 CSP | todo | |
 | 4 Denials | todo | |
 | 5 Per-location sales | todo | |

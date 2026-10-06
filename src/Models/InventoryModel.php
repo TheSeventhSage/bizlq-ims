@@ -45,7 +45,7 @@ class InventoryModel
             "SELECT p.id AS product_id, p.name, p.unit, p.cost_price, p.selling_price,
                     p.reorder_level, c.name AS category_name,
                     COALESCE(i.quantity,0) AS quantity,
-                    COALESCE(i.quantity,0) * p.cost_price AS inventory_value,
+                    ROUND(COALESCE(i.quantity,0) * p.cost_price) AS inventory_value,
                     CASE
                       WHEN COALESCE(i.quantity,0) = 0 THEN 'Out of Stock'
                       WHEN COALESCE(i.quantity,0) <= p.reorder_level THEN 'Low'
@@ -70,7 +70,7 @@ class InventoryModel
         return Database::fetchAll(
             "SELECT p.name, p.unit, c.name AS category_name,
                     COALESCE(i.quantity,0) AS quantity, p.cost_price, p.selling_price,
-                    COALESCE(i.quantity,0) * p.cost_price AS inventory_value, p.reorder_level,
+                    ROUND(COALESCE(i.quantity,0) * p.cost_price) AS inventory_value, p.reorder_level,
                     CASE
                       WHEN COALESCE(i.quantity,0) = 0 THEN 'Out of Stock'
                       WHEN COALESCE(i.quantity,0) <= p.reorder_level THEN 'Low'
@@ -85,11 +85,11 @@ class InventoryModel
         );
     }
 
-    public static function totalValue(?int $tenantId = null): float
+    public static function totalValue(?int $tenantId = null): int
     {
         $tenantId ??= Tenant::id();
-        return (float)Database::fetchValue(
-            "SELECT COALESCE(SUM(i.quantity * p.cost_price),0)
+        return (int)Database::fetchValue(
+            "SELECT COALESCE(SUM(ROUND(i.quantity * p.cost_price)),0)
              FROM inventory i
              JOIN products p ON p.id=i.product_id
              WHERE p.is_deleted=0 AND p.tenant_id=?",

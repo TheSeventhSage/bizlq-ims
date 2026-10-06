@@ -18,13 +18,13 @@ class ProductLifecycleModel
              WHERE si.tenant_id=? AND si.product_id=? AND s.status='completed'",
             [$tenantId, $productId]
         );
-        $revenue = (float)Database::fetchValue(
+        $revenue = (int)Database::fetchValue(
             "SELECT COALESCE(SUM(line_revenue),0) FROM sale_items si
              JOIN sales s ON s.id=si.sale_id
              WHERE si.tenant_id=? AND si.product_id=? AND s.status='completed'",
             [$tenantId, $productId]
         );
-        $cogs = (float)Database::fetchValue(
+        $cogs = (int)Database::fetchValue(
             "SELECT COALESCE(SUM(line_cogs),0) FROM sale_items si
              JOIN sales s ON s.id=si.sale_id
              WHERE si.tenant_id=? AND si.product_id=? AND s.status='completed'",

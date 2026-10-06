@@ -29,7 +29,7 @@ ob_start(); ?>
     ['Total Tenants',  number_format($metrics['total_tenants']), ''],
     ['Active Pro',     number_format($metrics['active_pro']),    ''],
     ['Free',           number_format($metrics['free']),          ''],
-    ['Total Revenue',  number_format($metrics['total_revenue'], 2), CURRENCY_SYMBOL],
+    ['Total Revenue',  Money::format($metrics['total_revenue']), CURRENCY_SYMBOL],
     ['Expiring ≤30d',  number_format($metrics['expiring_soon']), ''],
   ];
   foreach ($kpis as [$label, $value, $prefix]): ?>
