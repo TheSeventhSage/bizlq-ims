@@ -60,11 +60,11 @@ backlog is built except G1, G2, H2 and H3.
 | 1 Tier and wizard | Done |
 | 2 RBAC | Done except 2FA, email login and per-location permissions |
 | 3 Purchasing | Done |
-| 4 Multi-location | Partly done: locations, per-location stock, transfers. No in-transit state, sales are not per-location |
+| 4 Multi-location | Partly done: locations, per-location stock, transfers, per-location sales/adjustments/counts/cash-up. No in-transit state; opening/closing tenant-wide |
 | 5 Customers and invoicing | Done (PDF is browser print-to-PDF) |
 | 6 Returns and tax | Done |
 | 7 Units, batches, barcodes | Done |
-| 8 Cash-up | Done (per-location scope pending) |
+| 8 Cash-up | Done (tenant-wide or per location) |
 | 9 Analytics, platform | Mostly done: no demand forecasting, API is read-only and not rate-limited |
 | 10 Polish | Tailwind build, self-hosted Chart.js, async mail, verify sweep, health check, backup docs done. CSP nonce done 2026-10-06, no error tracking |
 | Post-Enterprise backlog | A1, B2, B3, C1-C3, D1, D2, E1, E2, F1, F2, H1 built. C4 probably built. See [POST-ENTERPRISE-BACKLOG.md](POST-ENTERPRISE-BACKLOG.md) |
@@ -78,7 +78,7 @@ Priority: **H** correctness or contract gap, **M** planned feature, **L** later 
 | 1 | Automated CI that runs the gate suite on every push | H | Phase 0.2 | **Done 2026-10-06**: `.github/workflows/gates.yml` (14 gates on fresh MariaDB + CSS freshness). Proven on a fresh local database; first remote run pending |
 | 2 | Money as integer minor units (kobo) | H | NFR-MAINT-03, Phase 0.2 | **Done 2026-10-06** (migration 024, `Money` helper, `money_scenarios.php`). All 43 money columns are BIGINT kobo; the old naira values are kept in nullable `*_legacy_naira` columns until a later migration removes them after sign-off. See [COMPLETION-PLAN.md](COMPLETION-PLAN.md) Sec. 2 item 2 |
 | 3 | ~~CSP nonce refactor, drop `unsafe-inline` and `unsafe-eval`~~ | H | Phase 10 | **Done 2026-10-06** for scripts: per-request nonce, no inline handlers (`assets/js/ui.js` + `data-*`), Alpine CSP build 3.17.4 with components in `assets/js/components.js`, policy sent in every environment. `style-src` keeps `unsafe-inline` on purpose (inline `style=` attributes cannot run code) |
-| 4 | Per-location sales, opening/closing, adjustments (location selector) | M | FR-LOC-04, FR-RECON-07 | Cash-up `location_id` is unused (NULL) |
+| 4 | ~~Per-location sales, adjustments, counts, cash-up~~ | M | FR-LOC-04, FR-RECON-07 | **Done 2026-10-06** (migration 026). Main stays derived; the drift is fixed; per-location ledger sums are tested. Opening/closing stay tenant-wide by design; batches and cost lots are not per location |
 | 5 | Per-location permissions / user-to-location assignment | M | FR-RBAC-06 | Roles are tenant-wide today |
 | 6 | Transfer in-transit state | M | FR-LOC-03 | Transfers are single-step |
 | 7 | 2FA (TOTP), enforceable per role | M | FR-RBAC-03, NFR-SEC-09 | No code |
@@ -87,7 +87,7 @@ Priority: **H** correctness or contract gap, **M** planned feature, **L** later 
 | 10 | `created_by` / `updated_by` on all mutating records (G1) | M | FR-AUDIT-02, backlog G1 | Only sales, expenses, POs, transfers, some others have `created_by`; no `updated_by`. Brainstorm first |
 | 11 | API: write endpoints | M | FR-API-01 | 4 read resources, rate limited at 120 requests a minute per token (this was wrongly listed as missing); scopes exist; no write endpoints |
 | 12 | Demand forecasting, hourly and day-of-week patterns | M | FR-ANALYTICS-03 | Not started |
-| 13 | Per-location analytics | L | FR-ANALYTICS-05 | Depends on #4 |
+| 13 | Per-location analytics | L | FR-ANALYTICS-05 | Unblocked by #4 (`sales.location_id` exists) |
 | 14 | Real PDF invoices (server-side) | L | FR-CUST-05 | Browser print-to-PDF only; decide if acceptable |
 | 15 | Service items (non-stock) | M | Backlog H2 | Documented, deferred |
 | 16 | Purchase, sale and yearly-profit taxes | M | Backlog H3 | Documented, deferred |
@@ -109,8 +109,7 @@ Things that are marked done or documented as fact but do not match the code, or 
    exactly the same 49 aggregate figures as the old float math, so no reported number moved.
 5. ~~CSP hardening was claimed but `bootstrap.php` still allowed `unsafe-inline` and `unsafe-eval`~~ (#3). Done 2026-10-06, verified in headless Chrome.
 6. **PHASE-0-INTEGRITY.md says CI is blocked because the deployment is not a git repo.** It is a git repo now.
-7. **Sale-level `cash-up` and tenant-wide day:** cash-up expected cash is computed tenant-wide.
-   Correct for now; will be wrong the moment per-location sales ship (#4).
+7. ~~Cash-up expected cash is computed tenant-wide, wrong once sales are per location~~ (#4). Fixed: a cash-up can be scoped to a location.
 8. **Business-day `continuous` mode and `period_lock_date`** were added late (migration 018, commit
    `6b9382b`). Confirm every void, return and adjustment path honours the lock, not only voids.
 9. **Super-admin `enterprise_eligible` grant and the wizard commit are the two tier writers.** Re-verify

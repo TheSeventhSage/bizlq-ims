@@ -141,31 +141,32 @@ Status key: **todo**, **done**, **partial**. Priority from PROJECT-SCOPE. The or
 - **Migration:** none. **Test:** extend `rbac_scenarios.php`: a cashier denied `products.manage`
   produces exactly one audit row with the key and no row for an Owner.
 
-### 5. #4 Per-location sales - M
+### 5. #4 Per-location sales - M - DONE 2026-10-06
 
-- **Main Location decision:** **keep Main derived** (total minus the other locations) and make
-  non-main sales explicit. Reason: a stored Main quantity would need a data migration of every
-  tenant's stock and a second source of truth that the integrity monitor must reconcile; the
-  derived figure keeps "sum of locations equals product total" true by construction. The drift is
-  not a flaw in derivation, it is that a sale at a non-main location posted only to the product
-  total, so Main absorbed it. Fix: `InventoryModel::postMovement` and `postCount` take an optional
-  `$locationId`. For a non-main location the `stock_by_location` row is locked and changed with the
-  total (and blocked if it would go negative); for Main (or null) only the total changes, and the
-  derived Main must stay non-negative. `stock_movements` gains a nullable `location_id` (NULL means
-  Main) so the ledger can be summed per location. Transfers write paired ledger rows
-  (`transfer_out` / `transfer_in`, net zero on the product total).
-- **Migration:** `027_location_sales.sql`: `stock_movements.location_id`, `sales.location_id`,
-  `cash_up_records.location_id` already exists, opening/closing tables get `location_id`. All
-  nullable, backfilled NULL (= Main), so existing data keeps its meaning.
-- **Behaviour:** Enterprise sale page gets a location selector defaulting to the user's assigned
-  location (#5) or Main; SMB sees nothing. Cash-up expected cash filters by `sales.location_id`.
-  Day open/close stays tenant-wide for SMB and continuous Enterprise; per-location closing is
-  limited to cycle counts per location in this item.
-- **Tests (`location_scenarios.php`, extended):** sale at non-main reduces that location and the
-  total and leaves Main unchanged; a sale at Main leaves other locations unchanged; for every
-  product, sum of per-location quantities equals the product total, and per-location ledger sum
-  equals per-location quantity (new check in `ledger_probe.php`); void and return restore the same
-  location; oversell guard per location under the concurrency worker.
+- **Main Location decision (as recommended): Main stays derived** (product total less every other
+  location). The drift was never in the derivation; it was that a sale had no location, so it only
+  ever lowered the total and Main absorbed it. Now every stock movement can say where it happened:
+  `InventoryModel::postMovement` / `postCount` take a `$locationId`. A non-main location has its own
+  `stock_by_location` row, locked with the total and unable to go negative; a withdrawal at Main may
+  not exceed Main's remainder; `stock_movements.location_id` records the place (NULL = Main, so SMB
+  and all history keep their meaning). No tenant data was moved and nothing was backfilled.
+- **Migration 026:** `stock_movements.location_id`, a `transfer` movement type, `sales.location_id`.
+  All nullable, additive, idempotent.
+- **What is per location now:** sales (location chosen on the sale screen, default Main, availability
+  and the stock check judged per location), void and return (back to the sale's location), manual
+  adjustments, cycle counts (per location or whole business), transfers (now also write a paired,
+  net-zero ledger entry), cash-up (cash sales and cash refunds of a location; customer receipts stay in
+  the all-locations figure). `LocationModel::stockMatrix` feeds the sale screen in two queries.
+- **Deliberately not per location:** day opening/closing (a tenant concept in the approved
+  BUSINESS-DAY-MODEL), batches/FEFO and FIFO cost lots (tracked per product), and purchase receipts
+  (land at Main; move them with a transfer).
+- **Proof:** `location_scenarios.php` grew from 19 to 60 checks. The sum of the per-location
+  quantities equals the product total after every sale, void, return, adjustment, count and transfer;
+  each location's own ledger sum equals its quantity (`stock_movements` summed by `location_id`);
+  per-location oversell is refused even when the total would cover it; cash-up drawers add up to the
+  tenant-wide figure; an SMB tenant is unaffected. `ledger_probe.php` now also fails on a negative
+  Main. A headless-Chrome run (`location_sale.js`) sold from a store through the real UI and the
+  store's stock dropped, Main's did not.
 
 ### 6. #6 Transfer in-transit - M
 
@@ -174,7 +175,7 @@ Status key: **todo**, **done**, **partial**. Priority from PROJECT-SCOPE. The or
   product total, in no location). Receive adds it to the destination. Cancel returns it to the
   source. Because Main is derived, in-transit stock must be excluded from Main's remainder: derived
   Main = total - in transit - Σ non-main. Depends on #4's location-aware ledger.
-- **Migration:** `028_transfer_in_transit.sql`, existing rows backfilled `received`.
+- **Migration:** `027_transfer_in_transit.sql`, existing rows backfilled `received`.
 - **Tests:** totals unchanged through dispatch, receive and cancel; Main does not absorb in-transit
   stock; a transfer cannot be received twice.
 
@@ -183,7 +184,7 @@ Status key: **todo**, **done**, **partial**. Priority from PROJECT-SCOPE. The or
 - `user_locations (user_id, location_id)`; a user with no rows sees all locations (today's
   behaviour). With rows, sale, transfer, count and cash-up pages restrict to those locations.
   Permission keys stay tenant-wide; assignment narrows the data scope, not the action set.
-- **Migration:** `029_user_locations.sql`. **Tests:** `rbac_scenarios.php` extended.
+- **Migration:** `028_user_locations.sql`. **Tests:** `rbac_scenarios.php` extended.
 
 ### 8. #7 2FA (TOTP) - M
 
@@ -191,7 +192,7 @@ Status key: **todo**, **done**, **partial**. Priority from PROJECT-SCOPE. The or
   drift), `users.totp_secret` (encrypted with an app key from config), recovery codes (hashed),
   enrolment page with QR drawn client-side from the otpauth URI, per-role enforcement flag
   `roles.require_2fa`, Owner may always enrol. Super admin separate and out of scope.
-- **Migration:** `030_two_factor.sql`. **Tests:** RFC 6238 vectors, replay of a used code rejected,
+- **Migration:** `029_two_factor.sql`. **Tests:** RFC 6238 vectors, replay of a used code rejected,
   recovery code single use, enforced role cannot reach pages before enrolment.
 
 ### 9. #11 API: rate limit and writes - M
@@ -230,7 +231,7 @@ Not planned for build. #20 is covered by the health endpoint and logs; revisit w
 | 2 Kobo | done (production run pending) | kobo commit |
 | 3 CSP | done | csp commit |
 | 4 Denials | done | denials commit |
-| 5 Per-location sales | todo | |
+| 5 Per-location sales | done | location-sales commit |
 | 6 In-transit | todo | |
 | 7 User locations | todo | |
 | 8 2FA | todo | |

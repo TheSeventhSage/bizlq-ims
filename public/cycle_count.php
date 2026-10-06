@@ -6,6 +6,12 @@ Auth::require();
 // FR-RECON-09: cycle counts can be recorded any time - they do NOT require an open
 // business day, because the perpetual ledger (not a daily full count) is the source of
 // truth. Counting a subset and posting the deltas is the standard drift-correction path.
+// FR-LOC: an Enterprise tenant with several locations counts one location at a time.
+$countLocs = Tier::feature('locations') ? LocationModel::all(null, true) : [];
+$countLoc  = null;
+$wantLoc   = (int)($_POST['location_id'] ?? $_GET['location'] ?? 0);
+if (count($countLocs) > 1 && $wantLoc && isset(array_column($countLocs, 'name', 'id')[$wantLoc])) $countLoc = $wantLoc;
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     CSRF::require();
     $counts = [];
@@ -19,22 +25,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if (empty($counts)) {
         Flash::error('Enter a counted quantity for at least one product.');
-        redirect('cycle_count.php');
+        redirect('cycle_count.php' . ($countLoc ? '?location=' . $countLoc : ''));
     }
     try {
-        $n = CycleCountModel::record($counts);
+        $n = CycleCountModel::record($counts, null, $countLoc);
         $n > 0
             ? Flash::success("Cycle count recorded - {$n} product" . ($n === 1 ? '' : 's') . " adjusted.")
             : Flash::success('Cycle count recorded - all counted products already matched.');
     } catch (Throwable $e) {
         Flash::error('Cycle count failed. Please try again.');
     }
-    redirect('cycle_count.php');
+    redirect('cycle_count.php' . ($countLoc ? '?location=' . $countLoc : ''));
 }
 
-$products = CycleCountModel::products();
+$products = CycleCountModel::products(null, $countLoc);
 
 ob_start(); ?>
+<?php if (count($countLocs) > 1): ?>
+<form method="GET" class="flex items-end gap-2 mb-4">
+  <div><label class="block text-xs font-medium text-slate-600 mb-1">Count which location?</label>
+    <select name="location" data-autosubmit class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+      <option value="">The whole business (difference goes to Main)</option>
+      <?php foreach ($countLocs as $l): ?><option value="<?= (int)$l['id'] ?>" <?= $countLoc === (int)$l['id'] ? 'selected' : '' ?>><?= e($l['name']) ?></option><?php endforeach; ?>
+    </select></div>
+</form>
+<?php endif; ?>
 <div class="flex flex-wrap gap-3 items-center mb-5">
   <span class="text-sm text-slate-500">
     Count any subset of products and record the result. On-hand is corrected by the difference -
@@ -48,6 +63,7 @@ ob_start(); ?>
   <?php else: ?>
   <form method="POST">
     <?= CSRF::field() ?>
+    <?php if ($countLoc): ?><input type="hidden" name="location_id" value="<?= $countLoc ?>"><?php endif; ?>
     <div class="overflow-x-auto">
       <table class="w-full text-sm">
         <thead class="bg-slate-50 border-b border-slate-200">

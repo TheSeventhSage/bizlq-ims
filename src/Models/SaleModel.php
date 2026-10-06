@@ -121,7 +121,8 @@ class SaleModel
      * $items = [['product_id'=>, 'quantity'=>, 'unit_price'=>], ...]   (unit_price in KOBO; quantity decimal)
      * $opts  = optional Enterprise extras:
      *            ['customer_id'=>int, 'credit'=>bool, 'due_date'=>?string,   (FR-CUST)
-     *             'order_discount'=>int kobo]                                 (FR-TAX-04)
+     *             'order_discount'=>int kobo,                                 (FR-TAX-04)
+     *             'location_id'=>int]                                         (FR-LOC-04)
      *          Line-level discounts ride on each $item as 'discount' (kobo).
      *          Empty for SMB / anonymous cash sales - the path below is then byte-identical (INV-1).
      *
@@ -157,6 +158,20 @@ class SaleModel
             $dueDate = $opts['due_date'] ?? null;
         }
 
+        // FR-LOC-04: an Enterprise sale is made AT a location (default: the Main Location). Stock leaves
+        // that location, and a void or return puts it back there. For SMB $locationId stays null.
+        $locOn = class_exists('Tier') && Tier::feature('locations');
+        $locationId = null;
+        if ($locOn && !empty($opts['location_id'])) {
+            $loc = LocationModel::find((int)$opts['location_id'], $tenantId);
+            if (!$loc) return ['success' => false, 'error' => 'Selected location not found.'];
+            if ((int)$loc['is_active'] !== 1) return ['success' => false, 'error' => 'That location is inactive.'];
+            $locationId = (int)$loc['id'];
+        }
+        // Where availability is judged: the chosen location, else Main (not the product total, which also
+        // counts stock held at other locations).
+        $availLocId = $locOn ? ($locationId ?? LocationModel::mainId($tenantId)) : null;
+
         // FR-PUR-05: Enterprise tenants cost sales from FIFO cost lots; SMB keeps the static
         // product cost (INV-1 - nothing here changes for SMB).
         $useFifo = class_exists('Tier') && Tier::feature('purchasing');
@@ -186,10 +201,13 @@ class SaleModel
                 $uomQty = (float)$item['quantity'];          // as typed, in the chosen unit
                 $baseQty = round($uomQty * $factor, 4);      // what actually leaves the shelf
 
-                $available = InventoryModel::getQuantity((int)$item['product_id'], $tenantId);
+                $available = $availLocId
+                    ? LocationModel::productQtyAt((int)$item['product_id'], $availLocId, $tenantId)
+                    : InventoryModel::getQuantity((int)$item['product_id'], $tenantId);
                 if ($baseQty > $available) {
+                    $where = $availLocId ? ' at ' . (LocationModel::find($availLocId, $tenantId)['name'] ?? 'this location') : '';
                     throw new RuntimeException(
-                        "Insufficient stock for {$product['name']}. Available: {$available} {$product['unit']}."
+                        "Insufficient stock for {$product['name']}{$where}. Available: {$available} {$product['unit']}."
                     );
                 }
 
@@ -259,9 +277,9 @@ class SaleModel
             // $_SESSION['user_id'] ?? null stamp already used by PurchaseOrderModel/TransferModel/
             // ReturnModel -- absent in a CLI/test context, so existing tests are unaffected.
             Database::query(
-                'INSERT INTO sales (tenant_id, created_by, sale_date, revenue, discount_total, tax_total, gross_total, cogs, gross_profit, status, notes)
-                 VALUES (?,?,?,?,?,?,?,?,?,"completed",?)',
-                [$tenantId, $_SESSION['user_id'] ?? null, $date, $totalRevenue, $totalDiscount, $totalTax, $grossTotal, $totalCogs, $grossProfit, $notes]
+                'INSERT INTO sales (tenant_id, created_by, location_id, sale_date, revenue, discount_total, tax_total, gross_total, cogs, gross_profit, status, notes)
+                 VALUES (?,?,?,?,?,?,?,?,?,?,"completed",?)',
+                [$tenantId, $_SESSION['user_id'] ?? null, $locationId, $date, $totalRevenue, $totalDiscount, $totalTax, $grossTotal, $totalCogs, $grossProfit, $notes]
             );
             $saleId = (int)Database::lastInsertId();
 
@@ -290,7 +308,7 @@ class SaleModel
                 // guard under concurrency; the pre-check above is just for a nice message.
                 // $item['quantity'] is a BASE quantity (UoM already converted above).
                 InventoryModel::postMovement(
-                    (int)$item['product_id'], -(float)$item['quantity'], 'sale', $saleId, "Sale #{$saleId}", $tenantId
+                    (int)$item['product_id'], -(float)$item['quantity'], 'sale', $saleId, "Sale #{$saleId}", $tenantId, $locationId
                 );
 
                 // FR-BATCH-02: for a batch-tracked product, draw the stock from real batches
@@ -391,8 +409,10 @@ class SaleModel
             $items = self::items($saleId, $tenantId);
             foreach ($items as $item) {
                 // Restore inventory via the append-only primitive (FR-RECON-08).
+                // Back to the location the sale took it from (NULL = Main / no locations).
                 InventoryModel::postMovement(
-                    (int)$item['product_id'], (float)$item['quantity'], 'void', $saleId, "Void of Sale #{$saleId}", $tenantId
+                    (int)$item['product_id'], (float)$item['quantity'], 'void', $saleId, "Void of Sale #{$saleId}", $tenantId,
+                    $sale['location_id'] ? (int)$sale['location_id'] : null
                 );
             }
             // Return any FIFO cost lots the sale consumed (FR-PUR-05). No-op for SMB.

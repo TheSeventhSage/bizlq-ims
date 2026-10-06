@@ -111,11 +111,13 @@ did it.
 - **Managing locations and transfers is gated by one permission, `locations.manage`.** Anyone holding
   it can create or edit locations and move stock between any two of them. Transfers are attributed to
   the user in `created_by`, and privileged actions appear in the audit log.
-- **Sales, opening/closing counts and the day are tenant-wide, not per location.** The cash-up table
-  has a `location_id` column, but it is unused (NULL) until per-location sales ship, and expected cash
-  is computed for the whole tenant.
-- **Per-location permissions and a location selector on sales are planned**, not built
-  (FR-RBAC-06 and FR-LOC-04 in [docs/SRS-ENTERPRISE.md](docs/SRS-ENTERPRISE.md)).
+- **Sales, voids, returns, adjustments, cycle counts and cash-ups are per location** (Enterprise with more than one
+  location). A sale is made *at* a location (default Main) and stock leaves there; a void or return puts it back
+  there; availability on the sale screen follows the chosen location. Main stays the derived remainder (the product
+  total less every other location), so the sum of the locations always equals the total. Opening and closing counts
+  and the business day stay tenant-wide, batches and FIFO cost lots are tracked per product (not per location), and
+  customer cash receipts count only in the all-locations cash-up.
+- **Per-location permissions are planned**, not built (FR-RBAC-06 in [docs/SRS-ENTERPRISE.md](docs/SRS-ENTERPRISE.md)).
 
 In practice: use locations to track where stock sits and to move it between sites, and use roles to
 control *what* each person can do. Separating people by site is only a convention for now; the app
@@ -135,15 +137,15 @@ Last audited 2026-10-05 by reading the code; the test suites were not re-run for
 | Module (SRS ID) | Status | Gap |
 |---|---|---|
 | Tier and upgrade wizard (FR-TIER, FR-UPG) | Built | Registration-time tier choice (optional) |
-| Reconciliation integrity (FR-RECON) | Built | Per-location reconciliation (RECON-07) |
+| Reconciliation integrity (FR-RECON) | Built | Day opening/closing reconciliation is tenant-wide; per-location counts via cycle count (RECON-07 partial) |
 | Users and RBAC (FR-RBAC) | Partial | Login is by username, not email; no 2FA; no per-location permissions; denials not in the audit log |
 | Purchasing (FR-PUR) | Built | None |
-| Multi-location (FR-LOC) | Partial | No in-transit transfer state; sales and day are not per-location |
+| Multi-location (FR-LOC) | Partial | No in-transit transfer state; opening/closing and the day stay tenant-wide, batches not per location |
 | Customers and invoicing (FR-CUST) | Built | Invoices use browser print-to-PDF, not server-side PDF |
 | Returns (FR-RET) | Built | None |
 | Tax and discounts (FR-TAX) | Built | None |
 | Units, batches, barcodes (FR-UOM, FR-BATCH, FR-SKU) | Built | None |
-| Cash-up (FR-CASH) | Built | Tenant-wide scope until per-location sales |
+| Cash-up (FR-CASH) | Built | Tenant-wide or per location |
 | Analytics (FR-ANALYTICS) | Partial | No demand forecasting or hourly patterns; not per-location |
 | Audit, notifications (FR-AUDIT, FR-NOTIF) | Partial | No `updated_by`; email is the only channel |
 | REST API (FR-API) | Partial | Read-only, 4 resources, 120 requests a minute per token |

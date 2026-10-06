@@ -64,6 +64,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (Tier::feature('tax') && !empty($_POST['order_discount'])) {
             $opts['order_discount'] = Sanitize::money($_POST['order_discount']);
         }
+        if (Tier::feature('locations') && !empty($_POST['location_id'])) {
+            $opts['location_id'] = Sanitize::int($_POST['location_id']);
+        }
         if (empty($items)) {
             Flash::error('Add at least one product to the sale.');
         } else {
@@ -129,6 +132,12 @@ if ($action === 'new') {
             if ($rows) $uomMap[$p['id']] = array_map(fn($u) => ['id'=>(int)$u['id'],'name'=>$u['name'],'factor'=>(float)$u['factor']], $rows);
         }
     }
+    // FR-LOC-04: with more than one location, the sale is made AT one (default Main) and availability
+    // on the screen follows the choice.
+    $saleLocs   = Tier::feature('locations') ? LocationModel::all(null, true) : [];
+    $locChoice  = count($saleLocs) > 1;
+    $mainLocId  = (int)(LocationModel::mainId() ?? 0);
+    $stockMatrix = $locChoice ? LocationModel::stockMatrix() : [];
     // Pre-save confirmation preview (backlog): skip it if this user has permanently dismissed it.
     $me          = UserModel::find((int)($_SESSION['user_id'] ?? 0));
     $skipPreview = !empty($me['hide_sale_summary_modal']);
@@ -151,6 +160,16 @@ if ($action === 'new') {
                    class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
           </div>
         </div>
+
+        <?php if ($locChoice): ?>
+        <div class="mb-6">
+          <label class="block text-xs font-medium text-slate-700 mb-1">Sell from <span class="text-slate-400 font-normal">(stock leaves this location)</span></label>
+          <select name="location_id" id="sale-location" data-change="locationChanged"
+                  class="w-full sm:w-72 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+            <?php foreach ($saleLocs as $l): ?><option value="<?= (int)$l['id'] ?>" <?= (int)$l['id'] === $mainLocId ? 'selected' : '' ?>><?= e($l['name']) ?></option><?php endforeach; ?>
+          </select>
+        </div>
+        <?php endif; ?>
 
         <?php if ($custEnabled): ?>
         <!-- FR-CUST-02/03: attribute to a customer + optional credit terms (Enterprise). -->
@@ -272,6 +291,16 @@ if ($action === 'new') {
       'id'=>$p['id'],'name'=>$p['name'],'unit'=>$p['unit'],
       'selling_price'=>$p['selling_price'],'cost_price'=>$p['cost_price'],'quantity'=>$p['quantity']
     ], $allProducts)) ?>;
+    const stockMatrix = <?= json_encode((object)$stockMatrix) ?>;   // product id → {location id → on hand}; empty with one location
+    const locChoice = <?= $locChoice ? 'true' : 'false' ?>;
+    // What a product shows as available: at the chosen location when there is a choice, else the total.
+    function availFor(p) {
+      if (!locChoice) return p.quantity;
+      const loc = document.getElementById('sale-location')?.value;
+      const m = stockMatrix[p.id];
+      return m && loc in m ? m[loc] : 0;
+    }
+    function productLabel(p) { return `${p.name} (Avail: ${availFor(p)} ${p.unit})`; }
     const productMap = Object.fromEntries(products.map(p => [p.id, p]));
 
     // Money is integer kobo end to end. This mirrors Money.php exactly (same half-away-from-zero
@@ -331,7 +360,13 @@ if ($action === 'new') {
     document.addEventListener('change', e => {
       const t = e.target.closest('[data-change]');
       if (!t) return;
-      if (t.dataset.change === 'productChanged') productChanged(t, Number(t.dataset.idx));
+      if (t.dataset.change === 'locationChanged') {
+        // Availability follows the location: relabel every product dropdown already on the page.
+        document.querySelectorAll('.line-item select[name$="[product_id]"]').forEach(sel => {
+          [...sel.options].forEach(o => { const p = productMap[o.value]; if (p) o.textContent = productLabel(p); });
+        });
+      }
+      else if (t.dataset.change === 'productChanged') productChanged(t, Number(t.dataset.idx));
       else if (t.dataset.change === 'uomChanged') uomChanged(Number(t.dataset.idx));
     });
     document.addEventListener('keydown', e => {
@@ -349,7 +384,7 @@ if ($action === 'new') {
           <select name="items[${idx}][product_id]" data-change="productChanged" data-idx="${idx}"
                   class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm mb-1">
             <option value="">- Select product -</option>
-            ${products.map(p => `<option value="${p.id}" data-idx="${idx}">${p.name} (Avail: ${p.quantity} ${p.unit})</option>`).join('')}
+            ${products.map(p => `<option value="${p.id}" data-idx="${idx}">${productLabel(p)}</option>`).join('')}
           </select>
           ${uomEnabled ? `<select name="items[${idx}][uom_id]" id="uom-${idx}" data-change="uomChanged" data-idx="${idx}"
                   class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm mb-1 bg-white" style="display:none"></select>` : ''}

@@ -101,6 +101,40 @@ class LocationModel
         return (float)Database::fetchValue('SELECT COALESCE(quantity,0) FROM stock_by_location WHERE product_id = ? AND location_id = ? AND tenant_id = ?', [$productId, $locationId, $tenantId]);
     }
 
+    /**
+     * On-hand of every product at every active location in two queries, for screens that need the
+     * whole grid (the sale builder). Returns [productId => [locationId => qty]]. Main is derived.
+     */
+    public static function stockMatrix(?int $tenantId = null): array
+    {
+        $tenantId ??= Tenant::id();
+        $main = self::mainId($tenantId);
+        $nonMain = []; $elsewhere = [];
+        foreach (Database::fetchAll(
+            'SELECT sbl.product_id, sbl.location_id, sbl.quantity
+               FROM stock_by_location sbl JOIN locations l ON l.id = sbl.location_id
+              WHERE sbl.tenant_id = ? AND l.is_main = 0 AND l.is_active = 1',
+            [$tenantId]
+        ) as $r) {
+            $nonMain[(int)$r['product_id']][(int)$r['location_id']] = (float)$r['quantity'];
+        }
+        // Main = total less EVERYTHING held at non-main locations (active or not).
+        foreach (Database::fetchAll(
+            'SELECT sbl.product_id, SUM(sbl.quantity) AS q FROM stock_by_location sbl
+               JOIN locations l ON l.id = sbl.location_id
+              WHERE sbl.tenant_id = ? AND l.is_main = 0 GROUP BY sbl.product_id',
+            [$tenantId]
+        ) as $r) {
+            $elsewhere[(int)$r['product_id']] = (float)$r['q'];
+        }
+        $matrix = [];
+        foreach (Database::fetchAll('SELECT product_id, quantity FROM inventory WHERE tenant_id = ?', [$tenantId]) as $r) {
+            $pid = (int)$r['product_id'];
+            $matrix[$pid] = ($nonMain[$pid] ?? []) + ($main ? [$main => round((float)$r['quantity'] - ($elsewhere[$pid] ?? 0.0), 2)] : []);
+        }
+        return $matrix;
+    }
+
     /** Per-location on-hand for a product across all active locations. */
     public static function breakdown(int $productId, ?int $tenantId = null): array
     {

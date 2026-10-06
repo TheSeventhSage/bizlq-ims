@@ -401,8 +401,8 @@ All new tables carry `tenant_id` and are optional to SMB operation (INV-1).
 ## Appendix A - Summary
 
 Every enterprise module (tier and upgrade, reconciliation, purchasing, customers, returns, tax,
-units/batches/barcodes, cash-up, audit, notifications) is built. The gaps are: per-location sales
-and permissions (FR-LOC-04, FR-RBAC-06, FR-RECON-07), transfer in-transit state (FR-LOC-03), 2FA
+units/batches/barcodes, cash-up, audit, notifications) is built. The gaps are: per-location
+permissions (FR-RBAC-06), tenant-wide day opening/closing (FR-RECON-07 partial), transfer in-transit state (FR-LOC-03), 2FA
 (FR-RBAC-03), email login (FR-RBAC-02), demand forecasting (FR-ANALYTICS-03), API writes (FR-API-01;
 the read API is already rate limited at 120 requests a minute per token).
 CI, integer-kobo money (NFR-MAINT-03) and the CSP nonce refactor were completed 2026-10-06.
@@ -420,7 +420,7 @@ Open work is tracked in [PROJECT-SCOPE.md](PROJECT-SCOPE.md) Sec. 4.
 | FR-TIER-07, 08 | B | `UpgradeModel::downgrade`, hide-not-delete; downgrade form in `upgrade_enterprise.php` |
 | FR-UPG-01..13 | B | `UpgradeModel`, `upgrade_enterprise.php`, `tier_upgrade_scenarios.php` |
 | FR-RECON-01..06 | B | `integrity_scenarios.php`; PHASE-0-INTEGRITY.md |
-| FR-RECON-07 | N | Per-location reconciliation needs per-location sales (see FR-LOC-04) |
+| FR-RECON-07 | P | Per-location cycle counts and cash-ups; day opening/closing stays tenant-wide (decision: the business day is a tenant concept, BUSINESS-DAY-MODEL.md) |
 | FR-RECON-08, 09 | B | Append-only ledger, cycle counts (`CycleCountModel`) |
 | FR-RECON-10, 11 | B | `operating_mode`, `period_lock_date` (migration 018, `ReconPolicy.php`); every mutation path honouring the lock is unverified |
 | FR-RBAC-01 | P | Multi-user built. Uniqueness is on username within the platform; email uniqueness unverified |
@@ -433,7 +433,7 @@ Open work is tracked in [PROJECT-SCOPE.md](PROJECT-SCOPE.md) Sec. 4.
 | FR-PUR-01..06 | B | `SupplierModel`, `PurchaseOrderModel`, `CostLotModel` (FIFO), `purchasing_scenarios.php` |
 | FR-LOC-01, 02, 05 | B | `LocationModel`; Main Location is the derived remainder |
 | FR-LOC-03 | P | Transfers are single-step, attributed; no in-transit state |
-| FR-LOC-04 | N | Sales, opening/closing and adjustments are tenant-wide |
+| FR-LOC-04 | P | Sales, voids, returns, adjustments and cycle counts operate on a selected location (migration 026; `location_scenarios.php` Sec. G-N); opening/closing remain tenant-wide |
 | FR-CUST-01..04 | B | `CustomerModel`, `InvoiceModel`; sales carry `customer_id` |
 | FR-CUST-05 | P | Printable invoice (browser print-to-PDF) and emailed; no server-side PDF |
 | FR-CUST-06 | B | Aged report in `invoices.php` |

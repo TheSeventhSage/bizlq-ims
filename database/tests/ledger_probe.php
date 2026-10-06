@@ -46,3 +46,23 @@ printf("\nChecked %d product(s); %d divergent.\n", count($rows), $divergent);
 echo $divergent === 0
     ? "OK - every product's on-hand equals the sum of its movements.\n"
     : "NOTE - divergences above pre-date the Phase-0.1 fix (frozen baseline) unless they involve movements created after it.\n";
+
+// Location invariant (FR-LOC): Main is the derived remainder, so the other locations together can never
+// hold more than the product total. A negative Main means stock was moved or sold somewhere it was not.
+$negMain = Database::fetchAll(
+    "SELECT p.tenant_id, p.id AS product_id, p.name, i.quantity AS total, COALESCE(SUM(sbl.quantity),0) AS elsewhere
+       FROM products p
+       JOIN inventory i ON i.product_id = p.id AND i.tenant_id = p.tenant_id
+       JOIN stock_by_location sbl ON sbl.product_id = p.id AND sbl.tenant_id = p.tenant_id
+       JOIN locations l ON l.id = sbl.location_id AND l.is_main = 0
+      WHERE {$where}
+      GROUP BY p.tenant_id, p.id, p.name, i.quantity
+     HAVING elsewhere > total + 0.0001",
+    $params
+);
+foreach ($negMain as $r) {
+    printf("  LOCATION tenant %-3d  product %-4d  %-24s total=%-10s held at other locations=%-10s  => Main is negative\n",
+        $r['tenant_id'], $r['product_id'], substr($r['name'], 0, 24), $r['total'], $r['elsewhere']);
+}
+echo $negMain ? "\nFAIL - " . count($negMain) . " product(s) have a negative Main Location.\n" : "OK - no product has a negative Main Location.\n";
+if ($negMain) exit(1);

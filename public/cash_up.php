@@ -33,7 +33,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'open') {
-        [$ok, $cu] = CashUpModel::open($date, Sanitize::string($_POST['shift'] ?? 'default', 40));
+        $locId = Tier::feature('locations') && !empty($_POST['location_id']) ? (int)$_POST['location_id'] : null;
+        [$ok, $cu] = CashUpModel::open($date, Sanitize::string($_POST['shift'] ?? 'default', 40), $locId);
         $ok ? Flash::success('Cash-up opened.') : Flash::error('Could not open the cash-up.');
         redirect('cash_up.php?date=' . $date);
     }
@@ -72,6 +73,14 @@ $existing   = Database::fetchOne(
 );
 $todays     = Database::fetchAll('SELECT * FROM cash_ups WHERE tenant_id = ? AND business_date = ? ORDER BY id', [Tenant::id(), $date]);
 $history    = CashUpModel::all(max(1, (int)($_GET['page'] ?? 1)));
+$cashLocs   = Tier::feature('locations') ? LocationModel::all(null, true) : [];
+$locNames   = array_column($cashLocs, 'name', 'id');
+$locSelect  = count($cashLocs) > 1
+    ? '<div><label class="block text-xs font-medium text-slate-600 mb-1">Location</label><select name="location_id" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">'
+      . '<option value="">All locations</option>'
+      . implode('', array_map(fn($l) => '<option value="' . (int)$l['id'] . '">' . e($l['name']) . '</option>', $cashLocs))
+      . '</select></div>'
+    : '';
 $canManage  = Permission::can('settings.manage');
 $canApprove = Permission::can('cash.approve');
 
@@ -123,21 +132,21 @@ ob_start(); ?>
 
   <!-- Expected cash breakdown -->
   <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 mb-4">
-    <h3 class="text-sm font-semibold text-slate-700 mb-3">Expected drawer cash · <?= e($date) ?></h3>
+    <h3 class="text-sm font-semibold text-slate-700 mb-3">Expected drawer cash · <?= e($date) ?><?= count($cashLocs) > 1 ? ' · all locations' : '' ?></h3>
     <div class="grid sm:grid-cols-4 gap-3 text-sm">
       <div><div class="text-xs text-slate-500">Cash sales</div><div class="font-semibold text-slate-900"><?= money($breakdown['sales']) ?></div></div>
       <div><div class="text-xs text-slate-500">+ Cash receipts</div><div class="font-semibold text-green-700"><?= money($breakdown['receipts']) ?></div></div>
       <div><div class="text-xs text-slate-500">− Cash refunds</div><div class="font-semibold text-red-600"><?= money($breakdown['refunds']) ?></div></div>
       <div class="border-l border-slate-100 pl-3"><div class="text-xs text-slate-500">Expected</div><div class="font-bold text-slate-900"><?= money($breakdown['expected']) ?></div></div>
     </div>
-    <p class="text-xs text-slate-400 mt-2">Credit sales are excluded - they are receivables, not drawer cash.</p>
+    <p class="text-xs text-slate-400 mt-2">Credit sales are excluded - they are receivables, not drawer cash.<?= count($cashLocs) > 1 ? ' A cash-up for one location counts the cash sales and refunds made there; customer receipts belong to the all-locations figure.' : '' ?></p>
   </div>
 
   <!-- Cash-ups for this date -->
   <?php foreach ($todays as $cu): $needsApproval = CashUpModel::requiresApproval($cu); ?>
   <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 mb-3">
     <div class="flex items-center justify-between mb-3">
-      <div class="text-sm font-semibold text-slate-700">Shift: <?= e($cu['shift']) ?></div>
+      <div class="text-sm font-semibold text-slate-700">Shift: <?= e($cu['shift']) ?><?= !empty($cu['location_id']) ? ' · ' . e($locNames[(int)$cu['location_id']] ?? 'Location') : (count($cashLocs) > 1 ? ' · All locations' : '') ?></div>
       <?= cashUpBadge($cu['status']) ?>
     </div>
     <?php if ($cu['status'] === 'open'): ?>
@@ -181,13 +190,15 @@ ob_start(); ?>
   <form method="POST" class="bg-white rounded-xl border border-dashed border-slate-300 p-5 mb-4 flex items-end gap-3">
     <?= CSRF::field() ?><input type="hidden" name="action" value="open">
     <div><label class="block text-xs font-medium text-slate-600 mb-1">Shift label</label><input name="shift" value="default" maxlength="40" class="px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+    <?= $locSelect ?>
     <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">Start cash-up</button>
   </form>
   <?php else: ?>
   <form method="POST" class="mb-4">
     <?= CSRF::field() ?><input type="hidden" name="action" value="open">
     <input type="hidden" name="shift" value="shift-<?= count($todays) + 1 ?>">
-    <button type="submit" class="text-sm text-indigo-600 hover:underline">+ Add another shift for <?= e($date) ?></button>
+    <div class="flex items-end gap-3"><?= $locSelect ?>
+    <button type="submit" class="text-sm text-indigo-600 hover:underline pb-2">+ Add another shift for <?= e($date) ?></button></div>
   </form>
   <?php endif; ?>
 

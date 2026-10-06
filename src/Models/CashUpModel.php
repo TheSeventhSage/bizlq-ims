@@ -13,27 +13,45 @@
  */
 class CashUpModel
 {
-    /** Expected drawer cash for a business date: cash sales + cash receipts − cash refunds. */
-    public static function expectedCash(string $date, ?int $tenantId = null): array
+    /**
+     * Expected drawer cash for a business date: cash sales + cash receipts − cash refunds.
+     *
+     * With a `$locationId` the figure is that location's drawer: cash sales made there and cash refunds
+     * of sales made there (the Main Location also owns sales that were recorded without a location).
+     * Customer receipts carry no location, so they are counted only in the tenant-wide figure.
+     */
+    public static function expectedCash(string $date, ?int $tenantId = null, ?int $locationId = null): array
     {
         $tenantId ??= Tenant::id();
+        [$locSql, $locParams] = self::locationFilter($locationId, $tenantId, 's');
         $sales = (int)Database::fetchValue(
-            "SELECT COALESCE(SUM(gross_total),0) FROM sales
-              WHERE tenant_id = ? AND status = 'completed' AND payment_type = 'cash' AND sale_date = ?",
-            [$tenantId, $date]
+            "SELECT COALESCE(SUM(s.gross_total),0) FROM sales s
+              WHERE s.tenant_id = ? AND s.status = 'completed' AND s.payment_type = 'cash' AND s.sale_date = ?{$locSql}",
+            array_merge([$tenantId, $date], $locParams)
         );
-        $receipts = (int)Database::fetchValue(
+        $receipts = $locationId ? 0 : (int)Database::fetchValue(
             "SELECT COALESCE(SUM(amount),0) FROM customer_payments
               WHERE tenant_id = ? AND method = 'cash' AND paid_on = ?",
             [$tenantId, $date]
         );
         $refunds = (int)Database::fetchValue(
-            "SELECT COALESCE(SUM(refund_gross),0) FROM `returns`
-              WHERE tenant_id = ? AND refund_method = 'cash' AND return_date = ?",
-            [$tenantId, $date]
+            "SELECT COALESCE(SUM(r.refund_gross),0) FROM `returns` r JOIN sales s ON s.id = r.sale_id
+              WHERE r.tenant_id = ? AND r.refund_method = 'cash' AND r.return_date = ?{$locSql}",
+            array_merge([$tenantId, $date], $locParams)
         );
         $expected = $sales + $receipts - $refunds;
         return ['sales' => $sales, 'receipts' => $receipts, 'refunds' => $refunds, 'expected' => $expected];
+    }
+
+    /** SQL fragment + params restricting a `sales` alias to one location (Main also owns NULL). */
+    private static function locationFilter(?int $locationId, int $tenantId, string $alias): array
+    {
+        if (!$locationId) return ['', []];
+        $loc = LocationModel::find($locationId, $tenantId);
+        if ($loc && (int)$loc['is_main'] === 1) {
+            return [" AND ({$alias}.location_id IS NULL OR {$alias}.location_id = ?)", [$locationId]];
+        }
+        return [" AND {$alias}.location_id = ?", [$locationId]];
     }
 
     public static function threshold(?int $tenantId = null): int
@@ -62,7 +80,8 @@ class CashUpModel
     {
         $tenantId ??= Tenant::id();
         $shift = trim($shift) !== '' ? trim($shift) : 'default';
-        $exp = self::expectedCash($date, $tenantId);
+        if ($locationId && !LocationModel::find($locationId, $tenantId)) return [false, null];
+        $exp = self::expectedCash($date, $tenantId, $locationId);
 
         $existing = Database::fetchOne(
             'SELECT * FROM cash_ups WHERE tenant_id = ? AND business_date = ? AND shift = ?
@@ -93,7 +112,7 @@ class CashUpModel
         if (in_array($c['status'], ['approved'], true)) return [false, 'This cash-up is already finalized.'];
 
         // Recompute expected at count time so it reflects the final day figure.
-        $expected = self::expectedCash($c['business_date'], $tenantId)['expected'];
+        $expected = self::expectedCash($c['business_date'], $tenantId, $c['location_id'] ? (int)$c['location_id'] : null)['expected'];
         $variance = $counted - $expected;
         Database::query(
             'UPDATE cash_ups SET expected_cash = ?, counted_cash = ?, variance = ?, note = ?,

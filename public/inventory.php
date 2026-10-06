@@ -10,7 +10,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $note      = Sanitize::string($_POST['note'] ?? '');
     if (!$note) { Flash::error('A reason/note is required for adjustments.'); }
     else {
-        $ok = InventoryModel::adjust($productId, $delta, $note);
+        $adjLoc = Tier::feature('locations') && !empty($_POST['location_id']) ? (int)$_POST['location_id'] : null;
+        $ok = InventoryModel::adjust($productId, $delta, $note, $adjLoc);
         $ok ? Flash::success('Inventory adjusted.') : Flash::error('Adjustment would result in negative stock. Blocked.');
     }
     redirect('inventory.php');
@@ -83,7 +84,7 @@ if (isset($_GET['movements'])) {
             '<select name="type" class="px-3 py-2 border border-line rounded-lg text-sm bg-surface text-ink">'
             . '<option value="">All types</option>'
             . implode('', array_map(fn($t) => '<option value="' . $t . '"' . ($filters['type'] === $t ? ' selected' : '') . '>' . ucfirst($t) . '</option>',
-                      ['sale','purchase','adjustment','opening','closing','return','void']))
+                      ['sale','purchase','adjustment','opening','closing','return','void','transfer']))
             . '</select>',
             ['label' => 'Type']
       ) ?>
@@ -300,6 +301,14 @@ ob_start(); ?>
         <?= CSRF::field() ?>
         <input type="hidden" name="product_id" :value="adjust.id">
         <p class="text-sm text-ink-2">Product: <strong class="text-ink" x-text="adjust.name"></strong></p>
+        <?php $adjLocs = Tier::feature('locations') ? LocationModel::all(null, true) : []; if (count($adjLocs) > 1): ?>
+        <?= ui_field(
+              '<select name="location_id" class="w-full px-3 py-2 border border-line rounded-lg text-sm bg-surface text-ink"><option value="">Main location (default)</option>'
+              . implode('', array_map(fn($l) => $l['is_main'] ? '' : '<option value="' . (int)$l['id'] . '">' . e($l['name']) . '</option>', $adjLocs))
+              . '</select>',
+              ['label' => 'Location', 'hint' => 'Where the stock was added or removed.']
+        ) ?>
+        <?php endif; ?>
         <?= ui_field(
               '<input type="number" name="delta" step="0.01" required class="w-full px-3 py-2 border border-line rounded-lg text-sm bg-surface text-ink">',
               ['label' => 'Quantity change', 'hint' => 'Positive adds stock, negative removes it.']

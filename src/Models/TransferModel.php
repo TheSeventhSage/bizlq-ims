@@ -59,6 +59,17 @@ class TransferModel
                  VALUES (?,?,?,?,?,?,?)',
                 [$tenantId, $productId, $fromLoc, $toLoc, $qty, $note ?: null, $_SESSION['user_id'] ?? null]
             );
+            $transferId = (int)Database::lastInsertId();
+            // A paired ledger entry (-qty out, +qty in). It nets to zero on the product total, so on-hand
+            // still equals the sum of movements, while each location's own ledger stays provable.
+            // Main is recorded as location NULL, like every other Main movement.
+            foreach ([[$from, -$qty, "Transfer #{$transferId} to {$to['name']}"], [$to, $qty, "Transfer #{$transferId} from {$from['name']}"]] as [$l, $q, $n]) {
+                Database::query(
+                    'INSERT INTO stock_movements (tenant_id, product_id, location_id, movement_type, quantity, reference_id, notes)
+                     VALUES (?,?,?,?,?,?,?)',
+                    [$tenantId, $productId, (int)$l['is_main'] === 1 ? null : (int)$l['id'], 'transfer', $q, $transferId, $n]
+                );
+            }
             Database::commit();
             return [true, ''];
         } catch (Throwable $e) {

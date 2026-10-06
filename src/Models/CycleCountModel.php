@@ -10,10 +10,25 @@
  */
 class CycleCountModel
 {
-    /** Active products with their current on-hand balance, for counting (tenant-scoped). */
-    public static function products(?int $tenantId = null): array
+    /**
+     * Active products with their current on-hand balance, for counting (tenant-scoped). With a
+     * `$locationId` the balance shown is that location's own (Main's is the derived remainder).
+     */
+    public static function products(?int $tenantId = null, ?int $locationId = null): array
     {
         $tenantId ??= Tenant::id();
+        $rows = self::productsTotal($tenantId);
+        if ($locationId) {
+            foreach ($rows as &$r) {
+                $r['current_quantity'] = LocationModel::productQtyAt((int)$r['product_id'], $locationId, $tenantId);
+            }
+            unset($r);
+        }
+        return $rows;
+    }
+
+    private static function productsTotal(int $tenantId): array
+    {
         return Database::fetchAll(
             "SELECT p.id AS product_id, p.name, p.unit,
                     COALESCE(i.quantity,0) AS current_quantity
@@ -32,7 +47,7 @@ class CycleCountModel
      *
      * @return int number of products whose balance actually changed
      */
-    public static function record(array $counts, ?int $tenantId = null): int
+    public static function record(array $counts, ?int $tenantId = null, ?int $locationId = null): int
     {
         $tenantId ??= Tenant::id();
         $posted = 0;
@@ -43,7 +58,7 @@ class CycleCountModel
                 if ($pid <= 0) continue;
                 $counted = (float)($c['counted'] ?? 0);
                 $note    = trim((string)($c['note'] ?? '')) ?: 'Cycle count';
-                $delta   = InventoryModel::postCount($pid, $counted, 'cycle_count', null, $note, $tenantId);
+                $delta   = InventoryModel::postCount($pid, $counted, 'cycle_count', null, $note, $tenantId, $locationId);
                 if (abs($delta) > 0.0000001) { $posted++; }
             }
             Database::commit();

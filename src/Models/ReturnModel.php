@@ -140,9 +140,11 @@ class ReturnModel
                 );
 
                 // FR-RET-02: restock via the append-only primitive, typed `return`, dated today.
+                // Restocked where the goods were sold from (NULL = Main / no locations).
                 InventoryModel::postMovement(
                     $p['product_id'], $p['quantity'], 'return', $returnId,
-                    "Return #{$returnId} (Sale #{$saleId})", $tenantId
+                    "Return #{$returnId} (Sale #{$saleId})", $tenantId,
+                    $sale['location_id'] ? (int)$sale['location_id'] : null
                 );
 
                 // Returned goods re-enter inventory as a cost lot at the cost they left at, so
