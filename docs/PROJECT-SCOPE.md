@@ -58,7 +58,7 @@ backlog is built except G1, G2, H2 and H3.
 |---|---|
 | 0 Integrity | Done and test-gated (append-only ledger, row locks, delta close, void and backdate guards, migration runner). CI added 2026-10-06. |
 | 1 Tier and wizard | Done |
-| 2 RBAC | Done except 2FA, email login and per-location permissions |
+| 2 RBAC | Done except 2FA and email login |
 | 3 Purchasing | Done |
 | 4 Multi-location | Partly done: locations, per-location stock, transfers, per-location sales/adjustments/counts/cash-up. In-transit transfers; opening/closing tenant-wide |
 | 5 Customers and invoicing | Done (PDF is browser print-to-PDF) |
@@ -79,7 +79,7 @@ Priority: **H** correctness or contract gap, **M** planned feature, **L** later 
 | 2 | Money as integer minor units (kobo) | H | NFR-MAINT-03, Phase 0.2 | **Done 2026-10-06** (migration 024, `Money` helper, `money_scenarios.php`). All 43 money columns are BIGINT kobo; the old naira values are kept in nullable `*_legacy_naira` columns until a later migration removes them after sign-off. See [COMPLETION-PLAN.md](COMPLETION-PLAN.md) Sec. 2 item 2 |
 | 3 | ~~CSP nonce refactor, drop `unsafe-inline` and `unsafe-eval`~~ | H | Phase 10 | **Done 2026-10-06** for scripts: per-request nonce, no inline handlers (`assets/js/ui.js` + `data-*`), Alpine CSP build 3.17.4 with components in `assets/js/components.js`, policy sent in every environment. `style-src` keeps `unsafe-inline` on purpose (inline `style=` attributes cannot run code) |
 | 4 | ~~Per-location sales, adjustments, counts, cash-up~~ | M | FR-LOC-04, FR-RECON-07 | **Done 2026-10-06** (migration 026). Main stays derived; the drift is fixed; per-location ledger sums are tested. Opening/closing stay tenant-wide by design; batches and cost lots are not per location |
-| 5 | Per-location permissions / user-to-location assignment | M | FR-RBAC-06 | Roles are tenant-wide today |
+| 5 | ~~User-to-location assignment~~ | M | FR-RBAC-06 | **Done 2026-10-06** (migration 028): enforced in models for sales, adjustments, counts, transfers and cash-up |
 | 6 | ~~Transfer in-transit state~~ | M | FR-LOC-03 | **Done 2026-10-06** (migration 027): dispatch, receive, cancel; in-transit stock is at no location |
 | 7 | 2FA (TOTP), enforceable per role | M | FR-RBAC-03, NFR-SEC-09 | No code |
 | 8 | Email login | M | FR-RBAC-01/02 | Login is by `username`. Decide: change the SRS or the code |

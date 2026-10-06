@@ -51,6 +51,11 @@ class CycleCountModel
     {
         $tenantId ??= Tenant::id();
         $posted = 0;
+        // A user restricted to certain locations counts only those, never the whole business.
+        if (Permission::allowedLocationIds() !== null
+            && ($locationId === null || !Permission::canUseLocation($locationId, $tenantId))) {
+            throw new RuntimeException('You do not have access to count that location.');
+        }
         Database::beginTransaction();
         try {
             foreach ($counts as $c) {

@@ -124,6 +124,47 @@ class UserModel
         );
     }
 
+    /** Location ids a user is restricted to. An EMPTY array means unrestricted (all locations). */
+    public static function locationIds(int $userId, ?int $tenantId = null): array
+    {
+        $tenantId ??= Tenant::id();
+        return array_map('intval', array_column(
+            Database::fetchAll('SELECT location_id FROM user_locations WHERE user_id = ? AND tenant_id = ?', [$userId, $tenantId]),
+            'location_id'
+        ));
+    }
+
+    /**
+     * Replace a user's location assignment (FR-RBAC-06). An empty list lifts the restriction. An Owner
+     * always works everywhere, so assigning one is refused. Returns [ok, error].
+     */
+    public static function setLocations(int $userId, array $locationIds, ?int $tenantId = null): array
+    {
+        $tenantId ??= Tenant::id();
+        $user = self::find($userId, $tenantId);
+        if (!$user) return [false, 'User not found.'];
+        if (self::isOwnerRow($user, $tenantId)) return [false, 'An Owner can use every location.'];
+        $ids = array_values(array_unique(array_map('intval', $locationIds)));
+        foreach ($ids as $lid) {
+            if (!LocationModel::find($lid, $tenantId)) return [false, 'Unknown location.'];
+        }
+        $before = self::locationIds($userId, $tenantId);
+        Database::beginTransaction();
+        try {
+            Database::query('DELETE FROM user_locations WHERE user_id = ? AND tenant_id = ?', [$userId, $tenantId]);
+            foreach ($ids as $lid) {
+                Database::query('INSERT INTO user_locations (tenant_id, user_id, location_id) VALUES (?,?,?)', [$tenantId, $userId, $lid]);
+            }
+            Database::commit();
+        } catch (Throwable $e) {
+            Database::rollback();
+            Logger::error('Set user locations failed: ' . $e->getMessage());
+            return [false, 'Could not save the locations.'];
+        }
+        AuditModel::log('user.locations', 'user', $userId, ['locations' => $before], ['locations' => $ids], $tenantId);
+        return [true, ''];
+    }
+
     /** Delete a user. Owners are non-deletable (FR-RBAC-07). */
     public static function delete(int $id, ?int $tenantId = null): array
     {
@@ -132,6 +173,7 @@ class UserModel
         if (!$user) return [false, 'User not found.'];
         if (self::isOwnerRow($user, $tenantId)) return [false, 'The Owner account cannot be deleted.'];
         if ((int)$id === (int)($_SESSION['user_id'] ?? 0)) return [false, 'You cannot delete your own account.'];
+        Database::query('DELETE FROM user_locations WHERE user_id = ? AND tenant_id = ?', [$id, $tenantId]);
         Database::query('DELETE FROM users WHERE id = ? AND tenant_id = ?', [$id, $tenantId]);
         AuditModel::log('user.delete', 'user', $id, ['username' => $user['username'], 'email' => $user['email']], null, $tenantId);
         return [true, ''];

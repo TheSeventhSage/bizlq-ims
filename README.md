@@ -117,7 +117,7 @@ did it.
   total less every other location), so the sum of the locations always equals the total. Opening and closing counts
   and the business day stay tenant-wide, batches and FIFO cost lots are tracked per product (not per location), and
   customer cash receipts count only in the all-locations cash-up.
-- **Per-location permissions are planned**, not built (FR-RBAC-06 in [docs/SRS-ENTERPRISE.md](docs/SRS-ENTERPRISE.md)).
+- **Users can be assigned to locations** (Users page, Enterprise): a user with an assignment can sell, adjust, count, send, receive and cash up only at those locations; none means all, and an Owner always means all. Roles still control *what* a person may do.
 
 In practice: use locations to track where stock sits and to move it between sites, and use roles to
 control *what* each person can do. Separating people by site is only a convention for now; the app
@@ -138,9 +138,9 @@ Last audited 2026-10-05 by reading the code; the test suites were not re-run for
 |---|---|---|
 | Tier and upgrade wizard (FR-TIER, FR-UPG) | Built | Registration-time tier choice (optional) |
 | Reconciliation integrity (FR-RECON) | Built | Day opening/closing reconciliation is tenant-wide; per-location counts via cycle count (RECON-07 partial) |
-| Users and RBAC (FR-RBAC) | Partial | Login is by username, not email; no 2FA; no per-location permissions; denials not in the audit log |
+| Users and RBAC (FR-RBAC) | Partial | Login is by username, not email; no 2FA |
 | Purchasing (FR-PUR) | Built | None |
-| Multi-location (FR-LOC) | Partial | Opening/closing and the day stay tenant-wide, batches and cost lots not per location; no per-location permissions |
+| Multi-location (FR-LOC) | Partial | Opening/closing and the day stay tenant-wide, batches and cost lots not per location |
 | Customers and invoicing (FR-CUST) | Built | Invoices use browser print-to-PDF, not server-side PDF |
 | Returns (FR-RET) | Built | None |
 | Tax and discounts (FR-TAX) | Built | None |

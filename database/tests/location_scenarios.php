@@ -8,7 +8,8 @@
  * per-location sales (FR-LOC-04): a sale, void, return, adjustment, count and cash-up each land at
  * their own location, availability is judged per location, and per-location ledger sums equal the
  * per-location quantities. Section O covers the in-transit state (FR-LOC-03): stock dispatched
- * is at no location until it is received or sent back.
+ * is at no location until it is received or sent back. Section P covers users assigned to locations
+ * (FR-RBAC-06): a restricted user can sell, adjust, count, send, receive and cash up only at theirs.
  *
  *   php database/tests/location_scenarios.php
  */
@@ -41,7 +42,7 @@ function total(int $t, int $p): float { return (float)Database::fetchValue('SELE
 
 register_shutdown_function(function () use (&$made) {
     foreach ($made as $id) {
-        foreach (['return_lines','returns','cash_up_approvals','cash_ups','stock_transfers','stock_by_location','locations','sale_cost_lots','financial_ledger',
+        foreach (['tenant_audit_log','user_locations','users','role_permissions','roles','return_lines','returns','cash_up_approvals','cash_ups','stock_transfers','stock_by_location','locations','sale_cost_lots','financial_ledger',
                   'sale_items','sales','stock_movements','closing_stock_records','opening_stock_records',
                   'business_days','inventory','products','categories','tenants'] as $tbl) {
             $col = $tbl === 'tenants' ? 'id' : 'tenant_id';
@@ -244,6 +245,79 @@ check('product total never moved (50, nothing sold)', abs(total($T, $TP) - 50) <
 check('dispatching more than the source holds is refused', $d3 === false);
 check('Σ locations == total at the end', abs(qAt($TP, $main) + qAt($TP, $store) - total($T, $TP)) < 0.001);
 check('the in-transit count is zero again', TransferModel::inTransitCount($T) === 0);
+
+echo "\n=== P: users assigned to locations (FR-RBAC-06) ===\n";
+$roleIds = RoleModel::ensureSystemRoles($T);
+$mkUser = function (string $name, string $role, ?int $roleId) use ($T): int {
+    Database::query("INSERT INTO users (tenant_id, role, role_id, is_active, username, email, email_verified, password_hash) VALUES (?,?,?,1,?,?,1,'x')",
+        [$T, $role, $roleId, $name, $name . '@loc.test']);
+    return (int)Database::fetchValue('SELECT LAST_INSERT_ID()');
+};
+$ownerU   = $mkUser('loc_owner', 'tenant_admin', null);
+$cashierU = $mkUser('loc_cashier', 'member', $roleIds['Cashier']);
+$actAs = function (?int $uid) { if ($uid === null) unset($_SESSION['user_id']); else $_SESSION['user_id'] = $uid; Permission::flush(); };
+$LP = stocked($T, $cat2, 'Scoped item', 60);
+TransferModel::transfer($LP, $main, $store, 20);   // Main 40, Store 20 (done as no signed-in user)
+
+$actAs($cashierU);
+check('an unassigned user may work everywhere', Permission::allowedLocationIds() === null && Permission::canUseLocation($main) && Permission::canUseLocation($store));
+$actAs($ownerU);
+[$okO, $errO] = UserModel::setLocations($ownerU, [$store], $T);
+check('an Owner cannot be restricted', $okO === false, $errO);
+[$okBad] = UserModel::setLocations($cashierU, [999999], $T);
+check('an unknown location is refused', $okBad === false);
+[$okSet] = UserModel::setLocations($cashierU, [$store], $T);
+check('the Cashier is assigned to the Store', $okSet === true && UserModel::locationIds($cashierU, $T) === [$store]);
+check('the assignment is audited', (int)Database::fetchValue("SELECT COUNT(*) FROM tenant_audit_log WHERE tenant_id=? AND action='user.locations'", [$T]) >= 1);
+
+$actAs($cashierU);
+check('the Cashier may use the Store', Permission::canUseLocation($store) === true);
+check('but not Main, explicitly or by default', Permission::canUseLocation($main) === false && Permission::canUseLocation(null) === false);
+check('filterLocations keeps only the Store', array_column(Permission::filterLocations(LocationModel::all($T, true)), 'id') === [$store]);
+$r = SaleModel::create(date('Y-m-d'), [['product_id'=>$LP, 'quantity'=>2, 'unit_price'=>9000]], '', ['location_id'=>$store]);
+check('a sale at their own location works', $r['success'] === true, $r['error'] ?? '');
+$r = SaleModel::create(date('Y-m-d'), [['product_id'=>$LP, 'quantity'=>2, 'unit_price'=>9000]], '', ['location_id'=>$main]);
+check('a sale at Main is refused', $r['success'] === false && stripos($r['error'], 'access') !== false, $r['error'] ?? '');
+$r = SaleModel::create(date('Y-m-d'), [['product_id'=>$LP, 'quantity'=>2, 'unit_price'=>9000]]);
+check('a sale with no location (which means Main) is refused too', $r['success'] === false, $r['error'] ?? '');
+check('an adjustment at Main is refused, at the Store works', InventoryModel::adjust($LP, -1, 'x', $main) === false && InventoryModel::adjust($LP, -1, 'x', $store) === true);
+$threw = false; try { CycleCountModel::record([['product_id'=>$LP, 'counted'=>1]], $T, null); } catch (RuntimeException $e) { $threw = true; }
+check('a whole-business count is refused for a restricted user', $threw);
+check('counting their own location works', CycleCountModel::record([['product_id'=>$LP, 'counted'=>qAt($LP, $store)]], $T, $store) === 0);
+[$d1, $m1] = TransferModel::dispatch($LP, $main, $store, 1);
+check('they cannot send stock from a location that is not theirs', $d1 === false, is_string($m1) ? $m1 : '');
+[$d2, $tid] = TransferModel::dispatch($LP, $store, $main, 3);
+check('they can send from their own location', $d2 === true);
+[$rc] = TransferModel::receive((int)$tid, $T);
+check('but cannot receive at Main, which is not theirs', $rc === false);
+$actAs($ownerU);
+[$rc2] = TransferModel::receive((int)$tid, $T);
+check('the Owner can receive it', $rc2 === true);
+
+$actAs($cashierU);
+$d = date('Y-m-d');
+[$cu1] = CashUpModel::open($d, 'a', null, $T);
+check('a restricted user cannot open the whole-business cash-up', $cu1 === false);
+[$cu2] = CashUpModel::open($d, 'b', $main, $T);
+check('nor Main\'s', $cu2 === false);
+[$cu3, $cuRow] = CashUpModel::open($d, 'c', $store, $T);
+check('they can open their own', $cu3 === true && (int)$cuRow['location_id'] === $store);
+$actAs($ownerU);
+CashUpModel::open($d, 'owner-main', $main, $T);
+$actAs($cashierU);
+$hist = CashUpModel::all(1, $T)['data'];
+check('their cash-up list shows only their location', $hist && count(array_filter($hist, fn($h) => (int)$h['location_id'] !== $store)) === 0, count($hist) . ' rows');
+
+$actAs($ownerU);
+[$extra, $extraId] = LocationModel::create('Temp Kiosk', null, $T);
+UserModel::setLocations($cashierU, [$store, $extraId], $T);
+check('two locations assigned', count(UserModel::locationIds($cashierU, $T)) === 2);
+LocationModel::delete($extraId, $T);
+check('deleting a location removes it from assignments', UserModel::locationIds($cashierU, $T) === [$store]);
+UserModel::setLocations($cashierU, [], $T);
+$actAs($cashierU);
+check('an empty assignment lifts the restriction', Permission::allowedLocationIds() === null && Permission::canUseLocation($main));
+$actAs(null);
 
 echo "\n=== F: SMB tenant unaffected (no locations, INV-1) ===\n";
 $S = makeTenant('smb', 'smb');

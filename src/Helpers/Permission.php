@@ -89,6 +89,39 @@ class Permission
         redirect('index.php');
     }
 
+    private static ?array $cacheLocations = null;
+    private static bool $cacheLocationsSet = false;
+
+    /**
+     * The locations the signed-in user may work at (FR-RBAC-06), or null for "all". Null for an Owner,
+     * for a user nobody has restricted, and when there is no signed-in user (CLI, tests, the API).
+     */
+    public static function allowedLocationIds(): ?array
+    {
+        if (self::$cacheLocationsSet) return self::$cacheLocations;
+        self::$cacheLocationsSet = true;
+        $uid = $_SESSION['user_id'] ?? null;
+        if (!$uid || empty($_SESSION['tenant_id']) || self::isOwner()) return self::$cacheLocations = null;
+        $ids = UserModel::locationIds((int)$uid, Tenant::id());
+        return self::$cacheLocations = ($ids ?: null);
+    }
+
+    /** May the user work at this location? `null` means the default (the Main Location). */
+    public static function canUseLocation(?int $locationId, ?int $tenantId = null): bool
+    {
+        $allowed = self::allowedLocationIds();
+        if ($allowed === null) return true;
+        $id = $locationId ?: LocationModel::mainId($tenantId);
+        return $id !== null && in_array((int)$id, $allowed, true);
+    }
+
+    /** Filter a list of location rows down to those the user may use. */
+    public static function filterLocations(array $locations): array
+    {
+        $allowed = self::allowedLocationIds();
+        return $allowed === null ? $locations : array_values(array_filter($locations, fn($l) => in_array((int)$l['id'], $allowed, true)));
+    }
+
     /** Record that the current user was refused `$key`. Never throws (audit failures are swallowed). */
     public static function recordDenial(string $key): void
     {
@@ -108,6 +141,8 @@ class Permission
     {
         self::$cacheKeys = null;
         self::$cacheOwner = null;
+        self::$cacheLocations = null;
+        self::$cacheLocationsSet = false;
     }
 
     /** The full permission catalogue grouped by area, for the role editor UI. */

@@ -301,10 +301,11 @@ ob_start(); ?>
         <?= CSRF::field() ?>
         <input type="hidden" name="product_id" :value="adjust.id">
         <p class="text-sm text-ink-2">Product: <strong class="text-ink" x-text="adjust.name"></strong></p>
-        <?php $adjLocs = Tier::feature('locations') ? LocationModel::all(null, true) : []; if (count($adjLocs) > 1): ?>
+        <?php $adjLocs = Tier::feature('locations') ? Permission::filterLocations(LocationModel::all(null, true)) : []; if (count($adjLocs) > 1 || (Permission::allowedLocationIds() !== null && $adjLocs)): ?>
         <?= ui_field(
-              '<select name="location_id" class="w-full px-3 py-2 border border-line rounded-lg text-sm bg-surface text-ink"><option value="">Main location (default)</option>'
-              . implode('', array_map(fn($l) => $l['is_main'] ? '' : '<option value="' . (int)$l['id'] . '">' . e($l['name']) . '</option>', $adjLocs))
+              '<select name="location_id" class="w-full px-3 py-2 border border-line rounded-lg text-sm bg-surface text-ink">'
+              . (Permission::allowedLocationIds() === null ? '<option value="">Main location (default)</option>' : '')
+              . implode('', array_map(fn($l) => ($l['is_main'] && Permission::allowedLocationIds() === null) ? '' : '<option value="' . (int)$l['id'] . '">' . e($l['name']) . '</option>', $adjLocs))
               . '</select>',
               ['label' => 'Location', 'hint' => 'Where the stock was added or removed.']
         ) ?>

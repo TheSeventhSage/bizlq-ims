@@ -134,9 +134,11 @@ if ($action === 'new') {
     }
     // FR-LOC-04: with more than one location, the sale is made AT one (default Main) and availability
     // on the screen follows the choice.
-    $saleLocs   = Tier::feature('locations') ? LocationModel::all(null, true) : [];
-    $locChoice  = count($saleLocs) > 1;
+    $saleLocs   = Tier::feature('locations') ? Permission::filterLocations(LocationModel::all(null, true)) : [];
+    $locChoice  = count($saleLocs) > 1 || (Permission::allowedLocationIds() !== null && count($saleLocs) >= 1);
+    // The default is Main, unless the user is restricted to other locations: then their first.
     $mainLocId  = (int)(LocationModel::mainId() ?? 0);
+    if ($saleLocs && !in_array($mainLocId, array_map(fn($l) => (int)$l['id'], $saleLocs), true)) $mainLocId = (int)$saleLocs[0]['id'];
     $stockMatrix = $locChoice ? LocationModel::stockMatrix() : [];
     // Pre-save confirmation preview (backlog): skip it if this user has permanently dismissed it.
     $me          = UserModel::find((int)($_SESSION['user_id'] ?? 0));

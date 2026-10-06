@@ -49,6 +49,7 @@ class TransferModel
         if (!$from || !$to) return [false, 'Invalid location.'];
         if ((int)$to['is_active'] !== 1) return [false, 'The destination location is inactive.'];
         if (!ProductModel::find($productId, $tenantId)) return [false, 'Invalid product.'];
+        if (!Permission::canUseLocation($fromLoc, $tenantId)) return [false, 'You can only send stock from your own locations.'];
 
         $available = LocationModel::productQtyAt($productId, $fromLoc, $tenantId);
         if ($qty - $available > 0.0000001) {
@@ -101,6 +102,7 @@ class TransferModel
         if (!$from || !$to) return [false, 'Invalid location.'];
         if ((int)$to['is_active'] !== 1) return [false, 'The destination location is inactive.'];
         if (!ProductModel::find($productId, $tenantId)) return [false, 'Invalid product.'];
+        if (!Permission::canUseLocation($fromLoc, $tenantId)) return [false, 'You can only send stock from your own locations.'];
 
         Database::beginTransaction();
         try {
@@ -151,6 +153,10 @@ class TransferModel
             $pid = (int)$t['product_id']; $qty = (float)$t['quantity'];
             InventoryModel::lockProduct($pid, $tenantId);
             $targetId = (int)($receive ? $t['to_location_id'] : $t['from_location_id']);
+            if (!Permission::canUseLocation($targetId, $tenantId)) {
+                Database::rollback();
+                return [false, $receive ? 'Only someone at the destination can receive this.' : 'Only someone at the sending location can cancel this.'];
+            }
             $target = LocationModel::find($targetId, $tenantId);
             if (!$target) { Database::rollback(); return [false, 'The location no longer exists.']; }
             if ((int)$target['is_main'] === 0) self::adjustNonMain($pid, $targetId, $qty, $tenantId);

@@ -168,6 +168,9 @@ class SaleModel
             if ((int)$loc['is_active'] !== 1) return ['success' => false, 'error' => 'That location is inactive.'];
             $locationId = (int)$loc['id'];
         }
+        if ($locOn && !Permission::canUseLocation($locationId, $tenantId)) {
+            return ['success' => false, 'error' => 'You do not have access to that location.'];
+        }
         // Where availability is judged: the chosen location, else Main (not the product total, which also
         // counts stock held at other locations).
         $availLocId = $locOn ? ($locationId ?? LocationModel::mainId($tenantId)) : null;

@@ -31,6 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $locations = LocationModel::all(null, true);
+$fromLocations = Permission::filterLocations($locations);   // a restricted user sends only from their own locations
 $products  = ProductModel::allActive();
 $result    = TransferModel::all(max(1, (int)($_GET['page'] ?? 1)));
 
@@ -54,7 +55,7 @@ ob_start(); ?>
         </select></div>
       <div><label class="block text-xs font-medium text-slate-600 mb-1">From</label>
         <select name="from_location_id" required class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm bg-white">
-          <?php foreach ($locations as $l): ?><option value="<?= $l['id'] ?>"><?= e($l['name']) ?></option><?php endforeach; ?>
+          <?php foreach ($fromLocations as $l): ?><option value="<?= $l['id'] ?>"><?= e($l['name']) ?></option><?php endforeach; ?>
         </select></div>
       <div><label class="block text-xs font-medium text-slate-600 mb-1">To</label>
         <select name="to_location_id" required class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm bg-white">

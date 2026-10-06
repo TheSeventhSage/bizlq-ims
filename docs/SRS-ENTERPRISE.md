@@ -402,7 +402,7 @@ All new tables carry `tenant_id` and are optional to SMB operation (INV-1).
 
 Every enterprise module (tier and upgrade, reconciliation, purchasing, customers, returns, tax,
 units/batches/barcodes, cash-up, audit, notifications) is built. The gaps are: per-location
-permissions (FR-RBAC-06), tenant-wide day opening/closing (FR-RECON-07 partial), 2FA
+tenant-wide day opening/closing (FR-RECON-07 partial), 2FA
 (FR-RBAC-03), email login (FR-RBAC-02), demand forecasting (FR-ANALYTICS-03), API writes (FR-API-01;
 the read API is already rate limited at 120 requests a minute per token).
 CI, integer-kobo money (NFR-MAINT-03) and the CSP nonce refactor were completed 2026-10-06.
@@ -428,7 +428,7 @@ Open work is tracked in [PROJECT-SCOPE.md](PROJECT-SCOPE.md) Sec. 4.
 | FR-RBAC-03 | N | No TOTP or 2FA code anywhere |
 | FR-RBAC-04 | B | `RoleModel`, custom roles |
 | FR-RBAC-05 | B | 403 and a `permission.denied` row (permission key, method, URL, actor) in the tenant audit log for Enterprise tenants (`Permission::recordDenial`); `rbac_scenarios.php` Sec. G |
-| FR-RBAC-06 | N | No user-to-location link; roles are tenant-wide |
+| FR-RBAC-06 | B | `user_locations` (migration 028); restricted users act only at their locations; `location_scenarios.php` Sec. P |
 | FR-RBAC-07, 08 | B | Owner protection in `UserModel`/`RoleModel` |
 | FR-PUR-01..06 | B | `SupplierModel`, `PurchaseOrderModel`, `CostLotModel` (FIFO), `purchasing_scenarios.php` |
 | FR-LOC-01, 02, 05 | B | `LocationModel`; Main Location is the derived remainder |

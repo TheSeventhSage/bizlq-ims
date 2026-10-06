@@ -81,6 +81,8 @@ class CashUpModel
         $tenantId ??= Tenant::id();
         $shift = trim($shift) !== '' ? trim($shift) : 'default';
         if ($locationId && !LocationModel::find($locationId, $tenantId)) return [false, null];
+        // A user restricted to certain locations cannot open the tenant-wide cash-up or someone else's.
+        if (Permission::allowedLocationIds() !== null && ($locationId === null || !Permission::canUseLocation($locationId, $tenantId))) return [false, null];
         $exp = self::expectedCash($date, $tenantId, $locationId);
 
         $existing = Database::fetchOne(
@@ -180,13 +182,16 @@ class CashUpModel
     public static function all(int $page = 1, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
-        $total = (int)Database::fetchValue('SELECT COUNT(*) FROM cash_ups WHERE tenant_id = ?', [$tenantId]);
+        // A user restricted to certain locations sees only the cash-ups of those locations.
+        $allowed = Permission::allowedLocationIds();
+        $locSql  = $allowed !== null ? ' AND c.location_id IN (' . implode(',', array_map('intval', $allowed)) . ')' : '';
+        $total = (int)Database::fetchValue("SELECT COUNT(*) FROM cash_ups c WHERE c.tenant_id = ?{$locSql}", [$tenantId]);
         $pg    = paginate($total, $page);
         $rows  = Database::fetchAll(
             "SELECT c.*, u.username AS counted_by_name
                FROM cash_ups c
                LEFT JOIN users u ON u.id = c.counted_by
-              WHERE c.tenant_id = ?
+              WHERE c.tenant_id = ?{$locSql}
               ORDER BY c.business_date DESC, c.id DESC
               LIMIT ? OFFSET ?",
             [$tenantId, $pg['perPage'], $pg['offset']]

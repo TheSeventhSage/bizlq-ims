@@ -7,10 +7,12 @@ Auth::require();
 // business day, because the perpetual ledger (not a daily full count) is the source of
 // truth. Counting a subset and posting the deltas is the standard drift-correction path.
 // FR-LOC: an Enterprise tenant with several locations counts one location at a time.
-$countLocs = Tier::feature('locations') ? LocationModel::all(null, true) : [];
+$countLocs = Tier::feature('locations') ? Permission::filterLocations(LocationModel::all(null, true)) : [];
+$restricted = Permission::allowedLocationIds() !== null;       // a restricted user counts one of their own locations
 $countLoc  = null;
 $wantLoc   = (int)($_POST['location_id'] ?? $_GET['location'] ?? 0);
-if (count($countLocs) > 1 && $wantLoc && isset(array_column($countLocs, 'name', 'id')[$wantLoc])) $countLoc = $wantLoc;
+if ($wantLoc && isset(array_column($countLocs, 'name', 'id')[$wantLoc]) && (count($countLocs) > 1 || $restricted)) $countLoc = $wantLoc;
+if ($restricted && $countLoc === null && $countLocs) $countLoc = (int)$countLocs[0]['id'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     CSRF::require();
@@ -41,11 +43,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $products = CycleCountModel::products(null, $countLoc);
 
 ob_start(); ?>
-<?php if (count($countLocs) > 1): ?>
+<?php if (count($countLocs) > 1 || $restricted): ?>
 <form method="GET" class="flex items-end gap-2 mb-4">
   <div><label class="block text-xs font-medium text-slate-600 mb-1">Count which location?</label>
     <select name="location" data-autosubmit class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
-      <option value="">The whole business (difference goes to Main)</option>
+      <?php if (!$restricted): ?><option value="">The whole business (difference goes to Main)</option><?php endif; ?>
       <?php foreach ($countLocs as $l): ?><option value="<?= (int)$l['id'] ?>" <?= $countLoc === (int)$l['id'] ? 'selected' : '' ?>><?= e($l['name']) ?></option><?php endforeach; ?>
     </select></div>
 </form>

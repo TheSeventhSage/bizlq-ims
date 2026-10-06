@@ -293,6 +293,7 @@ class InventoryModel
     public static function adjust(int $productId, float $delta, string $note, ?int $locationId = null): bool
     {
         $tenantId = Tenant::id();
+        if (class_exists('Permission') && !Permission::canUseLocation($locationId, $tenantId)) return false;
         Database::beginTransaction();
         try {
             self::postMovement($productId, $delta, 'adjustment', null, $note, $tenantId, $locationId);

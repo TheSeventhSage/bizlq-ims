@@ -73,14 +73,26 @@ $existing   = Database::fetchOne(
 );
 $todays     = Database::fetchAll('SELECT * FROM cash_ups WHERE tenant_id = ? AND business_date = ? ORDER BY id', [Tenant::id(), $date]);
 $history    = CashUpModel::all(max(1, (int)($_GET['page'] ?? 1)));
-$cashLocs   = Tier::feature('locations') ? LocationModel::all(null, true) : [];
+$cashLocs   = Tier::feature('locations') ? Permission::filterLocations(LocationModel::all(null, true)) : [];
+$cashRestricted = Permission::allowedLocationIds() !== null;
 $locNames   = array_column($cashLocs, 'name', 'id');
-$locSelect  = count($cashLocs) > 1
+$locSelect  = (count($cashLocs) > 1 || $cashRestricted)
     ? '<div><label class="block text-xs font-medium text-slate-600 mb-1">Location</label><select name="location_id" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">'
-      . '<option value="">All locations</option>'
+      . ($cashRestricted ? '' : '<option value="">All locations</option>')
       . implode('', array_map(fn($l) => '<option value="' . (int)$l['id'] . '">' . e($l['name']) . '</option>', $cashLocs))
       . '</select></div>'
     : '';
+if ($cashRestricted) {
+    // A user restricted to certain locations sees only their own drawers, not the whole business.
+    $b = ['sales' => 0, 'receipts' => 0, 'refunds' => 0, 'expected' => 0];
+    foreach ($cashLocs as $l) {
+        $x = CashUpModel::expectedCash($date, null, (int)$l['id']);
+        foreach ($b as $k => $_) $b[$k] += $x[$k];
+    }
+    $breakdown = $b;
+    $todays    = array_values(array_filter($todays, fn($c) => !empty($c['location_id']) && Permission::canUseLocation((int)$c['location_id'])));
+    $existing  = $todays[0] ?? null;
+}
 $canManage  = Permission::can('settings.manage');
 $canApprove = Permission::can('cash.approve');
 

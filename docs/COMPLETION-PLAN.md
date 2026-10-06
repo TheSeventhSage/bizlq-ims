@@ -188,12 +188,14 @@ Status key: **todo**, **done**, **partial**. Priority from PROJECT-SCOPE. The or
   receive and cancel-after-receive refused; ledgers match quantities at every step. Verified through the
   real transfers page in headless Chrome.
 
-### 7. #5 User-to-location assignment - M
+### 7. #5 User-to-location assignment - M - DONE 2026-10-06
 
-- `user_locations (user_id, location_id)`; a user with no rows sees all locations (today's
-  behaviour). With rows, sale, transfer, count and cash-up pages restrict to those locations.
-  Permission keys stay tenant-wide; assignment narrows the data scope, not the action set.
-- **Migration:** `028_user_locations.sql`. **Tests:** `rbac_scenarios.php` extended.
+- `user_locations` (migration 028). No rows means every location (today's behaviour, and always for an
+  Owner). Enforced in the models, not only the pages: `Permission::canUseLocation` guards sales,
+  adjustments, cycle counts, transfers (send from yours, receive at yours) and cash-up; a restricted user
+  cannot do whole-business counts or the all-locations cash-up and sees only their own cash-ups.
+  Users page has a per-user "Works at" editor; assignments are audited and cleaned up when a location or
+  user is deleted. Tests: `location_scenarios.php` Sec. P (107 checks in total).
 
 ### 8. #7 2FA (TOTP) - M
 
@@ -242,7 +244,7 @@ Not planned for build. #20 is covered by the health endpoint and logs; revisit w
 | 4 Denials | done | denials commit |
 | 5 Per-location sales | done | location-sales commit |
 | 6 In-transit | done | in-transit commit |
-| 7 User locations | todo | |
+| 7 User locations | done | user-locations commit |
 | 8 2FA | todo | |
 | 9 API | todo | |
 | 10 Forecasting | todo | |

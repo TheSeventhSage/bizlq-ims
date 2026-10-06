@@ -72,6 +72,7 @@ class LocationModel
         $used = (int)Database::fetchValue('SELECT COUNT(*) FROM stock_transfers WHERE (from_location_id = ? OR to_location_id = ?) AND tenant_id = ?', [$id, $id, $tenantId]);
         if ($used > 0) return [false, 'This location has transfer history; deactivate it instead.'];
         Database::query('DELETE FROM stock_by_location WHERE location_id = ? AND tenant_id = ?', [$id, $tenantId]);
+        Database::query('DELETE FROM user_locations WHERE location_id = ? AND tenant_id = ?', [$id, $tenantId]);
         Database::query('DELETE FROM locations WHERE id = ? AND tenant_id = ?', [$id, $tenantId]);
         return [true, ''];
     }

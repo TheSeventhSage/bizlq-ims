@@ -25,6 +25,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'set_role') {
         [$ok, $err] = UserModel::setRole((int)$_POST['user_id'], (int)$_POST['role_id']);
         $ok ? Flash::success('Role updated.') : Flash::error($err);
+    } elseif ($action === 'set_locations') {
+        [$ok, $err] = UserModel::setLocations((int)$_POST['user_id'], array_map('intval', (array)($_POST['location_ids'] ?? [])));
+        $ok ? Flash::success('Locations updated.') : Flash::error($err);
     } elseif ($action === 'toggle_active') {
         [$ok, $err] = UserModel::setActive((int)$_POST['user_id'], ($_POST['active'] ?? '') === '1');
         $ok ? Flash::success('User updated.') : Flash::error($err);
@@ -37,6 +40,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $users      = UserModel::all();
 $assignable = RoleModel::assignable();
+$userLocs   = Tier::feature('locations') ? LocationModel::all(null, true) : [];
+$showLocs   = count($userLocs) > 1;
+$locName    = array_column($userLocs, 'name', 'id');
 
 ob_start(); ?>
 <div class="max-w-5xl mx-auto" x-data="{ addOpen:false }">
@@ -74,6 +80,7 @@ ob_start(); ?>
           <tr>
             <th class="text-left px-4 py-3 font-medium text-slate-600">User</th>
             <th class="text-left px-4 py-3 font-medium text-slate-600">Role</th>
+            <?php if ($showLocs): ?><th class="text-left px-4 py-3 font-medium text-slate-600">Works at</th><?php endif; ?>
             <th class="text-left px-4 py-3 font-medium text-slate-600">Status</th>
             <th class="text-left px-4 py-3 font-medium text-slate-600">Last login</th>
             <th class="text-right px-4 py-3 font-medium text-slate-600">Actions</th>
@@ -100,6 +107,25 @@ ob_start(); ?>
               </form>
               <?php endif; ?>
             </td>
+            <?php if ($showLocs): $assigned = $u['is_owner'] ? [] : UserModel::locationIds((int)$u['id']); ?>
+            <td class="px-4 py-3 align-top">
+              <?php if ($u['is_owner']): ?>
+              <span class="text-xs text-slate-500">All locations</span>
+              <?php else: ?>
+              <details>
+                <summary class="text-xs cursor-pointer text-slate-700"><?= $assigned ? e(implode(', ', array_map(fn($id) => $locName[$id] ?? '?', $assigned))) : 'All locations' ?></summary>
+                <form method="POST" class="mt-2 space-y-1">
+                  <?= CSRF::field() ?><input type="hidden" name="action" value="set_locations"><input type="hidden" name="user_id" value="<?= (int)$u['id'] ?>">
+                  <?php foreach ($userLocs as $l): ?>
+                  <label class="flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" name="location_ids[]" value="<?= (int)$l['id'] ?>" <?= in_array((int)$l['id'], $assigned, true) ? 'checked' : '' ?> class="rounded border-slate-300"> <?= e($l['name']) ?></label>
+                  <?php endforeach; ?>
+                  <p class="text-[11px] text-slate-400">Tick none for every location.</p>
+                  <button type="submit" class="text-xs font-semibold text-indigo-600 hover:underline">Save</button>
+                </form>
+              </details>
+              <?php endif; ?>
+            </td>
+            <?php endif; ?>
             <td class="px-4 py-3">
               <span class="inline-flex px-2 py-0.5 rounded text-xs font-medium <?= $u['is_active'] ? 'bg-green-100 text-green-700' : 'bg-slate-200 text-slate-600' ?>"><?= $u['is_active'] ? 'Active' : 'Inactive' ?></span>
             </td>
