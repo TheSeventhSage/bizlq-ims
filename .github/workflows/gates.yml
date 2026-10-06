@@ -1,0 +1,64 @@
+# Runs every gate suite on a fresh MariaDB on each push and pull request.
+# The suites build and remove their own disposable tenants; this database is throwaway.
+name: gates
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: ci_password
+          MARIADB_DATABASE: ims_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, mbstring, curl, openssl
+          coverage: none
+
+      - name: Write test config
+        run: |
+          sed -e "s/define('DB_HOST', 'localhost')/define('DB_HOST', '127.0.0.1')/" \
+              -e "s/define('DB_NAME', 'ims_db')/define('DB_NAME', 'ims_ci')/" \
+              -e "s/define('DB_PASS', '')/define('DB_PASS', 'ci_password')/" \
+              config/config.example.php > config/config.php
+          grep -E "DB_(HOST|NAME|PASS)" config/config.php
+
+      - name: Migrate
+        run: php database/migrate.php
+
+      - name: Gate suites
+        run: |
+          for f in integrity tier_upgrade rbac billing purchasing location customer returns_tax uom_batch cashup platform reliability; do
+            echo "=== $f ==="
+            php database/tests/${f}_scenarios.php || { echo "FAILED: $f"; exit 1; }
+          done
+
+  css:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - name: Build CSS and fail if the committed bundle is stale
+        run: |
+          npm run build:css
+          git diff --exit-code public/assets/vendor/app.css

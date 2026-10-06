@@ -214,7 +214,7 @@ Not planned for build. #20 is covered by the health endpoint and logs; revisit w
 | Item | State | Commit |
 |---|---|---|
 | 0 Housekeeping | done | docs commit |
-| 1 CI | todo | |
+| 1 CI | done (first remote run pending) | ci commit |
 | 2 Kobo | todo | |
 | 3 CSP | todo | |
 | 4 Denials | todo | |

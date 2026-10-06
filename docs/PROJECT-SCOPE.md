@@ -56,7 +56,7 @@ backlog is built except G1, G2, H2 and H3.
 
 | Phase | Result |
 |---|---|
-| 0 Integrity | Done and test-gated (append-only ledger, row locks, delta close, void and backdate guards, migration runner). CI is not done. |
+| 0 Integrity | Done and test-gated (append-only ledger, row locks, delta close, void and backdate guards, migration runner). CI added 2026-10-06. |
 | 1 Tier and wizard | Done |
 | 2 RBAC | Done except 2FA, email login and per-location permissions |
 | 3 Purchasing | Done |
@@ -75,7 +75,7 @@ Priority: **H** correctness or contract gap, **M** planned feature, **L** later 
 
 | # | Item | Pri | Source | Notes |
 |---|---|---|---|---|
-| 1 | Automated CI that runs the gate suite on every push | H | Phase 0.2 | Repo is now git; no `.github/` or other pipeline. Gate is manual |
+| 1 | Automated CI that runs the gate suite on every push | H | Phase 0.2 | **Done 2026-10-06**: `.github/workflows/gates.yml` (12 gates on fresh MariaDB + CSS freshness). Proven on a fresh local database; first remote run pending |
 | 2 | Money as integer minor units (or bcmath) | H | NFR-MAINT-03, Phase 0.2 | Columns are `DECIMAL(12,2)`; models use float + `round()`. Roadmap exit criterion "no float in SaleModel/FinancialModel" is not met |
 | 3 | CSP nonce refactor, drop `unsafe-inline` and `unsafe-eval` | H | Phase 10 | `bootstrap.php` still allows both. Needs inline `on*` handlers moved to listeners |
 | 4 | Per-location sales, opening/closing, adjustments (location selector) | M | FR-LOC-04, FR-RECON-07 | Cash-up `location_id` is unused (NULL) |

@@ -183,6 +183,8 @@ are the last known-green totals; re-run to confirm.
 | `platform_scenarios.php` | 9 | Audit before/after, reorder auto-draft, job queue retry/backoff, API token hash/scope | Sales, Tier | 26 |
 | `reliability_scenarios.php` | 10 | markPaid/markFailed, reconcile-sweep age filter, renewal reminder throttle | Billing | 25 |
 
+**CI:** `.github/workflows/gates.yml` runs the migrations and all 12 gates on a fresh MariaDB for every push and pull request, and a second job fails if `public/assets/vendor/app.css` is stale. To reproduce locally, point a copy of `config.php` at an empty schema, run `php database/migrate.php`, then the loop below. Use XAMPP's PHP (`C:\xampp\php\php.exe`): other builds may lack `pdo_mysql`.
+
 Plus: `ledger_probe.php [tenantId]` (ongoing on-hand monitor) and the concurrency worker.
 
 **Run the whole suite** (stop at the first red):
