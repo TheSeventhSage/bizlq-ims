@@ -229,7 +229,7 @@ Not planned for build. #20 is covered by the health endpoint and logs; revisit w
 | 1 CI | done (first remote run pending) | ci commit |
 | 2 Kobo | done (production run pending) | kobo commit |
 | 3 CSP | done | csp commit |
-| 4 Denials | todo | |
+| 4 Denials | done | denials commit |
 | 5 Per-location sales | todo | |
 | 6 In-transit | todo | |
 | 7 User locations | todo | |

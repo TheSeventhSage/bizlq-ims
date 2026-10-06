@@ -83,7 +83,7 @@ Priority: **H** correctness or contract gap, **M** planned feature, **L** later 
 | 6 | Transfer in-transit state | M | FR-LOC-03 | Transfers are single-step |
 | 7 | 2FA (TOTP), enforceable per role | M | FR-RBAC-03, NFR-SEC-09 | No code |
 | 8 | Email login | M | FR-RBAC-01/02 | Login is by `username`. Decide: change the SRS or the code |
-| 9 | Denied-permission events in the tenant audit log | M | FR-RBAC-05 | Denials go to the app log only; `Permission.php` comment is out of date |
+| 9 | ~~Denied-permission events in the tenant audit log~~ | M | FR-RBAC-05 | **Done 2026-10-06**: `Permission::recordDenial` writes `permission.denied`; the stale comment is fixed |
 | 10 | `created_by` / `updated_by` on all mutating records (G1) | M | FR-AUDIT-02, backlog G1 | Only sales, expenses, POs, transfers, some others have `created_by`; no `updated_by`. Brainstorm first |
 | 11 | API: write endpoints | M | FR-API-01 | 4 read resources, rate limited at 120 requests a minute per token (this was wrongly listed as missing); scopes exist; no write endpoints |
 | 12 | Demand forecasting, hourly and day-of-week patterns | M | FR-ANALYTICS-03 | Not started |
@@ -133,7 +133,7 @@ Things that are marked done or documented as fact but do not match the code, or 
 | DEPLOYMENT.md, BACKUP-DR.md | Current (Aug 2026) | Fine |
 | UPDATES.md | A 2026-06-30 change log of the first business-day work; superseded by migrations 009 onward | Banner added marking it historical (this change) |
 | IMS_SRS_v2.0_MultiTenant.pdf | Pre-Enterprise SRS | Superseded by SRS-ENTERPRISE.md. Keep as history |
-| Code comment in Permission.php | Says audit log "lands in Phase 9"; it has | Fix with #9 |
+| Code comment in Permission.php | Said audit log "lands in Phase 9"; it has | Fixed with #9 |
 
 ## 7. Legend
 

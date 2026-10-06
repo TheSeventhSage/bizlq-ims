@@ -75,18 +75,32 @@ class Permission
     }
 
     /**
-     * Guard a privileged action: 403 (or redirect) + log on denial (FR-RBAC-05). The tenant
-     * audit log lands in Phase 9 (FR-AUDIT); until then denials are written to the app log.
+     * Guard a privileged action: 403 (or redirect) + log on denial (FR-RBAC-05). A denial is written
+     * to the app log and, for tenants that keep an audit log (Enterprise), to the tenant audit log
+     * as `permission.denied` with the key and the URL, so an owner can see who is trying what.
      */
     public static function require(string $key): void
     {
         if (self::can($key)) return;
 
-        $uid = $_SESSION['user_id'] ?? '?';
-        Logger::error("RBAC denied: user {$uid} lacks '{$key}'");
+        self::recordDenial($key);
         if (!headers_sent()) http_response_code(403);
         Flash::error("You don't have permission to do that.");
         redirect('index.php');
+    }
+
+    /** Record that the current user was refused `$key`. Never throws (audit failures are swallowed). */
+    public static function recordDenial(string $key): void
+    {
+        $uid = $_SESSION['user_id'] ?? '?';
+        Logger::error("RBAC denied: user {$uid} lacks '{$key}'");
+        if (class_exists('AuditModel')) {
+            AuditModel::log('permission.denied', 'permission', null, null, [
+                'permission' => $key,
+                'method'     => $_SERVER['REQUEST_METHOD'] ?? 'CLI',
+                'url'        => $_SERVER['REQUEST_URI'] ?? '',
+            ]);
+        }
     }
 
     /** Reset per-request caches (used by tests that switch acting user). */

@@ -427,7 +427,7 @@ Open work is tracked in [PROJECT-SCOPE.md](PROJECT-SCOPE.md) Sec. 4.
 | FR-RBAC-02 | P | Login is **username** + password, not email. Password reset by emailed token is built |
 | FR-RBAC-03 | N | No TOTP or 2FA code anywhere |
 | FR-RBAC-04 | B | `RoleModel`, custom roles |
-| FR-RBAC-05 | P | 403 and a log line (`Permission::require`); denials are not written to the tenant audit log |
+| FR-RBAC-05 | B | 403 and a `permission.denied` row (permission key, method, URL, actor) in the tenant audit log for Enterprise tenants (`Permission::recordDenial`); `rbac_scenarios.php` Sec. G |
 | FR-RBAC-06 | N | No user-to-location link; roles are tenant-wide |
 | FR-RBAC-07, 08 | B | Owner protection in `UserModel`/`RoleModel` |
 | FR-PUR-01..06 | B | `SupplierModel`, `PurchaseOrderModel`, `CostLotModel` (FIFO), `purchasing_scenarios.php` |

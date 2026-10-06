@@ -25,7 +25,7 @@ $TENANT = (int)Database::lastInsertId();
 $_SESSION['tenant_id'] = $TENANT;
 
 register_shutdown_function(function () use ($TENANT) {
-    foreach (['password_resets','role_permissions','roles','users','tenants'] as $t) {
+    foreach (['tenant_audit_log','password_resets','role_permissions','roles','users','tenants'] as $t) {
         $col = $t === 'tenants' ? 'id' : 'tenant_id';
         try { Database::query("DELETE FROM `{$t}` WHERE `{$col}` = ?", [$TENANT]); } catch (Throwable $e) {}
     }
@@ -93,6 +93,23 @@ check('active user can authenticate', Auth::attempt('logintest', 'secretpw123') 
 UserModel::setActive($loginId, false, $TENANT);
 $res = Auth::attempt('logintest', 'secretpw123');
 check('deactivated user is refused', is_string($res) && stripos($res, 'deactivated') !== false, is_string($res) ? $res : 'logged in!');
+
+echo "
+=== G: a refused action lands in the tenant audit log (FR-RBAC-05) ===
+";
+$denials = fn() => Database::fetchAll("SELECT actor_id, after_json FROM tenant_audit_log WHERE tenant_id = ? AND action = 'permission.denied' ORDER BY id", [$TENANT]);
+actAs($ownerId);
+Permission::can('users.manage');   // an allowed check records nothing
+check('no denial row for an owner', count($denials()) === 0);
+actAs($cashierId);
+$_SERVER['REQUEST_URI'] = '/ims/public/users.php';
+Permission::recordDenial('users.manage');
+$rows = $denials();
+check('a denial writes exactly one audit row', count($rows) === 1);
+$after = json_decode($rows[0]['after_json'] ?? '[]', true);
+check('the row names the permission and the URL', ($after['permission'] ?? '') === 'users.manage' && ($after['url'] ?? '') === '/ims/public/users.php');
+check('the row records who was refused', (int)$rows[0]['actor_id'] === $cashierId);
+unset($_SERVER['REQUEST_URI']);
 
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);
 printf("\n%s  %d/%d checks passed.\n", $passed === $total ? '✅ ALL GREEN' : '❌ FAILURES', $passed, $total);
