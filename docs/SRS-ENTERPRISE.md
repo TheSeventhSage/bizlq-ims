@@ -404,8 +404,8 @@ Every enterprise module (tier and upgrade, reconciliation, purchasing, customers
 units/batches/barcodes, cash-up, audit, notifications) is built. The gaps are: per-location sales
 and permissions (FR-LOC-04, FR-RBAC-06, FR-RECON-07), transfer in-transit state (FR-LOC-03), 2FA
 (FR-RBAC-03), email login (FR-RBAC-02), demand forecasting (FR-ANALYTICS-03), API writes (FR-API-01;
-the read API is already rate limited at 120 requests a minute per token) and the CSP nonce refactor.
-CI and integer-kobo money (NFR-MAINT-03) were completed 2026-10-06.
+the read API is already rate limited at 120 requests a minute per token).
+CI, integer-kobo money (NFR-MAINT-03) and the CSP nonce refactor were completed 2026-10-06.
 
 ## Appendix B - Implementation status by requirement
 
@@ -462,8 +462,8 @@ Open work is tracked in [PROJECT-SCOPE.md](PROJECT-SCOPE.md) Sec. 4.
 | NFR-MAINT-01 | B | `database/migrate.php` and `schema_migrations` (25 migrations; 024 is a verified PHP data conversion) |
 | NFR-MAINT-02 | P | Logs and `health.php`; no error tracking |
 | NFR-MAINT-03 | B | Money is integer kobo (`BIGINT`) everywhere; `Money` helper, migration 024, `money_scenarios.php` |
-| Phase 0.2 CI | B | `.github/workflows/gates.yml`: 13 gates on a fresh MariaDB per push |
-| Phase 10 CSP nonce | N | `unsafe-inline` and `unsafe-eval` still in the CSP |
+| Phase 0.2 CI | B | `.github/workflows/gates.yml`: 14 gates on a fresh MariaDB per push |
+| Phase 10 CSP nonce | B | Nonce per request; no inline handlers; Alpine CSP build; `script-src 'self' 'nonce-...'` in every environment (`style-src` keeps `unsafe-inline`) |
 | Phase 10 Tailwind build, self-hosted Chart.js | B | `public/assets/vendor/` |
 
 Existing-module requirements retained from the baseline (`FR-PAY`, `FR-SA`, `FR-TEN`, `FR-PLAN`,

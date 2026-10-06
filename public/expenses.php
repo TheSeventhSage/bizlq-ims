@@ -191,7 +191,7 @@ ob_start(); ?>
             <td class="px-4 py-3 text-slate-500 text-xs"><?= $exp['created_by_username'] ? e($exp['created_by_username']) : '<span class="text-slate-300">-</span>' ?></td>
             <td class="px-4 py-3 text-right">
               <a href="?edit=<?= $exp['id'] ?>" class="text-blue-600 hover:underline text-xs mr-3">Edit</a>
-              <form method="POST" class="inline" onsubmit="return confirm('Delete this expense?')">
+              <form method="POST" class="inline" data-confirm="Delete this expense?">
                 <?= CSRF::field() ?>
                 <input type="hidden" name="action" value="delete">
                 <input type="hidden" name="id" value="<?= $exp['id'] ?>">

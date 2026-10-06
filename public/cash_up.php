@@ -118,7 +118,7 @@ ob_start(); ?>
   <!-- Date picker -->
   <form method="GET" class="mb-4 flex items-end gap-2">
     <div><label class="block text-xs font-medium text-slate-600 mb-1">Business date</label>
-      <input type="date" name="date" value="<?= e($date) ?>" max="<?= date('Y-m-d') ?>" onchange="this.form.submit()" class="px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+      <input type="date" name="date" value="<?= e($date) ?>" max="<?= date('Y-m-d') ?>" data-autosubmit class="px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
   </form>
 
   <!-- Expected cash breakdown -->

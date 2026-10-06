@@ -70,7 +70,7 @@ ob_start(); ?>
           <div class="flex gap-2">
             <button type="submit" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">Save</button>
             <?php if ((float)$loc['total_qty'] <= 0): ?>
-            <button type="submit" name="action" value="delete" onclick="return confirm('Delete this location?')" formnovalidate class="px-3 py-1.5 text-red-600 hover:text-red-700 text-sm font-medium">Delete</button>
+            <button type="submit" name="action" value="delete" data-confirm="Delete this location?" formnovalidate class="px-3 py-1.5 text-red-600 hover:text-red-700 text-sm font-medium">Delete</button>
             <?php endif; ?>
           </div>
         </form>

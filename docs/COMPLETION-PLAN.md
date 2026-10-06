@@ -106,19 +106,32 @@ Status key: **todo**, **done**, **partial**. Priority from PROJECT-SCOPE. The or
 - **Known leftovers:** `?ajax=product` on `sales.php` returns kobo and is unused; the plan prices in
   `config.php` stay naira constants and are multiplied at the payment boundary.
 
-### 3. #3 CSP nonce - H
+### 3. #3 CSP nonce - H - DONE 2026-10-06
 
-- **Step A (script nonce):** per-request nonce in `bootstrap.php`; `<script>` blocks get
-  `nonce="<?= csp_nonce() ?>"`; the 43 inline `on*=` handlers move to delegated listeners keyed on
-  `data-*` attributes; drop `'unsafe-inline'` from `script-src`.
-- **Step B (no eval):** Alpine's standard build evaluates `x-data` strings with `new Function`, so
-  `'unsafe-eval'` cannot go until the 81 Alpine usages use the `@alpinejs/csp` build with
-  `Alpine.data()` registered components. Done page by page, then `'unsafe-eval'` removed.
-- **Style:** `style-src 'unsafe-inline'` stays (inline `style=` attributes are pervasive and low
-  risk without script injection). Documented as accepted.
-- **Migration:** none. **Data risk:** none. **Test:** a lint test (`csp_scenarios.php`) that greps
-  the tree for `on\w+=` and un-nonced `<script>`; `_http_e2e.php` asserts the header has no
-  `unsafe-inline` in `script-src`; manual flows M1-M12 in a browser, since breakage is visual.
+- **What shipped:** `script-src 'self' 'nonce-<per request>'`, sent in every environment (it used to be
+  production only, so a dev box hid violations). No `unsafe-inline`, no `unsafe-eval`.
+  - 43 inline `on*` handlers removed. A small delegated script (`assets/js/ui.js`) handles the markup
+    contracts `data-confirm`, `data-autosubmit`, `data-print`, `data-href`, `data-dismiss`,
+    `data-toggle-target`; the sale builder routes `data-act` / `data-input` / `data-change` through
+    delegated listeners in its own script.
+  - Every inline `<script>` carries `nonce="<?= csp_nonce() ?>"`.
+  - Alpine moved from the standard build (3.14.1, evaluates attributes with `new Function`, which is
+    also an XSS gadget: injected `x-init` runs) to the **CSP build 3.17.4**, vendored at
+    `assets/vendor/alpine.csp.min.js`. Components that need real JavaScript (`flashMessage`,
+    `inventoryAdjust`, `closeConfirm`, plus the page components `stockIntake`, `poForm`, `payPoll`)
+    are registered with `Alpine.data`; the markup only names them. Simple toggles and assignments
+    stay inline because the CSP build evaluates them.
+  - `style-src 'unsafe-inline'` stays on purpose: 86 inline `style=` attributes and 3 `<style>` blocks
+    cannot execute code, and moving them is cosmetic work with no security return.
+- **Verification (real browser, headless Chrome):** `database/tools/browser/csp_check.js` asserts the
+  header, that an injected inline script, an injected `onclick` and an injected Alpine `x-init`
+  gadget are all blocked and reported, that 53 Alpine controls across 16 pages click without a
+  console error, that toggles and the adjust modal really open, and that `data-confirm` prompts and
+  Cancel stops the submit. `sales_parity.js` (preview equals recorded sale) and `smoke.js` (23 pages,
+  no console error) pass under the strict policy. New static gate `csp_scenarios.php` (9 checks)
+  keeps the tree compatible on every push and was shown to fail on a deliberate violation.
+- **Not covered:** the super-admin area was converted the same way but not driven in a browser (it
+  needs separate super-admin credentials); worth one manual pass.
 
 ### 4. #9 Denied-permission events - M
 
@@ -215,7 +228,7 @@ Not planned for build. #20 is covered by the health endpoint and logs; revisit w
 | 0 Housekeeping | done | docs commit |
 | 1 CI | done (first remote run pending) | ci commit |
 | 2 Kobo | done (production run pending) | kobo commit |
-| 3 CSP | todo | |
+| 3 CSP | done | csp commit |
 | 4 Denials | todo | |
 | 5 Per-location sales | todo | |
 | 6 In-transit | todo | |

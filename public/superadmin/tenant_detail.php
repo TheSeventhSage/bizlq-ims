@@ -108,7 +108,7 @@ ob_start(); ?>
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
       <h3 class="text-sm font-semibold text-slate-800 mb-1">Manual Pro Override</h3>
       <p class="text-xs text-slate-400 mb-4">Independent of any Paystack payment. Every change is logged.</p>
-      <form method="POST" onsubmit="return confirm('Apply this plan override for <?= e(addslashes($tenant['business_name'])) ?>?');" class="space-y-3">
+      <form method="POST" data-confirm="Apply this plan override for <?= e(($tenant['business_name'])) ?>?" class="space-y-3">
         <?= CSRF::field() ?>
         <input type="hidden" name="tenant_id" value="<?= $tenant['id'] ?>">
         <div>
@@ -146,7 +146,7 @@ ob_start(); ?>
       <?php if ($isEnt): ?>
       <p class="text-xs text-slate-500">This tenant activated Enterprise through the upgrade wizard.</p>
       <?php else: ?>
-      <form method="POST" onsubmit="return confirm('Change Enterprise eligibility for <?= e(addslashes($tenant['business_name'])) ?>?');" class="space-y-3">
+      <form method="POST" data-confirm="Change Enterprise eligibility for <?= e(($tenant['business_name'])) ?>?" class="space-y-3">
         <?= CSRF::field() ?>
         <input type="hidden" name="tenant_id" value="<?= $tenant['id'] ?>">
         <div>

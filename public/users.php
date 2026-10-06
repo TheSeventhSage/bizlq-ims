@@ -92,7 +92,7 @@ ob_start(); ?>
               <?php else: ?>
               <form method="POST" class="inline">
                 <?= CSRF::field() ?><input type="hidden" name="action" value="set_role"><input type="hidden" name="user_id" value="<?= $u['id'] ?>">
-                <select name="role_id" onchange="this.form.submit()" class="px-2 py-1 border border-slate-200 rounded text-sm bg-white">
+                <select name="role_id" data-autosubmit class="px-2 py-1 border border-slate-200 rounded text-sm bg-white">
                   <?php foreach ($assignable as $r): ?>
                   <option value="<?= $r['id'] ?>" <?= (int)$u['role_id'] === (int)$r['id'] ? 'selected' : '' ?>><?= e($r['name']) ?></option>
                   <?php endforeach; ?>
@@ -113,7 +113,7 @@ ob_start(); ?>
                   <?= CSRF::field() ?><input type="hidden" name="action" value="toggle_active"><input type="hidden" name="user_id" value="<?= $u['id'] ?>"><input type="hidden" name="active" value="<?= $u['is_active'] ? '0' : '1' ?>">
                   <button type="submit" class="text-xs font-medium text-slate-600 hover:text-slate-900"><?= $u['is_active'] ? 'Deactivate' : 'Activate' ?></button>
                 </form>
-                <form method="POST" class="inline" onsubmit="return confirm('Remove <?= e(addslashes($u['username'])) ?>?');">
+                <form method="POST" class="inline" data-confirm="Remove <?= e(($u['username'])) ?>?">
                   <?= CSRF::field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="user_id" value="<?= $u['id'] ?>">
                   <button type="submit" class="text-xs font-medium text-red-600 hover:text-red-700">Delete</button>
                 </form>

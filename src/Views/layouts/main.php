@@ -329,7 +329,7 @@ $notifTones = [
                                         : 'bg-warning-bg text-warning-fg border-warning-border');
     $fic  = $flash['type'] === 'success' ? 'check-circle' : ($flash['type'] === 'error' ? 'x' : 'alert');
   ?>
-  <div x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 5000)"
+  <div x-data="flashMessage" x-show="show"
        class="mx-6 mt-4 px-4 py-3 rounded-xl text-sm font-medium flex items-center gap-2 border <?= $fcls ?>">
     <?= ui_icon($fic, 'w-4 h-4', 2) ?>
     <span><?= e($flash['msg']) ?></span>
@@ -436,6 +436,8 @@ $notifTones = [
 <?php endif; ?>
 
 <!-- Alpine.js for sidebar toggle -->
-<script src="<?= BASE_URL ?>/assets/vendor/alpine.min.js" defer></script>
+<script src="<?= BASE_URL ?>/assets/js/ui.js" defer></script>
+<script src="<?= BASE_URL ?>/assets/js/components.js" defer></script>
+<script src="<?= BASE_URL ?>/assets/vendor/alpine.csp.min.js" defer></script>
 </body>
 </html>

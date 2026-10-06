@@ -28,7 +28,7 @@ ob_start(); ?>
   <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
     <div><h1 class="text-lg font-semibold text-slate-900">Reorder planning</h1><p class="text-sm text-slate-500">Suggestions from reorder levels and 30-day sales velocity.</p></div>
     <?php if ($draftable > 0): ?>
-    <form method="POST" onsubmit="return confirm('Draft purchase orders for <?= $draftable ?> product(s), grouped by supplier?');">
+    <form method="POST" data-confirm="Draft purchase orders for <?= $draftable ?> product(s), grouped by supplier?">
       <?= CSRF::field() ?><input type="hidden" name="action" value="autodraft">
       <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">Auto-draft POs (<?= $draftable ?>)</button>
     </form>

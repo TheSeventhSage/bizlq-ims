@@ -52,7 +52,7 @@ if (!$gate) {
       <form class="flex gap-2 items-center" method="GET">
         <label class="text-sm font-medium text-slate-700">Date:</label>
         <input type="date" name="date" value="<?= $date ?>" max="<?= date('Y-m-d') ?>"
-               class="px-3 py-2 border border-slate-300 rounded-lg text-sm" onchange="this.form.submit()">
+               class="px-3 py-2 border border-slate-300 rounded-lg text-sm" data-autosubmit>
       </form>
       <span class="text-sm text-slate-500">Closing stock history for <strong><?= date('D, d M Y', strtotime($date)) ?></strong></span>
       <?php if ($canClose): ?>
@@ -139,7 +139,7 @@ ob_start(); ?>
   <span class="text-sm text-slate-500">Closing the business day for <strong><?= date('D, d M Y', strtotime($date)) ?></strong></span>
 </div>
 
-<div class="bg-white rounded-xl border border-slate-100 shadow-sm p-6" x-data="{ confirmClose: false }">
+<div class="bg-white rounded-xl border border-slate-100 shadow-sm p-6" x-data="closeConfirm">
   <form method="POST" x-ref="closeForm">
     <?= CSRF::field() ?>
     <input type="hidden" name="record_date" value="<?= $date ?>">
@@ -212,7 +212,7 @@ ob_start(); ?>
       </table>
     </div>
     <div class="pt-4 border-t border-slate-100 flex gap-3">
-      <button type="button" @click="if ($refs.closeForm.reportValidity()) confirmClose = true"
+      <button type="button" @click="askClose()"
               class="px-5 py-2 bg-slate-700 hover:bg-slate-800 text-white font-medium rounded-lg text-sm">
         Close Business Day
       </button>
@@ -261,7 +261,7 @@ ob_start(); ?>
                 class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg text-sm">
           Cancel
         </button>
-        <button type="button" @click="$refs.closeForm.submit()"
+        <button type="button" @click="submitClose()"
                 class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white font-medium rounded-lg text-sm">
           Yes, close the day
         </button>
@@ -270,7 +270,7 @@ ob_start(); ?>
   </div>
 </div>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
 // Live variance calculation + reveal reason/note when physical differs from expected.
 document.querySelectorAll('.variance-input').forEach(input => {
   const handle = () => {

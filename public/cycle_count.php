@@ -92,7 +92,7 @@ ob_start(); ?>
   <?php endif; ?>
 </div>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
 document.querySelectorAll('.cc-input').forEach(input => {
   const handle = () => {
     const onhand = parseFloat(input.dataset.onhand) || 0;

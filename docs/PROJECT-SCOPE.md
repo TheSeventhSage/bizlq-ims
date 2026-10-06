@@ -2,7 +2,7 @@
 
 **As of:** 2026-10-05 · **Method:** read of every doc, all 23 migrations, all models and helpers,
 the public pages, and the git history (15 commits). **Not run:** the database was offline, so
-`migrate.php --status` and the 12 test suites (13 since the money gate) were not executed for this audit. "Built" means the
+`migrate.php --status` and the 12 test suites (14 since the money and CSP gates) were not executed for this audit. "Built" means the
 code exists and, where a suite covers it, a suite exists. Re-run the gate suite before relying on it
 ([TESTING.md](TESTING.md)).
 
@@ -66,7 +66,7 @@ backlog is built except G1, G2, H2 and H3.
 | 7 Units, batches, barcodes | Done |
 | 8 Cash-up | Done (per-location scope pending) |
 | 9 Analytics, platform | Mostly done: no demand forecasting, API is read-only and not rate-limited |
-| 10 Polish | Tailwind build, self-hosted Chart.js, async mail, verify sweep, health check, backup docs done. CSP nonce not done, no error tracking |
+| 10 Polish | Tailwind build, self-hosted Chart.js, async mail, verify sweep, health check, backup docs done. CSP nonce done 2026-10-06, no error tracking |
 | Post-Enterprise backlog | A1, B2, B3, C1-C3, D1, D2, E1, E2, F1, F2, H1 built. C4 probably built. See [POST-ENTERPRISE-BACKLOG.md](POST-ENTERPRISE-BACKLOG.md) |
 
 ## 4. What is yet to be done
@@ -75,9 +75,9 @@ Priority: **H** correctness or contract gap, **M** planned feature, **L** later 
 
 | # | Item | Pri | Source | Notes |
 |---|---|---|---|---|
-| 1 | Automated CI that runs the gate suite on every push | H | Phase 0.2 | **Done 2026-10-06**: `.github/workflows/gates.yml` (13 gates on fresh MariaDB + CSS freshness). Proven on a fresh local database; first remote run pending |
+| 1 | Automated CI that runs the gate suite on every push | H | Phase 0.2 | **Done 2026-10-06**: `.github/workflows/gates.yml` (14 gates on fresh MariaDB + CSS freshness). Proven on a fresh local database; first remote run pending |
 | 2 | Money as integer minor units (kobo) | H | NFR-MAINT-03, Phase 0.2 | **Done 2026-10-06** (migration 024, `Money` helper, `money_scenarios.php`). All 43 money columns are BIGINT kobo; the old naira values are kept in nullable `*_legacy_naira` columns until a later migration removes them after sign-off. See [COMPLETION-PLAN.md](COMPLETION-PLAN.md) Sec. 2 item 2 |
-| 3 | CSP nonce refactor, drop `unsafe-inline` and `unsafe-eval` | H | Phase 10 | `bootstrap.php` still allows both. Needs inline `on*` handlers moved to listeners |
+| 3 | ~~CSP nonce refactor, drop `unsafe-inline` and `unsafe-eval`~~ | H | Phase 10 | **Done 2026-10-06** for scripts: per-request nonce, no inline handlers (`assets/js/ui.js` + `data-*`), Alpine CSP build 3.17.4 with components in `assets/js/components.js`, policy sent in every environment. `style-src` keeps `unsafe-inline` on purpose (inline `style=` attributes cannot run code) |
 | 4 | Per-location sales, opening/closing, adjustments (location selector) | M | FR-LOC-04, FR-RECON-07 | Cash-up `location_id` is unused (NULL) |
 | 5 | Per-location permissions / user-to-location assignment | M | FR-RBAC-06 | Roles are tenant-wide today |
 | 6 | Transfer in-transit state | M | FR-LOC-03 | Transfers are single-step |
@@ -107,7 +107,7 @@ Things that are marked done or documented as fact but do not match the code, or 
 4. ~~"Money in minor units" is a Phase 0.2 exit criterion that was never met~~ (#2). Done 2026-10-06:
    money is integer kobo end to end. Replaying a seeded fixture with the new integer math gave
    exactly the same 49 aggregate figures as the old float math, so no reported number moved.
-5. **CSP hardening was claimed for Phase 10 and the UI-revamp plan; `bootstrap.php` shows it is not done** (#3).
+5. ~~CSP hardening was claimed but `bootstrap.php` still allowed `unsafe-inline` and `unsafe-eval`~~ (#3). Done 2026-10-06, verified in headless Chrome.
 6. **PHASE-0-INTEGRITY.md says CI is blocked because the deployment is not a git repo.** It is a git repo now.
 7. **Sale-level `cash-up` and tenant-wide day:** cash-up expected cash is computed tenant-wide.
    Correct for now; will be wrong the moment per-location sales ship (#4).

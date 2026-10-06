@@ -77,7 +77,7 @@ ob_start(); ?>
         <?php if (!$isSys): ?>
         <div class="flex items-center gap-2 flex-shrink-0">
           <button @click="editing = editing===<?= $r['id'] ?> ? null : <?= $r['id'] ?>" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">Edit</button>
-          <form method="POST" onsubmit="return confirm('Delete this role?');">
+          <form method="POST" data-confirm="Delete this role?">
             <?= CSRF::field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="role_id" value="<?= $r['id'] ?>">
             <button type="submit" class="text-xs font-medium text-red-600 hover:text-red-700">Delete</button>
           </form>

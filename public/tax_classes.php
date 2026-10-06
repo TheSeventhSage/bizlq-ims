@@ -83,7 +83,7 @@ ob_start(); ?>
           <td class="px-4 py-3"><span class="inline-flex px-2 py-0.5 rounded text-xs font-medium <?= $c['is_active'] ? 'bg-green-100 text-green-700' : 'bg-slate-200 text-slate-600' ?>"><?= $c['is_active'] ? 'Active' : 'Inactive' ?></span></td>
           <td class="px-4 py-3 text-right">
             <button @click="editing = editing===<?= $c['id'] ?> ? null : <?= $c['id'] ?>" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">Edit</button>
-            <form method="POST" class="inline" onsubmit="return confirm('Delete <?= e(addslashes($c['name'])) ?>?');"><?= CSRF::field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= $c['id'] ?>"><button class="ml-2 text-xs font-medium text-red-600 hover:text-red-700">Delete</button></form>
+            <form method="POST" class="inline" data-confirm="Delete <?= e(($c['name'])) ?>?"><?= CSRF::field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= $c['id'] ?>"><button class="ml-2 text-xs font-medium text-red-600 hover:text-red-700">Delete</button></form>
           </td>
         </tr>
         <tr x-show="editing===<?= $c['id'] ?>" x-cloak><td colspan="4" class="px-4 py-4 bg-slate-50">
@@ -118,7 +118,7 @@ ob_start(); ?>
           <td class="px-4 py-3">
             <form method="POST" class="flex items-center gap-2">
               <?= CSRF::field() ?><input type="hidden" name="action" value="assign_category"><input type="hidden" name="category_id" value="<?= $cat['id'] ?>">
-              <select name="tax_class_id" onchange="this.form.submit()" class="px-2 py-1.5 border border-slate-300 rounded text-sm bg-white">
+              <select name="tax_class_id" data-autosubmit class="px-2 py-1.5 border border-slate-300 rounded text-sm bg-white">
                 <option value="">- No tax -</option>
                 <?php foreach ($classes as $c): ?>
                 <option value="<?= $c['id'] ?>" <?= (int)($cat['tax_class_id'] ?? 0) === (int)$c['id'] ? 'selected' : '' ?>><?= e($c['name']) ?> (<?= number_format((float)$c['rate'], 2) ?>%)</option>

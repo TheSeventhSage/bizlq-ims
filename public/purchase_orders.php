@@ -122,7 +122,7 @@ if ($id && ($po = PurchaseOrderModel::find($id))) {
           <button type="submit" name="action" value="send" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold">Mark as sent</button>
           <?php endif; ?>
           <?php if ($canReceive): ?>
-          <button type="submit" name="action" value="cancel" onclick="return confirm('Cancel this purchase order?')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-medium">Cancel PO</button>
+          <button type="submit" name="action" value="cancel" data-confirm="Cancel this purchase order?" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-medium">Cancel PO</button>
           <?php endif; ?>
         </div>
       </form>
@@ -220,7 +220,7 @@ ob_start(); ?>
         <?php if (!$result['data']): ?>
         <tr><td colspan="6" class="px-4 py-10 text-center text-slate-400">No purchase orders yet.</td></tr>
         <?php else: foreach ($result['data'] as $po): ?>
-        <tr class="hover:bg-slate-50 cursor-pointer" onclick="location='<?= BASE_URL ?>/purchase_orders.php?id=<?= $po['id'] ?>'">
+        <tr class="hover:bg-slate-50 cursor-pointer" data-href="<?= BASE_URL ?>/purchase_orders.php?id=<?= $po['id'] ?>">
           <td class="px-4 py-3 font-medium text-indigo-600">PO #<?= $po['id'] ?></td>
           <td class="px-4 py-3 text-slate-700"><?= e($po['supplier_name']) ?></td>
           <td class="px-4 py-3 text-right text-slate-600"><?= (int)$po['line_count'] ?></td>
@@ -234,7 +234,7 @@ ob_start(); ?>
   </div>
   <?= paginationHtml($result['pagination'], BASE_URL . '/purchase_orders.php?x=1') ?>
 </div>
-<script>
+<script nonce="<?= csp_nonce() ?>">
 function poForm(){
   return {
     open: false,
@@ -244,6 +244,7 @@ function poForm(){
     removeLine(i){ this.lines.splice(i,1); if(!this.lines.length) this.addLine(); },
   };
 }
+document.addEventListener('alpine:init', () => Alpine.data('poForm', poForm));
 </script>
 <?php
 renderView('', ['pageTitle' => 'Purchase Orders', 'content' => ob_get_clean()]);

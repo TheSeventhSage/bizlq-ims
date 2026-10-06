@@ -46,7 +46,7 @@ if (!$gate) {
         <label class="text-sm font-medium text-slate-700">Date:</label>
         <input type="date" name="date" value="<?= $date ?>" max="<?= date('Y-m-d') ?>"
                class="px-3 py-2 border border-slate-300 rounded-lg text-sm"
-               onchange="this.form.submit()">
+               data-autosubmit>
       </form>
       <span class="text-sm text-slate-500">Opening stock history for <strong><?= date('D, d M Y', strtotime($date)) ?></strong></span>
       <span class="ml-auto text-xs text-slate-400">Read-only · open a new day from the dashboard to record stock</span>
@@ -176,7 +176,7 @@ ob_start(); ?>
   </form>
 </div>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
 // Reveal reason/note fields when an opening qty changes from its prefilled value.
 document.querySelectorAll('.opening-qty').forEach(input => {
   const toggle = () => {

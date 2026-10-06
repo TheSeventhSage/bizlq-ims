@@ -186,7 +186,7 @@ if ($action === 'new') {
         <div class="mb-4">
           <div class="flex items-center justify-between mb-3">
             <h3 class="text-sm font-semibold text-slate-700">Products</h3>
-            <button type="button" onclick="addLine()"
+            <button type="button" data-act="addLine"
                     class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded text-xs font-medium">
               + Add Product
             </button>
@@ -195,7 +195,7 @@ if ($action === 'new') {
           <!-- FR-SKU-02: scan a barcode (or type a SKU) to add a line automatically. -->
           <div class="mb-3">
             <input type="text" id="scan-input" placeholder="🔍 Scan barcode or type SKU, then Enter"
-                   onkeydown="if(event.key==='Enter'){event.preventDefault();scanAdd(this);}"
+                   data-scan-input
                    class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono">
             <p id="scan-msg" class="text-xs mt-1 h-4"></p>
           </div>
@@ -211,7 +211,7 @@ if ($action === 'new') {
         <div class="mb-4">
           <label class="block text-xs font-medium text-slate-700 mb-1">Order discount (₦) <span class="text-slate-400 font-normal">- applied across all lines, before tax</span></label>
           <input type="number" name="order_discount" id="order-discount" step="0.01" min="0" value="0"
-                 oninput="recalcAll()" class="w-40 px-3 py-2 border border-slate-300 rounded-lg text-sm text-right">
+                 data-input="recalcAll" class="w-40 px-3 py-2 border border-slate-300 rounded-lg text-sm text-right">
         </div>
         <?php endif; ?>
 
@@ -232,7 +232,7 @@ if ($action === 'new') {
           <?php endif; ?>
         </div>
 
-        <button type="button" onclick="showPreview()" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg text-sm">
+        <button type="button" data-act="showPreview" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg text-sm">
           Record Sale
         </button>
       </form>
@@ -261,13 +261,13 @@ if ($action === 'new') {
           Don't show this confirmation again
         </label>
         <div class="flex gap-2">
-          <button type="button" onclick="confirmSale()" class="flex-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">Confirm &amp; Record</button>
-          <button type="button" onclick="closePreview()" class="px-4 py-2 border border-slate-300 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
+          <button type="button" data-act="confirmSale" class="flex-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">Confirm &amp; Record</button>
+          <button type="button" data-act="closePreview" class="px-4 py-2 border border-slate-300 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
         </div>
       </div>
     </div>
 
-    <script>
+    <script nonce="<?= csp_nonce() ?>">
     const products = <?= json_encode(array_map(fn($p) => [
       'id'=>$p['id'],'name'=>$p['name'],'unit'=>$p['unit'],
       'selling_price'=>$p['selling_price'],'cost_price'=>$p['cost_price'],'quantity'=>$p['quantity']
@@ -309,6 +309,36 @@ if ($action === 'new') {
     const skipPreview = <?= $skipPreview ? 'true' : 'false' ?>;
     let lineCount = 0;
 
+    // No inline handlers (the CSP forbids them): the markup carries data-act / data-input /
+    // data-change / data-idx and these delegated listeners route to the functions below.
+    document.addEventListener('click', e => {
+      const a = e.target.closest('[data-act]');
+      if (!a) return;
+      ({
+        addLine: () => addLine(),
+        showPreview: () => showPreview(),
+        confirmSale: () => confirmSale(),
+        closePreview: () => closePreview(),
+        removeLine: () => { a.closest('.line-item').remove(); recalcAll(); },
+      })[a.dataset.act]?.();
+    });
+    document.addEventListener('input', e => {
+      const t = e.target.closest('[data-input]');
+      if (!t) return;
+      if (t.dataset.input === 'recalcLine') recalcLine(Number(t.dataset.idx));
+      else if (t.dataset.input === 'recalcAll') recalcAll();
+    });
+    document.addEventListener('change', e => {
+      const t = e.target.closest('[data-change]');
+      if (!t) return;
+      if (t.dataset.change === 'productChanged') productChanged(t, Number(t.dataset.idx));
+      else if (t.dataset.change === 'uomChanged') uomChanged(Number(t.dataset.idx));
+    });
+    document.addEventListener('keydown', e => {
+      const t = e.target.closest('[data-scan-input]');
+      if (t && e.key === 'Enter') { e.preventDefault(); scanAdd(t); }
+    });
+
     function addLine() {
       document.getElementById('no-items').style.display = 'none';
       const idx = lineCount++;
@@ -316,31 +346,31 @@ if ($action === 'new') {
       div.className = 'flex gap-2 items-start line-item border border-slate-200 rounded-lg p-3';
       div.innerHTML = `
         <div class="flex-1">
-          <select name="items[${idx}][product_id]" onchange="productChanged(this,${idx})"
+          <select name="items[${idx}][product_id]" data-change="productChanged" data-idx="${idx}"
                   class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm mb-1">
             <option value="">- Select product -</option>
             ${products.map(p => `<option value="${p.id}" data-idx="${idx}">${p.name} (Avail: ${p.quantity} ${p.unit})</option>`).join('')}
           </select>
-          ${uomEnabled ? `<select name="items[${idx}][uom_id]" id="uom-${idx}" onchange="uomChanged(${idx})"
+          ${uomEnabled ? `<select name="items[${idx}][uom_id]" id="uom-${idx}" data-change="uomChanged" data-idx="${idx}"
                   class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm mb-1 bg-white" style="display:none"></select>` : ''}
           <div class="flex gap-2">
             <div class="flex-1">
               <label class="text-xs text-slate-500">Qty</label>
               <input type="number" name="items[${idx}][quantity]" step="0.01" min="0.01"
-                     id="qty-${idx}" oninput="recalcLine(${idx})"
+                     id="qty-${idx}" data-input="recalcLine" data-idx="${idx}"
                      class="w-full px-2 py-1 border border-slate-300 rounded text-sm">
             </div>
             <div class="flex-1">
               <label class="text-xs text-slate-500">Unit Price (₦)</label>
               <input type="number" name="items[${idx}][unit_price]" step="0.01" min="0"
-                     id="price-${idx}" oninput="recalcLine(${idx})"
+                     id="price-${idx}" data-input="recalcLine" data-idx="${idx}"
                      class="w-full px-2 py-1 border border-slate-300 rounded text-sm">
             </div>
             ${taxEnabled ? `
             <div class="flex-1">
               <label class="text-xs text-slate-500">Discount (₦)</label>
               <input type="number" name="items[${idx}][discount]" step="0.01" min="0" value="0"
-                     id="disc-${idx}" oninput="recalcLine(${idx})"
+                     id="disc-${idx}" data-input="recalcLine" data-idx="${idx}"
                      class="w-full px-2 py-1 border border-slate-300 rounded text-sm">
             </div>` : ''}
             <div class="flex-1">
@@ -350,7 +380,7 @@ if ($action === 'new') {
             </div>
           </div>
         </div>
-        <button type="button" onclick="this.closest('.line-item').remove(); recalcAll()"
+        <button type="button" data-act="removeLine"
                 class="mt-1 text-red-400 hover:text-red-600 p-1">✕</button>
       `;
       document.getElementById('line-items').appendChild(div);
@@ -624,7 +654,7 @@ if ($action === 'view' && isset($_GET['id'])) {
         </tfoot>
       </table>
       <?php if ($sale['status'] === 'completed' && $sale['sale_date'] === date('Y-m-d')): ?>
-      <form method="POST" onsubmit="return confirm('Void this sale? Inventory will be restored.')" class="mb-6">
+      <form method="POST" data-confirm="Void this sale? Inventory will be restored." class="mb-6">
         <?= CSRF::field() ?>
         <input type="hidden" name="action" value="void">
         <input type="hidden" name="sale_id" value="<?= $sale['id'] ?>">
@@ -697,11 +727,12 @@ if ($action === 'receipt' && isset($_GET['id'])) {
       .sheet{background:#fff;max-width:680px;margin:0 auto;box-shadow:0 1px 3px rgba(0,0,0,.1);border-radius:8px;font-family:Arial,Helvetica,sans-serif;color:#0f172a;padding:24px}
       @media print{.toolbar{display:none}body{background:#fff}.sheet{box-shadow:none}}
     </style>
+    <script src="<?= BASE_URL ?>/assets/js/ui.js" defer></script>
     </head>
     <body>
       <div class="toolbar">
         <a href="<?= BASE_URL ?>/sales.php?action=view&id=<?= $sale['id'] ?>" class="btn btn-back">← Back</a>
-        <button onclick="window.print()" class="btn btn-print">Print / Save PDF</button>
+        <button data-print class="btn btn-print">Print / Save PDF</button>
       </div>
       <div class="sheet">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #e2e8f0;padding-bottom:16px;margin-bottom:20px">

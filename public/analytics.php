@@ -55,7 +55,7 @@ ob_start(); ?>
 
 <!-- Date range picker -->
 <form method="GET" class="flex flex-wrap gap-2 mb-6 items-center bg-white rounded-xl border border-slate-100 shadow-sm p-4">
-  <select name="range" class="px-3 py-2 border border-slate-300 rounded-lg text-sm" onchange="document.getElementById('customRange').style.display = this.value==='custom' ? 'flex' : 'none'">
+  <select name="range" class="px-3 py-2 border border-slate-300 rounded-lg text-sm" data-toggle-target="customRange" data-toggle-value="custom">
     <?php foreach ($ranges as $k=>$label): ?>
     <option value="<?= $k ?>" <?= $range===$k?'selected':'' ?>><?= $label ?></option>
     <?php endforeach; ?>
@@ -215,7 +215,7 @@ ob_start(); ?>
   </div>
 </div>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
 new Chart(document.getElementById('chartTop'), {
   type: 'bar',
   data: { labels: <?= $chartTopLabels ?>, datasets: [{ label:'Revenue', data: <?= $chartTopData ?>, backgroundColor:'rgba(59,130,246,0.7)', borderRadius:4 }] },

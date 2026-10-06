@@ -123,18 +123,19 @@ $flash = Flash::get();
   .flash.error{background:#fee2e2;color:#991b1b}
   @media print{.toolbar,.flash{display:none}body{background:#fff}.sheet{box-shadow:none}}
 </style>
+<script src="<?= BASE_URL ?>/assets/js/ui.js" defer></script>
 </head>
 <body>
   <?php if ($flash): ?><div class="flash <?= e($flash['type']) ?>"><?= e($flash['msg']) ?></div><?php endif; ?>
   <div class="toolbar">
     <a href="<?= BASE_URL ?>/invoices.php?action=view&id=<?= $inv['id'] ?>" class="btn btn-back">← Back</a>
     <?php if (!empty($inv['customer_email'])): ?>
-    <form method="POST" style="margin:0" onsubmit="return confirm('Email this invoice to <?= e($inv['customer_email']) ?>?');">
+    <form method="POST" style="margin:0" data-confirm="Email this invoice to <?= e($inv['customer_email']) ?>?">
       <?= CSRF::field() ?><input type="hidden" name="action" value="email">
       <button type="submit" class="btn btn-email">Email to customer</button>
     </form>
     <?php endif; ?>
-    <button onclick="window.print()" class="btn btn-print">Print / Save PDF</button>
+    <button data-print class="btn btn-print">Print / Save PDF</button>
   </div>
   <div class="sheet"><?= $body ?></div>
 </body>

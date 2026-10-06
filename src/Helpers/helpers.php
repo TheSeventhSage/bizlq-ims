@@ -266,6 +266,16 @@ function jsonResponse(array $data, int $code = 200): never
 }
 
 /**
+ * The Content-Security-Policy nonce for this request. Put it on every inline <script>:
+ * <script nonce="<?= csp_nonce() ?>">. A fresh value per request, generated on first use.
+ */
+function csp_nonce(): string
+{
+    static $nonce = null;
+    return $nonce ??= rtrim(strtr(base64_encode(random_bytes(16)), '+/', '-_'), '=');
+}
+
+/**
  * Format currency. Takes integer KOBO (every amount in the app is kobo, see Money).
  */
 function money(int $kobo): string

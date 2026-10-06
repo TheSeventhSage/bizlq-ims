@@ -99,7 +99,7 @@ ob_start(); ?>
   </div>
 <?php endif; ?>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
   const labels = <?= $chartLabels ?>;
   const sales = <?= $chartSales ?>;
   const expense = <?= $chartExpense ?>;

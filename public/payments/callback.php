@@ -85,12 +85,12 @@ ob_start(); ?>
     <h1 class="text-xl font-bold text-slate-900 mb-2">Couldn't confirm just yet</h1>
     <p class="text-slate-600 text-sm mb-6">We couldn't reach the payment gateway to confirm. If you completed payment, it will activate shortly - try checking again.</p>
     <div class="flex gap-3 justify-center">
-      <button @click="state='pending'; tries=0; run()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-sm font-medium">Check again</button>
+      <button @click="retry()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-sm font-medium">Check again</button>
       <a href="<?= BASE_URL ?>/index.php" class="px-4 py-2 border border-slate-300 rounded-lg text-sm hover:bg-slate-50">Back to Dashboard</a>
     </div>
   </div>
 </div>
-<script>
+<script nonce="<?= csp_nonce() ?>">
 function payPoll(initial) {
   return {
     state: initial, tries: 0, max: 10,
@@ -110,9 +110,11 @@ function payPoll(initial) {
         await new Promise(r => setTimeout(r, 3000));
         if (await this.check()) break;
       }
-    }
+    },
+    retry() { this.state = 'pending'; this.tries = 0; this.run(); }
   };
 }
+document.addEventListener('alpine:init', () => Alpine.data('payPoll', payPoll));
 </script>
 <?php
 $content = ob_get_clean();

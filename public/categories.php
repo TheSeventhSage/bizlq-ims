@@ -108,7 +108,7 @@ ob_start(); ?>
             <td class="px-4 py-3 text-right">
               <a href="?edit=<?= $cat['id'] ?>" class="text-blue-600 hover:underline text-xs mr-3">Edit</a>
               <?php if ($cat['product_count'] == 0): ?>
-              <form method="POST" class="inline" onsubmit="return confirm('Delete this category?')">
+              <form method="POST" class="inline" data-confirm="Delete this category?">
                 <?= CSRF::field() ?>
                 <input type="hidden" name="action" value="delete">
                 <input type="hidden" name="id" value="<?= $cat['id'] ?>">

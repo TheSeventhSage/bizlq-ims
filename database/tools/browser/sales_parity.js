@@ -47,10 +47,10 @@ const num = t => Number(String(t).replace(/[^0-9.\-−]/g, '').replace('−', '-
     };
     console.log('preview ', JSON.stringify(preview));
 
-    await page.click('button[onclick="showPreview()"]');
+    await page.click('button[data-act="showPreview"]');
     await new Promise(r => setTimeout(r, 400));
     const visible = await page.$eval('#preview-modal', el => getComputedStyle(el).display !== 'none');
-    if (visible) { await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle0' }), page.click('button[onclick="confirmSale()"]')]); }
+    if (visible) { await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle0' }), page.click('button[data-act="confirmSale"]')]); }
     // The save redirects to the sale list (or receipt); find the newest sale id and open its detail.
     const href = await page.evaluate(() => [...document.querySelectorAll('a[href*="action=view&id="]')].map(a => a.href)[0]);
     await page.goto(href.replace(CFG, BASE), { waitUntil: 'networkidle0' });

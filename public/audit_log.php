@@ -35,7 +35,7 @@ ob_start(); ?>
   <p class="text-sm text-slate-500 mb-5">Every privileged action - who, what, when, and what changed.</p>
 
   <form method="GET" class="flex flex-wrap gap-2 mb-4">
-    <select name="action" onchange="this.form.submit()" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+    <select name="action" data-autosubmit class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
       <option value="">All actions</option>
       <?php foreach ($actions as $a): ?><option value="<?= e($a) ?>" <?= $filters['action'] === $a ? 'selected' : '' ?>><?= e($a) ?></option><?php endforeach; ?>
     </select>

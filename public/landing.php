@@ -38,7 +38,8 @@ $faqs = [
   <meta name="description" content="BIZLQ is the all-in-one inventory, sales and financials platform that scales from a single shop to a multi-location enterprise.">
   <link rel="stylesheet" href="<?= BASE_URL ?>/assets/vendor/app.css">
   <style>[x-cloak]{display:none!important}</style>
-  <script src="<?= BASE_URL ?>/assets/vendor/alpine.min.js" defer></script>
+  <script src="<?= BASE_URL ?>/assets/js/components.js" defer></script>
+  <script src="<?= BASE_URL ?>/assets/vendor/alpine.csp.min.js" defer></script>
 </head>
 <body class="bg-slate-950 text-slate-200 antialiased">
 

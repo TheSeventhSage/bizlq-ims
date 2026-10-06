@@ -74,7 +74,7 @@ ob_start(); ?>
           <td class="px-4 py-3"><?= $t['revoked_at'] ? '<span class="text-xs text-red-600">Revoked</span>' : '<span class="text-xs text-green-600">Active</span>' ?></td>
           <td class="px-4 py-3 text-right">
             <?php if (!$t['revoked_at']): ?>
-            <form method="POST" onsubmit="return confirm('Revoke this token? Any integration using it will stop working.');"><?= CSRF::field() ?><input type="hidden" name="action" value="revoke"><input type="hidden" name="id" value="<?= $t['id'] ?>"><button class="text-xs font-medium text-red-600 hover:text-red-700">Revoke</button></form>
+            <form method="POST" data-confirm="Revoke this token? Any integration using it will stop working."><?= CSRF::field() ?><input type="hidden" name="action" value="revoke"><input type="hidden" name="id" value="<?= $t['id'] ?>"><button class="text-xs font-medium text-red-600 hover:text-red-700">Revoke</button></form>
             <?php endif; ?>
           </td>
         </tr>

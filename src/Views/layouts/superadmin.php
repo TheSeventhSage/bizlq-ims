@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><?= e($pageTitle ?? 'Super Admin') ?> - BIZLQ Super Admin</title>
   <link rel="stylesheet" href="<?= BASE_URL ?>/assets/vendor/app.css">
+  <script src="<?= BASE_URL ?>/assets/js/ui.js" defer></script>
 </head>
 <body class="h-full flex flex-col">
 
@@ -43,7 +44,7 @@
       ($flash['type'] === 'error'  ? 'bg-red-50 text-red-800 border border-red-200' :
                                      'bg-amber-50 text-amber-800 border border-amber-200') ?>">
   <?= e($flash['msg']) ?>
-  <button class="ml-auto" onclick="document.getElementById('flash-msg').remove()">×</button>
+  <button class="ml-auto" data-dismiss="flash-msg">×</button>
 </div>
 <?php endif; ?>
 

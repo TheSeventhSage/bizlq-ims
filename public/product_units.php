@@ -57,7 +57,7 @@ ob_start(); ?>
 
   <form method="GET" class="mb-5">
     <label class="block text-xs font-medium text-slate-600 mb-1">Product</label>
-    <select name="product" onchange="this.form.submit()" class="w-full max-w-md px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+    <select name="product" data-autosubmit class="w-full max-w-md px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
       <option value="">Choose a product…</option>
       <?php foreach ($products as $p): ?>
       <option value="<?= $p['id'] ?>" <?= $p['id'] == $pid ? 'selected' : '' ?>><?= e($p['name']) ?> (<?= e($p['unit']) ?>)</option>
@@ -104,7 +104,7 @@ ob_start(); ?>
           <td class="py-2 font-medium"><?= e($u['name']) ?></td>
           <td class="py-2 text-slate-600"><?= rtrim(rtrim(number_format((float)$u['factor'], 4), '0'), '.') ?> <?= e($product['unit']) ?></td>
           <td class="py-2 text-right">
-            <form method="POST" onsubmit="return confirm('Remove this unit?');"><?= CSRF::field() ?><input type="hidden" name="action" value="del_uom"><input type="hidden" name="product_id" value="<?= $pid ?>"><input type="hidden" name="uom_id" value="<?= $u['id'] ?>"><button class="text-xs text-red-600 hover:text-red-700">Remove</button></form>
+            <form method="POST" data-confirm="Remove this unit?"><?= CSRF::field() ?><input type="hidden" name="action" value="del_uom"><input type="hidden" name="product_id" value="<?= $pid ?>"><input type="hidden" name="uom_id" value="<?= $u['id'] ?>"><button class="text-xs text-red-600 hover:text-red-700">Remove</button></form>
           </td>
         </tr>
         <?php endforeach; ?>

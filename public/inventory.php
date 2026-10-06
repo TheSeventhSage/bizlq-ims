@@ -218,7 +218,7 @@ $exportUrl = BASE_URL . '/inventory.php?export=csv' . ($keep ? '&' . http_build_
 
 ob_start(); ?>
 
-<div x-data="{ adjust: { open: false, id: null, name: '' }, openAdjust(id, name) { this.adjust = { open: true, id, name }; } }">
+<div x-data="inventoryAdjust">
 
   <?= ui_page_header('Inventory', [
         'subtitle' => 'Stock on hand, value, and status for every product.',

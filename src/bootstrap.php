@@ -80,18 +80,15 @@ if (APP_ENV === 'production') {
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
-if (APP_ENV === 'production') {
-    // All front-end assets are now self-hosted (public/assets/vendor: Tailwind build, Chart.js,
-    // Alpine), so NO external script/style hosts remain in the CSP. 'unsafe-inline' is still present
-    // for inline <script> blocks and on* event handlers + inline style attributes; 'unsafe-eval' is
-    // required by the regular Alpine.js build, which evaluates every directive expression
-    // (@click="...", x-show="...", x-data="{...}") via new Function() - without it every Alpine
-    // interaction sitewide throws a CSP EvalError and silently does nothing (confirmed in production).
-    // Dropping both needs a nonce refactor + moving inline handlers to addEventListener, and (for
-    // unsafe-eval specifically) switching to the @alpinejs/csp build, which forbids inline x-data
-    // object literals - a markup rewrite across every page using Alpine. Tracked as the remaining
-    // Phase 10 hardening item, best done alongside the post-Enterprise UI refresh.
-    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'");
+// Content-Security-Policy, enforced in every environment (a dev box that is looser than production
+// hides the very bugs the policy exists to catch). All front-end assets are self-hosted, so no
+// external script or style host is allowed. Scripts: only same-origin files and inline <script> blocks
+// that carry this request's nonce (csp_nonce()); there are no inline event handlers and no eval (Alpine runs
+// from its CSP build, with components registered in assets/js/components.js). Inline style
+// attributes are still allowed: they cannot run code, and they are used widely.
+if (PHP_SAPI !== 'cli') {
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-" . csp_nonce() . "'; "
+         . "style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'self'");
 }
 
 // Tenant session start. Contexts that run their own session - the super-admin

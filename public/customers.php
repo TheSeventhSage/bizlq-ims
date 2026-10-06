@@ -188,7 +188,7 @@ ob_start(); ?>
             </div>
           </form>
           <?php if ((float)$c['balance'] <= 0): ?>
-          <form method="POST" class="mt-2" onsubmit="return confirm('Delete <?= e(addslashes($c['name'])) ?>?');"><?= CSRF::field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= $c['id'] ?>"><button class="text-xs font-medium text-red-600 hover:text-red-700">Delete customer</button></form>
+          <form method="POST" class="mt-2" data-confirm="Delete <?= e(($c['name'])) ?>?"><?= CSRF::field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= $c['id'] ?>"><button class="text-xs font-medium text-red-600 hover:text-red-700">Delete customer</button></form>
           <?php endif; ?>
         </td></tr>
         <?php endforeach; endif; ?>

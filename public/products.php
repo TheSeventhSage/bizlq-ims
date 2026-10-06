@@ -276,7 +276,7 @@ if ($action === 'create' || $action === 'edit') {
               <td class="px-4 py-3"><?= ui_badge($lbl, $tone) ?></td>
               <td class="px-4 py-3 text-right whitespace-nowrap">
                 <a href="?action=edit&id=<?= $p['id'] ?>" class="text-primary-strong hover:text-primary text-xs font-semibold mr-3">Edit</a>
-                <form method="POST" class="inline" x-data @submit="if (!confirm('Delete this product?')) $event.preventDefault()">
+                <form method="POST" class="inline" data-confirm="Delete this product?">
                   <?= CSRF::field() ?>
                   <input type="hidden" name="action" value="delete">
                   <input type="hidden" name="id" value="<?= $p['id'] ?>">

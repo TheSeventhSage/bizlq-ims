@@ -142,7 +142,7 @@ ob_start(); ?>
 
 <script src="<?= BASE_URL ?>/assets/vendor/zxing.min.js"></script>
 <script src="<?= BASE_URL ?>/assets/js/scanner.js"></script>
-<script>
+<script nonce="<?= csp_nonce() ?>">
 function stockIntake(baseUrl, csrfToken) {
   return {
     cameraSupported: false,
@@ -245,6 +245,7 @@ function stockIntake(baseUrl, csrfToken) {
     },
   };
 }
+document.addEventListener('alpine:init', () => Alpine.data('stockIntake', stockIntake));
 </script>
 <?php
 renderView('', ['pageTitle' => 'Stock intake', 'content' => ob_get_clean()]);

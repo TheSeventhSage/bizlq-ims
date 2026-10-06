@@ -68,7 +68,7 @@ ob_start(); ?>
           <td class="px-4 py-3 text-right">
             <button @click="editing = editing===<?= $s['id'] ?> ? null : <?= $s['id'] ?>" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">Edit</button>
             <?php if ((int)$s['po_count'] === 0 && (int)$s['is_system'] === 0): ?>
-            <form method="POST" class="inline" onsubmit="return confirm('Delete <?= e(addslashes($s['name'])) ?>?');"><?= CSRF::field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= $s['id'] ?>"><button class="ml-2 text-xs font-medium text-red-600 hover:text-red-700">Delete</button></form>
+            <form method="POST" class="inline" data-confirm="Delete <?= e(($s['name'])) ?>?"><?= CSRF::field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= $s['id'] ?>"><button class="ml-2 text-xs font-medium text-red-600 hover:text-red-700">Delete</button></form>
             <?php endif; ?>
           </td>
         </tr>

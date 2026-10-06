@@ -90,7 +90,7 @@ ob_start(); ?>
         <input type="hidden" name="from" value="<?= $from ?>">
         <input type="hidden" name="to" value="<?= $to ?>">
         <input type="date" name="daily" value="<?= $dailyDate ?>" max="<?= date('Y-m-d') ?>"
-               class="px-2 py-1 border border-slate-300 rounded text-xs" onchange="this.form.submit()">
+               class="px-2 py-1 border border-slate-300 rounded text-xs" data-autosubmit>
       </form>
     </div>
     <div class="grid grid-cols-2 gap-3 mb-4 text-sm">
