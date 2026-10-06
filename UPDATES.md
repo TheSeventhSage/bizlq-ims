@@ -1,5 +1,7 @@
 # IMS - Recent Updates
 
+> **Historical (2026-06-30).** Early change log for the first business-day work. Later changes (append-only ledger, migrations 009-023, Enterprise tier) supersede parts of it. For current status see [docs/PROJECT-SCOPE.md](docs/PROJECT-SCOPE.md).
+
 This document summarizes the changes made to the Inventory Management System in the
 business‑day lifecycle work, plus the bug fixes and UX improvements that followed.
 

@@ -232,7 +232,7 @@ class UpgradeModel
             }
 
             // 5) Flip tier - the ONLY write of tier='enterprise' in the codebase (FR-TIER-04).
-            //    Also default operating_mode to 'continuous' (FR-RECON-10, BUSINESS-DAY-MODEL.md §6):
+            //    Also default operating_mode to 'continuous' (FR-RECON-10, BUSINESS-DAY-MODEL.md Sec. 6):
             //    Enterprise trades without a day gate out of the box; the tenant can still switch
             //    back to 'daily' from Cash-up settings if they genuinely want the SMB lifecycle.
             Database::query(

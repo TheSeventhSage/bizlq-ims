@@ -12,9 +12,9 @@ changes on every subsequent release. Pairs with `docs/BACKUP-DR.md` (backups/res
   `pdo_mysql`, `mbstring`, `curl` (Paystack API calls), `openssl` (SMTP TLS via PHPMailer), `json`.
 - **MySQL 5.7+ / MariaDB 10.3+** (InnoDB).
 - **Apache** with `mod_rewrite` and `mod_headers` (the shipped `.htaccess` files need both), or an
-  nginx equivalent (see §4 if you're on nginx).
+  nginx equivalent (see Sec. 4 if you're on nginx).
 - **Node/npm** only if you plan to change front-end tokens/Tailwind classes and rebuild CSS - not
-  needed just to run the app (see §3).
+  needed just to run the app (see Sec. 3).
 
 ## 2. Get the code onto the server
 
@@ -92,7 +92,7 @@ Change at minimum:
 |---|---|
 | `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASS` | your production DB (a dedicated app user, not `root`) |
 | `APP_ENV` | `'production'` - enables HTTPS redirect + HSTS + the CSP header in `src/bootstrap.php`, and disables `display_errors` |
-| `BASE_URL` | per §3 above, **no trailing slash**. **Must match whichever docroot model you actually used**: if the vhost's Document Root is already the `public/` folder, `BASE_URL` is just the bare domain (`https://yourdomain.com`) - *not* `.../public`. Getting this wrong doesn't show up immediately; it silently breaks every `redirect()`/asset link into a doubled, nonexistent path (`.../public/public/login.php`), which looks like a 404 on the app rather than a config bug. |
+| `BASE_URL` | per Sec. 3 above, **no trailing slash**. **Must match whichever docroot model you actually used**: if the vhost's Document Root is already the `public/` folder, `BASE_URL` is just the bare domain (`https://yourdomain.com`) - *not* `.../public`. Getting this wrong doesn't show up immediately; it silently breaks every `redirect()`/asset link into a doubled, nonexistent path (`.../public/public/login.php`), which looks like a 404 on the app rather than a config bug. |
 | `PAYSTACK_SECRET_KEY` / `PAYSTACK_PUBLIC_KEY` | live keys, set as real environment variables (`getenv(...)` is already wired - don't paste live secrets into the file) |
 | `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_FROM` | your real SMTP provider, also via env vars |
 
@@ -136,7 +136,7 @@ Task Scheduler, matching the pattern already documented in `docs/BACKUP-DR.md`):
 0 2 * * * php /path/to/ims/database/backup.php --keep=14
 ```
 
-Store backup copies off-server too (object storage / another host) - see `docs/BACKUP-DR.md` §1.
+Store backup copies off-server too (object storage / another host) - see `docs/BACKUP-DR.md` Sec. 1.
 
 ### cPanel-specific cron gotchas (hit on first deploy, worth checking up front)
 
@@ -145,7 +145,7 @@ Store backup copies off-server too (object storage / another host) - see `docs/B
   `/usr/local/bin/ea-phpXX` (e.g. `ea-php82` for 8.2 - the Cron Jobs page's own example,
   `ea-php99`, is a generic placeholder, `99` isn't literal), CloudLinux uses `/usr/local/bin/alt-phpXX`
   instead. Check cPanel's Cron Jobs page tip text (it names the right convention for this specific
-  server) or MultiPHP Manager for the exact version, and make sure it's 8.1+ (see §1). Don't assume
+  server) or MultiPHP Manager for the exact version, and make sure it's 8.1+ (see Sec. 1). Don't assume
   which naming convention applies - it's server-specific, and guessing wrong just gives a plain
   "No such file or directory" with no other hint.
 - **Servers with multiple home partitions (`/home`, `/home1`, `/home2`, ...):** if your app's absolute
@@ -199,7 +199,7 @@ Symptoms actually hit deploying this app to shared cPanel hosting, in the order 
    (copied from `config.example.php`, not left missing). cPanel → Metrics → Errors shows the real
    fatal error/line if it's still unclear.
 3. **Redirects to a URL with a doubled path segment (`.../public/public/login.php` style), 404.**
-   `BASE_URL` mismatch - see the note on it in §4. Fix the constant, not the docroot.
+   `BASE_URL` mismatch - see the note on it in Sec. 4. Fix the constant, not the docroot.
 4. **Cron job's own log file fails to write ("No such file or directory") before your script even
-   runs.** See the multi-home-partition note in §7 - match every path in the command to the same
+   runs.** See the multi-home-partition note in Sec. 7 - match every path in the command to the same
    `/home` vs `/home1` prefix (or just use `~`).

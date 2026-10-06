@@ -10,6 +10,26 @@ Every `FR-*` / `NFR-*` reference is specified in **[SRS-ENTERPRISE.md](SRS-ENTER
 
 ---
 
+## Status (2026-10-05)
+
+| Phase | Status |
+|---|---|
+| 0 Foundation fixes | Done except CI and integer-minor-unit money |
+| 1 Tier and wizard | Done |
+| 2 RBAC | Done except 2FA, email login, per-location permissions |
+| 3 Purchasing | Done |
+| 4 Multi-location | Partial: no in-transit state, sales not per-location |
+| 5 Customers and invoicing | Done (PDF via browser print) |
+| 6 Returns and tax | Done |
+| 7 Units, batches, barcodes | Done |
+| 8 Cash-up | Done (tenant-wide scope) |
+| 9 Analytics and platform | Mostly done: no forecasting; API read-only, no rate limit |
+| 10 Polish | Mostly done: CSP nonce refactor and error tracking pending |
+
+Detail: [PROJECT-SCOPE.md](PROJECT-SCOPE.md) and SRS Appendix B.
+
+---
+
 ## Governing invariants (do not violate in any phase)
 
 - **INV-1 - Additive & non-blocking.** Every enterprise column is nullable/defaulted; every
@@ -134,6 +154,8 @@ Phases 3–8 ──→ Phase 9 (analytics/platform) ──→ Phase 10 (polish)
 ---
 
 ## Appendix A - Systemic model: the business-day → sales → stock lifecycle
+
+> **Historical.** This describes the flow and the six gaps as they were before Phase 0.1. All six are fixed (FR-RECON-01..06); the current model is in [BUSINESS-DAY-MODEL.md](BUSINESS-DAY-MODEL.md).
 
 ### How it currently flows
 

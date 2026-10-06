@@ -9,6 +9,8 @@
 > Production tenant-1 data confirmed byte-for-byte unchanged. Test scripts live in
 > `database/tests/`; re-runnable regression via `php database/tests/integrity_scenarios.php`.
 >
+> **Update 2026-10-05:** the repo is now under git, so the "not a git repo" blocker below no longer applies; CI is still not set up.
+>
 > **⚠ ONE ITEM REMAINS (not blocking correctness): automated CI/CD.** The integrity logic is
 > fully fixed and green. What is *not* yet in place is a pipeline that runs
 > `integrity_scenarios.php` automatically on every change. Today it is a **manual regression
@@ -18,7 +20,7 @@
 
 The **blocking** prerequisite before any enterprise work. Turns the system from a
 "daily-full-count + overwrite" model into a **perpetual, append-only ledger** - the standard
-inventory core. Requirements: FR-RECON-01..09 (see [SRS-ENTERPRISE.md](SRS-ENTERPRISE.md) §4.1).
+inventory core. Requirements: FR-RECON-01..09 (see [SRS-ENTERPRISE.md](SRS-ENTERPRISE.md) Sec. 4.1).
 
 ## The one idea behind all of it
 

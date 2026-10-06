@@ -3,7 +3,7 @@
  * Tier - resolves a tenant's system *shape* (smb|enterprise) and gates every
  * enterprise code path and UI element (FR-TIER-05).
  *
- * Tier is ORTHOGONAL to Plan (FR-TIER, SRS §2.4): tier is the capability shape,
+ * Tier is ORTHOGONAL to Plan (FR-TIER, SRS Sec. 2.4): tier is the capability shape,
  * plan is the billing state. A tenant can be Enterprise-in-trial, or a lapsed
  * Enterprise (plan expired) that keeps its Enterprise shape. Billing entitlement
  * stays with Plan::hasAccess(); capability shape is Tier.

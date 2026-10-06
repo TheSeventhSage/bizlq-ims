@@ -1,6 +1,6 @@
 # Software Requirements Specification - BIZLQ / IMS (Enterprise)
 
-**Version:** 1.0 · **Status:** Draft for build · **Supersedes/extends:** the shipped SMB
+**Version:** 1.1 · **Status:** Largely implemented (2026-10-05); see Appendix B for per-requirement status · **Supersedes/extends:** the shipped SMB
 baseline (see [README](../README.md)) and the in-code `FR-*`/`NFR-*` requirements.
 **Companion:** build order and phasing in **[ROADMAP.md](ROADMAP.md)**.
 
@@ -31,7 +31,7 @@ the code and roadmap.
 |---|---|
 | **Tenant** | An isolated business account; every row is scoped by `tenant_id`. |
 | **Tier** | The *shape* of a tenant's system: `smb` or `enterprise`. Independent of plan. |
-| **Plan** | The *billing* state: `free` / trial / `pro`. Independent of tier. |
+| **Plan** | The *billing* state: `free` / trial / `pro` / `enterprise` (paid ladder, `enterprise` implies `pro`; migration 012). Independent of tier. |
 | **`enterprise_eligible`** | Flag unlocking the upgrade wizard (self-serve or admin-granted). |
 | **RBAC** | Role-Based Access Control (users × roles × permissions). |
 | **UoM** | Unit of Measure (e.g. carton ↔ piece). |
@@ -81,7 +81,7 @@ A **single multi-tenant PHP/MariaDB codebase**. Enterprise capability is deliver
   `enterprise_eligible` is set by self-serve qualification or super-admin grant.
 
 ### 2.4 Tier vs Plan (orthogonal axes)
-`tier ∈ {smb, enterprise}` × `plan ∈ {free, pro}` (+ trial window). A tenant may be
+`tier ∈ {smb, enterprise}` × `plan ∈ {free, pro, enterprise}` (+ trial window). A tenant may be
 Enterprise-in-trial, or a lapsed Enterprise (plan expired) that keeps its Enterprise *shape*.
 Billing entitlement continues to be governed by `Plan::hasAccess()`; capability shape by `Tier`.
 
@@ -97,7 +97,7 @@ Billing entitlement continues to be governed by `Plan::hasAccess()`; capability 
 | **Visitor** | Unauthenticated (register/login/verify only). | - |
 
 ### 2.6 Operating environment
-PHP 8.2+, MariaDB 10.4+, Apache; PHPMailer/SMTP; Paystack. Runs today on XAMPP
+PHP 8.1+ (local dev runs 8.3), MySQL 5.7+ / MariaDB 10.3+, Apache (nginx supported); PHPMailer/SMTP; Paystack. Runs today on XAMPP
 (`http://localhost/ims/public`); production over HTTPS with HSTS.
 
 ### 2.7 Design & implementation constraints
@@ -108,8 +108,8 @@ PHP 8.2+, MariaDB 10.4+, Apache; PHPMailer/SMTP; Paystack. Runs today on XAMPP
 - Secrets via config/env only; `config/config.php` gitignored.
 
 ### 2.8 Assumptions & dependencies
-Phase 0 fixes (§4.1) and the migration runner land before enterprise modules; money is stored
-as integer minor units before invoicing/tax; RBAC (§4.2) lands before modules that need
+Phase 0 fixes (Sec. 4.1) and the migration runner land before enterprise modules; money is stored
+as integer minor units before invoicing/tax; RBAC (Sec. 4.2) lands before modules that need
 approvals or per-location permissions.
 
 ---
@@ -145,7 +145,7 @@ approvals or per-location permissions.
   will be created/changed (e.g. "1 location, 3 suppliers, 812 products tax-classified").
 - **FR-UPG-07** The tenant explicitly confirms the preview to proceed.
 - **FR-UPG-08 - Commit.** On confirmation, in a single transaction: snapshot current state
-  (`tier_snapshots`), run the backfill (§3.3), set `tier='enterprise'`, activate features. On any
+  (`tier_snapshots`), run the backfill (Sec. 3.3), set `tier='enterprise'`, activate features. On any
   error, roll back entirely (tenant remains SMB, unchanged).
 
 ### 3.3 Reconciliation / backfill rules - FR-UPG (data mapping)
@@ -205,7 +205,7 @@ approvals or per-location permissions.
 
 ### 4.2 Identity, users & RBAC - FR-RBAC
 - **FR-RBAC-01** A tenant MAY have multiple users, each with a unique email within the platform.
-- **FR-RBAC-02** Authentication is by **email + password**; password reset via emailed token.
+- **FR-RBAC-02** Authentication is by **email + password** *(as built: username + password; see Appendix B)*; password reset via emailed token.
 - **FR-RBAC-03** Optional **2FA** (TOTP) per user; enforceable per role by tenant policy.
 - **FR-RBAC-04** Roles = named permission sets. Built-ins: Owner, Manager, Cashier, Accountant;
   tenants MAY define custom roles (Enterprise).
@@ -231,7 +231,7 @@ approvals or per-location permissions.
   (Main Location).
 - **FR-LOC-02** Inventory is tracked **per location** (`stock_by_location`); the product-level
   total is the sum across locations.
-- **FR-LOC-03** Stock transfers move quantity between locations with an **in-transit** state and a
+- **FR-LOC-03** Stock transfers move quantity between locations with an **in-transit** state *(as built: single-step, no in-transit; see Appendix B)* and a
   two-sided ledger (out at source, in at destination).
 - **FR-LOC-04** Sales, opening/closing, and adjustments operate on a selected location.
 - **FR-LOC-05 (SMB compatibility)** SMB tenants operate against the single implicit Main Location
@@ -395,3 +395,75 @@ All new tables carry `tenant_id` and are optional to SMB operation (INV-1).
 | Cash-up & variance approval | FR-CASH | 8 |
 | Analytics/forecasting, audit, notifications, API | FR-ANALYTICS, FR-AUDIT, FR-NOTIF, FR-API | 9 |
 | Front-end build, CSP, async mail, observability, DR | NFR-REL, NFR-MAINT, NFR-SEC-10 | 10 |
+
+---
+
+## Appendix A - Summary
+
+Every enterprise module (tier and upgrade, reconciliation, purchasing, customers, returns, tax,
+units/batches/barcodes, cash-up, audit, notifications) is built. The gaps are: per-location sales
+and permissions (FR-LOC-04, FR-RBAC-06, FR-RECON-07), transfer in-transit state (FR-LOC-03), 2FA
+(FR-RBAC-03), email login (FR-RBAC-02), demand forecasting (FR-ANALYTICS-03), API writes and rate
+limiting (FR-API-01), integer-minor-unit money (NFR-MAINT-03), CI, and the CSP nonce refactor.
+
+## Appendix B - Implementation status by requirement
+
+Status as of 2026-10-05, from reading the code, migrations and tests. The database was offline, so
+suites were not re-run. **B** = Built, **P** = Partial, **N** = Not built, **D** = Deferred.
+Open work is tracked in [PROJECT-SCOPE.md](PROJECT-SCOPE.md) Sec. 4.
+
+| ID | Status | Evidence / gap |
+|---|---|---|
+| FR-TIER-01..05 | B | `Tier.php`, migration 010 |
+| FR-TIER-06 | N | Optional (MAY). Registration never sets tier; tenants start SMB |
+| FR-TIER-07, 08 | B | `UpgradeModel::downgrade`, hide-not-delete; downgrade form in `upgrade_enterprise.php` |
+| FR-UPG-01..13 | B | `UpgradeModel`, `upgrade_enterprise.php`, `tier_upgrade_scenarios.php` |
+| FR-RECON-01..06 | B | `integrity_scenarios.php`; PHASE-0-INTEGRITY.md |
+| FR-RECON-07 | N | Per-location reconciliation needs per-location sales (see FR-LOC-04) |
+| FR-RECON-08, 09 | B | Append-only ledger, cycle counts (`CycleCountModel`) |
+| FR-RECON-10, 11 | B | `operating_mode`, `period_lock_date` (migration 018, `ReconPolicy.php`); every mutation path honouring the lock is unverified |
+| FR-RBAC-01 | P | Multi-user built. Uniqueness is on username within the platform; email uniqueness unverified |
+| FR-RBAC-02 | P | Login is **username** + password, not email. Password reset by emailed token is built |
+| FR-RBAC-03 | N | No TOTP or 2FA code anywhere |
+| FR-RBAC-04 | B | `RoleModel`, custom roles |
+| FR-RBAC-05 | P | 403 and a log line (`Permission::require`); denials are not written to the tenant audit log |
+| FR-RBAC-06 | N | No user-to-location link; roles are tenant-wide |
+| FR-RBAC-07, 08 | B | Owner protection in `UserModel`/`RoleModel` |
+| FR-PUR-01..06 | B | `SupplierModel`, `PurchaseOrderModel`, `CostLotModel` (FIFO), `purchasing_scenarios.php` |
+| FR-LOC-01, 02, 05 | B | `LocationModel`; Main Location is the derived remainder |
+| FR-LOC-03 | P | Transfers are single-step, attributed; no in-transit state |
+| FR-LOC-04 | N | Sales, opening/closing and adjustments are tenant-wide |
+| FR-CUST-01..04 | B | `CustomerModel`, `InvoiceModel`; sales carry `customer_id` |
+| FR-CUST-05 | P | Printable invoice (browser print-to-PDF) and emailed; no server-side PDF |
+| FR-CUST-06 | B | Aged report in `invoices.php` |
+| FR-RET-01..04 | B | `ReturnModel`, `CreditNoteModel`, `returns_tax_scenarios.php` |
+| FR-TAX-01..06 | B | `TaxModel`, line and order discounts in `SaleModel`, VAT report with input tax |
+| FR-UOM-01, FR-BATCH-01, 02, FR-SKU-01, 02 | B | `UomModel`, `BatchModel` (FEFO), `BarcodeModel`; scan in sales and stock intake |
+| FR-CASH-01..05 | B | `CashUpModel`, `cash_up.php`, `cashup_scenarios.php`. Scope is tenant-wide today |
+| FR-ANALYTICS-01, 02 | B | `ReorderModel::suggestions`, `autoDraft` |
+| FR-ANALYTICS-03 | N | No forecasting or hourly/day-of-week patterns |
+| FR-ANALYTICS-04 | B | CSV export of P&L, VAT return, ledger (`export.php`) |
+| FR-ANALYTICS-05 | P | Gated; not per-location aware |
+| FR-AUDIT-01 | B | `AuditModel`, `audit_log.php` |
+| FR-AUDIT-02 | P | `created_by` on sales, expenses, POs, transfers and others; no `updated_by` (backlog G1) |
+| FR-NOTIF-01 | B | Low stock, near expiry, trial/renewal, daily summary via `jobs` queue; payment receipt flag exists |
+| FR-NOTIF-02 | P | Per-tenant toggles and recipient; email is the only channel |
+| FR-API-01 | P | Hashed, scoped, revocable tokens; 4 read-only resources; no rate limit on `v1.php` |
+| NFR-SEC-07 | P | Default-deny on Enterprise pages; the denial is not audited |
+| NFR-SEC-08 | N | SSO/SCIM, marked later |
+| NFR-SEC-09 | N | See FR-RBAC-03 |
+| NFR-SEC-10 | P | Hashed (SHA-256), scoped, revocable; not rate-limited |
+| NFR-SEC-11 | B | Config/env only; a leaked credential in the example template was removed (`825033c`) |
+| NFR-PERF-03 | B | Row locks, `FOR UPDATE`; 8-way concurrency test |
+| NFR-SCALE-01 | P | Pagination and indexes present; the 10k-product wizard target is untested |
+| NFR-REL-01..03 | B | `JobModel` queue, verify sweep and `charge.failed`, `docs/BACKUP-DR.md`, `database/backup.php` |
+| NFR-COMPAT-01, 02 | B | Suite covers SMB inertness and upgrade/downgrade/re-upgrade |
+| NFR-MAINT-01 | B | `database/migrate.php` and `schema_migrations` (23 migrations) |
+| NFR-MAINT-02 | P | Logs and `health.php`; no error tracking |
+| NFR-MAINT-03 | N | Money is `DECIMAL(12,2)` with float and `round()`, not integer minor units or bcmath |
+| Phase 0.2 CI | N | No pipeline; the gate suite is run by hand |
+| Phase 10 CSP nonce | N | `unsafe-inline` and `unsafe-eval` still in the CSP |
+| Phase 10 Tailwind build, self-hosted Chart.js | B | `public/assets/vendor/` |
+
+Existing-module requirements retained from the baseline (`FR-PAY`, `FR-SA`, `FR-TEN`, `FR-PLAN`,
+`FR-SYNC`, `NFR-SEC-01..06`, `NFR-PERF-01/02`) are shipped; they were not re-audited line by line.

@@ -1,6 +1,6 @@
 # Business-Day Model - Dependency Analysis & Enterprise Direction
 
-**Status:** ✅ Approved 2026-07-15 - folded into Phase 8 (see §8). SRS: FR-RECON-10/11, FR-CASH-01..05.
+**Status:** ✅ Approved 2026-07-15 - folded into Phase 8 (see Sec. 8). SRS: FR-RECON-10/11, FR-CASH-01..05.
 **Author:** Engineering
 **Date:** 2026-07-15
 **Related:** `docs/ROADMAP.md` (Phase 0 reconciliation, Phase 8 cash-up), `docs/SRS-ENTERPRISE.md` (FR-RECON)
@@ -102,7 +102,7 @@ in three different forms, none of which block live operation:
 
 Crucially, the **append-only ledger already supports continuous operation** (on-hand ==
 Σ movements, no daily rebuild). The daily open/close is a *policy layer on top* - the only
-thing standing between us and a perpetual model, isolated to the ~4 guards in §3.1.
+thing standing between us and a perpetual model, isolated to the ~4 guards in Sec. 3.1.
 
 ---
 

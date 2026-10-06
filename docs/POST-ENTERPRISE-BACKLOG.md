@@ -1,8 +1,31 @@
 # Post-Enterprise Backlog (UX, copy, features, cross-cutting)
 
-**Status:** Recorded 2026-07-15. Implement **immediately after Phase 10** completes.
+**Status:** Recorded 2026-07-15. Mostly implemented; see "Implementation status" below.
 **Source:** Direct user feedback. Captured verbatim first, with an engineering interpretation under each.
 **Note:** No em dashes anywhere in this project going forward (see A1).
+
+## Implementation status (as of 2026-10-05)
+
+Checked against the git log and migrations, not by running the app.
+
+| Item | Status | Evidence |
+|---|---|---|
+| A1 Remove em dashes | Built | `8f66589` |
+| B1 Design mockup document | Likely superseded | BIZLQ design-system foundation `41bed28`, `docs/UI-REVAMP-PLAN.md`; not verified |
+| B2 Inventory page UX | Built | `d543424` |
+| B3 CSV export | Built | `d543424`, `public/export.php` |
+| C1-C3 Copy fixes | Built | `1213ca0` |
+| C4 Sale naming | Probably built | `034935c` "clearer sale reference"; not verified |
+| D1 Customer per sale | Built | migration 015, `034935c` |
+| D2 Operator per sale | Built | migration 021, `034935c` |
+| E1/E2 Mobile scan intake | Built | `9619f22`, `public/stock_intake.php` |
+| F1 Expense receipt image | Built | `02ba8b3` |
+| F2 Expense operator | Built | migration 022, `02ba8b3` |
+| G1 Global user attribution | Not built | Brainstorm first. Partial: sales, expenses, POs, transfers record `created_by` |
+| G2 Location tracking | Not built | Brainstorm first. Privacy and consent design required |
+| H1 Purchase history per product | Built | `d543424` |
+| H2 Service items | Not built | Documented, deferred |
+| H3 Purchase/sale/profit taxes | Not built | Documented, deferred |
 
 ---
 
