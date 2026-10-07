@@ -21,6 +21,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         RoleModel::create($name, Sanitize::string($_POST['description'] ?? '', 200), $keys);
         Flash::success('Role created.');
     } elseif ($action === 'update') {
+        // The Customers (CRM) permissions are hidden in the editor while the integration is off for this business; saving
+        // must not silently drop what the role already holds, so they are carried over untouched.
+        if (!Crm::tenantEnabled()) {
+            $keys = array_values(array_unique(array_merge(
+                array_filter($keys, fn($k) => !str_starts_with($k, 'crm.')),
+                array_filter(RoleModel::permissionKeys((int)$_POST['role_id']), fn($k) => str_starts_with($k, 'crm.'))
+            )));
+        }
         $ok = RoleModel::update((int)$_POST['role_id'], Sanitize::string($_POST['name'] ?? '', 60),
               Sanitize::string($_POST['description'] ?? '', 200), $keys);
         $ok ? Flash::success('Role updated.') : Flash::error('Built-in roles cannot be edited.');
