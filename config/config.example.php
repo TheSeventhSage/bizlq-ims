@@ -19,7 +19,7 @@ define('DB_CHARSET', 'utf8mb4');
 define('APP_NAME', 'IMS');
 define('APP_ENV', 'development'); // 'production' | 'development'
 define('APP_KEY', '');             // 32+ random characters; encrypts two-factor secrets. Set before anyone enables 2FA, and never change it afterwards
-define('BASE_URL', 'http://localhost/ims/public'); // No trailing slash
+defined('BASE_URL') || define('BASE_URL', 'http://localhost/ims/public'); // No trailing slash
 
 // ─── PATHS ────────────────────────────────────────────────────────────────────
 define('ROOT_PATH',    dirname(__DIR__));
