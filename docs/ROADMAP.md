@@ -16,7 +16,7 @@ Every `FR-*` / `NFR-*` reference is specified in **[SRS-ENTERPRISE.md](SRS-ENTER
 |---|---|
 | 0 Foundation fixes | Done (CI and integer-kobo money added 2026-10-06) |
 | 1 Tier and wizard | Done |
-| 2 RBAC | Done except 2FA and email login |
+| 2 RBAC | Done except 2FA |
 | 3 Purchasing | Done |
 | 4 Multi-location | Mostly done: in-transit transfers, per-location sales/adjustments/counts/cash-up; opening/closing tenant-wide; no per-location permissions |
 | 5 Customers and invoicing | Done (PDF via browser print) |

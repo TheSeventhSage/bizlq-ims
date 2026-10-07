@@ -403,7 +403,7 @@ All new tables carry `tenant_id` and are optional to SMB operation (INV-1).
 Every enterprise module (tier and upgrade, reconciliation, purchasing, customers, returns, tax,
 units/batches/barcodes, cash-up, audit, notifications) is built. The gaps are: per-location
 tenant-wide day opening/closing (FR-RECON-07 partial), 2FA
-(FR-RBAC-03), email login (FR-RBAC-02), demand forecasting (FR-ANALYTICS-03), API writes (FR-API-01;
+(FR-RBAC-03), demand forecasting (FR-ANALYTICS-03), API writes (FR-API-01;
 the read API is already rate limited at 120 requests a minute per token).
 CI, integer-kobo money (NFR-MAINT-03) and the CSP nonce refactor were completed 2026-10-06.
 
@@ -423,8 +423,8 @@ Open work is tracked in [PROJECT-SCOPE.md](PROJECT-SCOPE.md) Sec. 4.
 | FR-RECON-07 | P | Per-location cycle counts and cash-ups; day opening/closing stays tenant-wide (decision: the business day is a tenant concept, BUSINESS-DAY-MODEL.md) |
 | FR-RECON-08, 09 | B | Append-only ledger, cycle counts (`CycleCountModel`) |
 | FR-RECON-10, 11 | B | `operating_mode`, `period_lock_date` (migration 018, `ReconPolicy.php`); every mutation path honouring the lock is unverified |
-| FR-RBAC-01 | P | Multi-user built. Uniqueness is on username within the platform; email uniqueness unverified |
-| FR-RBAC-02 | P | Login is **username** + password, not email. Password reset by emailed token is built |
+| FR-RBAC-01 | B | Multi-user; username and email are each unique platform-wide (`uq_username`, `uq_user_email`) |
+| FR-RBAC-02 | B | Sign in with username or email plus password; reset by emailed token |
 | FR-RBAC-03 | N | No TOTP or 2FA code anywhere |
 | FR-RBAC-04 | B | `RoleModel`, custom roles |
 | FR-RBAC-05 | B | 403 and a `permission.denied` row (permission key, method, URL, actor) in the tenant audit log for Enterprise tenants (`Permission::recordDenial`); `rbac_scenarios.php` Sec. G |

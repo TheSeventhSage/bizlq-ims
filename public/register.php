@@ -26,6 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($businessName === '') $errors[] = 'Business name is required.';
     if ($username === '')     $errors[] = 'Your name is required.';
+    if (str_contains($username, '@')) $errors[] = 'Your username cannot contain an @ sign (you can sign in with your email address instead).';
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = 'A valid email address is required.';
     if (strlen($password) < 8) $errors[] = 'Password must be at least 8 characters.';
     if ($password !== $confirm) $errors[] = 'Passwords do not match.';

@@ -39,7 +39,7 @@ revalidation replaces the `user.deactivated` and `tenant.updated` events.
 | D2 | Where the fill-in lookup gets its answer | (a) CRM only (draft); (b) IMS first, CRM as optional enrichment | **(b).** "Has bought before" is a fact the IMS already holds; it must not depend on another app being up. The CRM adds corrected names, tags and imported contacts. |
 | D3 | CRM permission keys | (a) reuse `customers.manage` (invoicing); (b) new `crm.view` and `crm.manage` | **(b).** `customers.manage` means receivables and invoices today; overloading it would give every invoicing user write access to the customer book. Cashier gets `crm.view`, Manager and Owner both, Accountant none. The CRM brief allows different keys ("say so in your summary"). |
 | D4 | Rollout switch | (a) all tenants at once; (b) per-tenant `crm_enabled` plus a global flag | **(b).** Enable per tenant after its history is backfilled. A global `INTEGRATION_ENABLED=false` makes the IMS behave exactly as today. |
-| D5 | Reconciliation payment accounts (future) | (a) each business connects its own Monnify and Moniepoint credentials; (b) platform holds one Monnify account with sub-accounts | **(a) first.** (b) makes BIZLQ a custodian of customers' money (regulatory exposure, settlement and dispute liability). Build the provider seam so (b) can be added as a mode later. |
+| D5 | **DEFERRED by the owner (2026-10-07): order reconciliation and the self-order page are left out entirely for now.** Original question: reconciliation payment accounts | (a) each business connects its own Monnify and Moniepoint credentials; (b) platform holds one Monnify account with sub-accounts | **(a) first.** (b) makes BIZLQ a custodian of customers' money (regulatory exposure, settlement and dispute liability). Build the provider seam so (b) can be added as a mode later. |
 | D6 | Do CRM edits ever flow back to the IMS? | (a) never in v1 (draft); (b) corrected names go back | **(a) for v1.** Corrected names still reach the sale screen through the optional CRM enrichment, so nothing is lost. Revisit when the self-order page needs one customer record. |
 
 If you approve as recommended, no other decision blocks the build.
@@ -513,9 +513,11 @@ tenant. The existing 14 gates must stay green in both modes (CI runs the suite t
 
 ---
 
-## 10. Seams for order reconciliation and the self-order page (not built)
+## 10. Seams for order reconciliation and the self-order page (DEFERRED, not built)
 
-The plan changes nothing now except to reserve these seams so neither needs a rewrite.
+**Owner decision 2026-10-07: this whole feature is left out until it has more time.** Only the three null
+fields in 10.1 stay (they cost nothing); everything from 10.2 down is a record of thinking, not a plan
+to build, and nothing in the rollout depends on it.
 
 ### 10.1 What is reserved today
 

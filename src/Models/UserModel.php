@@ -61,6 +61,7 @@ class UserModel
     {
         $tenantId ??= Tenant::id();
         if (strlen($password) < 8) return [false, 'Password must be at least 8 characters.'];
+        if (str_contains($username, '@')) return [false, 'A username cannot contain an @ sign (people can sign in with their email address instead).'];
         $role = RoleModel::find($roleId, $tenantId);
         if (!$role) return [false, 'Invalid role.'];
         if ($role['name'] === 'Owner') return [false, 'The Owner role cannot be assigned to new users.'];

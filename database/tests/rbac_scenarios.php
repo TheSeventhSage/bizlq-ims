@@ -90,6 +90,9 @@ check('cannot edit a system role', RoleModel::update($roleIds['Manager'], 'X', '
 echo "\n=== F: deactivated users cannot sign in (FR-RBAC-07) ===\n";
 $loginId = makeUser($TENANT, 'logintest', 'member', $roleIds['Cashier'], 'secretpw123');
 check('active user can authenticate', Auth::attempt('logintest', 'secretpw123') === true);
+check('the same user can sign in with their email address', Auth::attempt('logintest@rbac.local', 'secretpw123') === true);
+check('a wrong password by email is refused', Auth::attempt('logintest@rbac.local', 'nope') !== true);
+check('an unknown email is refused', Auth::attempt('nobody@rbac.local', 'secretpw123') !== true);
 UserModel::setActive($loginId, false, $TENANT);
 $res = Auth::attempt('logintest', 'secretpw123');
 check('deactivated user is refused', is_string($res) && stripos($res, 'deactivated') !== false, is_string($res) ? $res : 'logged in!');

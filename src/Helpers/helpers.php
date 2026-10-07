@@ -91,8 +91,11 @@ class Auth
 
     public static function attempt(string $username, string $password): bool|string
     {
+        // Sign in with a username or an email address (FR-RBAC-01/02). Both are unique platform-wide, and
+        // an "@" can never appear in a username that registration accepts, so there is no ambiguity.
+        $username = trim($username);
         $user = Database::fetchOne(
-            'SELECT * FROM users WHERE username = ?',
+            str_contains($username, '@') ? 'SELECT * FROM users WHERE email = ?' : 'SELECT * FROM users WHERE username = ?',
             [$username]
         );
         if (!$user) return 'Invalid credentials.';

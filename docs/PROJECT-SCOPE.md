@@ -58,7 +58,7 @@ backlog is built except G2, H2 and H3 (G1 was resolved on 2026-10-07 by widening
 |---|---|
 | 0 Integrity | Done and test-gated (append-only ledger, row locks, delta close, void and backdate guards, migration runner). CI added 2026-10-06. |
 | 1 Tier and wizard | Done |
-| 2 RBAC | Done except 2FA and email login |
+| 2 RBAC | Done except 2FA |
 | 3 Purchasing | Done |
 | 4 Multi-location | Partly done: locations, per-location stock, transfers, per-location sales/adjustments/counts/cash-up. In-transit transfers; opening/closing tenant-wide |
 | 5 Customers and invoicing | Done (PDF is browser print-to-PDF) |
@@ -82,7 +82,7 @@ Priority: **H** correctness or contract gap, **M** planned feature, **L** later 
 | 5 | ~~User-to-location assignment~~ | M | FR-RBAC-06 | **Done 2026-10-06** (migration 028): enforced in models for sales, adjustments, counts, transfers and cash-up |
 | 6 | ~~Transfer in-transit state~~ | M | FR-LOC-03 | **Done 2026-10-06** (migration 027): dispatch, receive, cancel; in-transit stock is at no location |
 | 7 | 2FA (TOTP), enforceable per role | M | FR-RBAC-03, NFR-SEC-09 | No code |
-| 8 | Email login | M | FR-RBAC-01/02 | Login is by `username`. Decide: change the SRS or the code |
+| 8 | ~~Email login~~ | M | FR-RBAC-01/02 | **Done 2026-10-07** (owner approved option c): sign in with username or email; usernames may not contain `@` |
 | 9 | ~~Denied-permission events in the tenant audit log~~ | M | FR-RBAC-05 | **Done 2026-10-06**: `Permission::recordDenial` writes `permission.denied`; the stale comment is fixed |
 | 10 | ~~`created_by` / `updated_by` on all mutating records (G1)~~ | M | FR-AUDIT-02 | **Resolved 2026-10-07 by the owner's decision:** use the audit log, widened to cover edits, deletes and voids across the product, with filters by category, kind, person, record number, date and free text. No `updated_by` columns |
 | 11 | API: write endpoints | M | FR-API-01 | 4 read resources, rate limited at 120 requests a minute per token (this was wrongly listed as missing); scopes exist; no write endpoints |

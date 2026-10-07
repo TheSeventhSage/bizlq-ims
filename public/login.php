@@ -52,12 +52,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <form method="POST" class="bg-slate-800 rounded-2xl p-8 space-y-5">
       <div>
-        <label class="block text-sm font-medium text-slate-300 mb-1.5">Username</label>
+        <label class="block text-sm font-medium text-slate-300 mb-1.5">Username or email</label>
         <input type="text" name="username" required autocomplete="username"
                value="<?= e($_POST['username'] ?? '') ?>"
                class="w-full px-4 py-2.5 bg-slate-700 border border-slate-600 rounded-lg text-white
                       placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-               placeholder="Enter username">
+               placeholder="Username or email">
       </div>
       <div>
         <label class="block text-sm font-medium text-slate-300 mb-1.5">Password</label>
