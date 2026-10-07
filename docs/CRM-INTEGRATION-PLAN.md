@@ -1,6 +1,8 @@
 # BIZLQ IMS and Customers (CRM) - Integration Plan
 
-**Status:** proposal, **awaiting owner approval. Nothing in this plan is built.**
+**Status:** **APPROVED by the owner on 2026-10-07** with all six decisions as recommended (D5 stays deferred),
+plus three amendments recorded in Sec. 4.6, Sec. 11.3 and Sec. 11.6 (money-in-kobo prerequisite, feed retention
+and resync, configurable pull interval). Rollout has started at step 0 (Sec. 11.3).
 **Written:** 2026-10-06 · **Inputs:** `handoff/IMS-BRIEF.md` (Part 2), `handoff/CRM-BUILD-BRIEF.md`,
 `handoff/INTEGRATION-DRAFT.md` (challenged below, not followed blindly) and the IMS code as it stands
 after the completion work (integer-kobo money, strict CSP, per-location stock).
@@ -35,7 +37,7 @@ revalidation replaces the `user.deactivated` and `tenant.updated` events.
 
 | # | Decision | Options | My recommendation |
 |---|---|---|---|
-| D1 | Transport for sales and customers | (a) IMS pushes events (draft); (b) CRM pulls a feed | **(b) pull.** Fewer failure states, nothing for the IMS to retry or dead-letter, a sale can never be slowed by the CRM because the IMS never calls it on the sale path. Latency is one cron tick (about a minute) either way. |
+| D1 | Transport for sales and customers | (a) IMS pushes events (draft); (b) CRM pulls a feed | **(b) pull.** Fewer failure states, nothing for the IMS to retry or dead-letter, a sale can never be slowed by the CRM because the IMS never calls it on the sale path. Latency equals the configured pull interval (default one minute) either way. |
 | D2 | Where the fill-in lookup gets its answer | (a) CRM only (draft); (b) IMS first, CRM as optional enrichment | **(b).** "Has bought before" is a fact the IMS already holds; it must not depend on another app being up. The CRM adds corrected names, tags and imported contacts. |
 | D3 | CRM permission keys | (a) reuse `customers.manage` (invoicing); (b) new `crm.view` and `crm.manage` | **(b).** `customers.manage` means receivables and invoices today; overloading it would give every invoicing user write access to the customer book. Cashier gets `crm.view`, Manager and Owner both, Accountant none. The CRM brief allows different keys ("say so in your summary"). |
 | D4 | Rollout switch | (a) all tenants at once; (b) per-tenant `crm_enabled` plus a global flag | **(b).** Enable per tenant after its history is backfilled. A global `INTEGRATION_ENABLED=false` makes the IMS behave exactly as today. |
@@ -218,7 +220,7 @@ read. That makes every event an idempotent state upsert:
 - Nothing is duplicated: no JSON blobs to keep in sync with sale schema changes.
 The only requirement is that **one CRM apply loop runs at a time** (a file lock around the cron job).
 
-Retention: rows acknowledged and older than 30 days are purged by the existing `run_jobs.php`.
+Retention is configurable and carries a safety rule, Sec. 4.6. Purging is done by the existing `run_jobs.php`.
 
 ### 4.3 Event shapes (rendered current state)
 
@@ -244,7 +246,8 @@ Both apps validate against golden JSON files in the core package (`contracts/v1/
   }
 }
 ```
-- `status` is `completed` or `cancelled`. `total_kobo` is the gross the customer paid (net plus tax),
+- `status` is `completed` or `cancelled`. **This depends on the IMS already storing money as integer kobo
+  (completed 2026-10-06; see the prerequisite in Sec. 11.3).** `total_kobo` is the gross the customer paid (net plus tax),
   and the sum of `line_total_kobo`. All money is integer kobo straight from the IMS columns, so the
   draft's bcmath boundary conversion is no longer needed.
 - `qty` is the base-unit quantity (may be fractional); `unit_price_kobo` is per base unit.
@@ -269,7 +272,8 @@ CRM handlers (same dispatch-table shape as the CRM brief, new names):
 
 ### 4.4 Pull, acknowledge, link back
 
-CRM cron every minute (`* * * * * php database/pull_ims.php`), guarded by `flock`:
+CRM cron at the configured interval (`PULL_INTERVAL_SECONDS` in the CRM `config.php`, default 60, matching the crontab, for
+example `* * * * * php database/pull_ims.php`; **end-to-end latency equals this interval**), guarded by `flock`:
 
 1. `GET changes.php?after_id=<cursor>&limit=200` (signed). Response lists events in feed-id order.
 2. Apply each event through the handlers, each in its own transaction.
@@ -290,10 +294,53 @@ Within one page, repeated pointers to the same entity are rendered once (the lat
 |---|---|---|---|
 | CRM cron not running or CRM down | Feed grows; sales are unaffected | IMS **Customer sync** panel and `health.php`: pending count and oldest-pending age; super-admin dashboard warns past 15 minutes | Start the cron or the app. It catches up by itself. |
 | Handler rejects one event (bad data) | Recorded in CRM `sync_failures`, cursor moves on | CRM **Sync status** page (lag, last run, failures); acked failures appear in the IMS panel with the reason | Fix the cause, press **Retry** in the CRM (re-reads `entity.php` for that sale and reapplies) or **Resend** in the IMS (adds a new pointer) |
-| CRM database restored from backup | Cursor and data go back together | Lag jumps | If only data was restored, set the cursor back (`pull_ims.php --reset-cursor=N`); replay is idempotent |
+| CRM database restored from backup | Cursor and data go back together | Lag jumps | If only data was restored, set the cursor back (`pull_ims.php --reset-cursor=N`); replay is idempotent. If the restored cursor is older than the oldest retained feed row, see the next row. |
+| **CRM cursor is older than the oldest retained feed row** (restore from an old backup, or the CRM was off longer than the retention window) | The IMS **never skips ahead silently.** `changes.php` answers `409 resync_needed` with the current `head_id` and the oldest retained id. | CRM Sync status shows "Resync in progress"; the IMS panel shows the same; both log it | Automatic (Sec. 4.6): the CRM records the head, runs the snapshot backfill for the affected tenants, sets its cursor to the recorded head and resumes |
 | Clock skew | Signed requests rejected with `stale_timestamp` and the server time | Both apps log it; CRM status page shows "IMS rejected our clock" | Fix the host clock (NTP) |
 | Secret mismatch after rotation | `bad_signature` | Same | Sec. 7.3 rotation procedure |
 | A tenant's history predates the CRM | Backfill, Sec. 6 | CRM backfill summary | Run it once per tenant |
+
+### 4.6 Backups, feed retention and resync
+
+**Backups.** The CRM is backed up **daily**, with the same backup script the IMS uses (`database/backup.php`
+moves into the core package so there is one script, one retention policy and one restore procedure for
+both apps; each app keeps its own backup folder and database credentials).
+
+**Feed retention is a setting, with a rule.**
+
+| Setting (IMS `config.php`) | Default | Meaning |
+|---|---|---|
+| `FEED_RETENTION_DAYS` | 30 | How long feed rows are kept before the job runner purges them |
+| `CRM_BACKUP_INTERVAL_DAYS` | 1 | How often the CRM is backed up (daily) |
+| `FEED_RETENTION_MARGIN_DAYS` | 7 | Safety margin on top of the backup interval |
+
+**Rule:** retention must always exceed the CRM backup interval plus the margin, i.e.
+`FEED_RETENTION_DAYS > CRM_BACKUP_INTERVAL_DAYS + FEED_RETENTION_MARGIN_DAYS` (with the defaults, more than 8 days;
+the default of 30 leaves a wide gap). Why: a CRM restored from its latest backup has a cursor up to one backup
+interval old, and the feed must still hold everything after that cursor, plus time for someone to notice and act.
+The purge job enforces it: it never purges below the minimum, whatever the configured value, and logs a warning (and
+the IMS panel shows one) when the configuration is below it.
+
+**If the CRM's cursor is older than the oldest retained row, the IMS does not skip ahead.** The IMS keeps a
+`feed_purged_through` watermark (the highest feed id it has ever purged) in `integration_state`. When `changes.php`
+is called with `after_id` below that watermark, rows the CRM has never seen no longer exist, so the IMS answers:
+
+```json
+HTTP 409
+{ "ok": false, "error": { "code": "resync_needed", "message": "Your cursor is older than the retained feed." },
+  "head_id": 90500, "oldest_retained_id": 88011 }
+```
+
+and returns no events. The CRM then:
+
+1. records `head_id` as its **resync target** (persisted, so a crash mid-resync resumes instead of restarting);
+2. runs the **snapshot backfill** (`snapshot.php`, the same path as the first-time backfill, Sec. 6) for the
+   affected tenants, through the same handlers (idempotent state upserts, so already-correct rows are a no-op);
+3. sets its cursor to the recorded `head_id` and resumes normal pulling. Events written between the recorded head and
+   the end of the backfill are picked up by the normal feed, and applying them twice is harmless.
+
+"Affected tenants" is every tenant with `crm_enabled` (the CRM cannot know which ones lost events). The CRM never
+advances its cursor on its own initiative past a gap; only a completed resync moves it.
 
 ---
 
@@ -346,7 +393,7 @@ typed in it yet.
   400 (bad input), 401 (auth), 403 (disabled), 404, 409 (conflict), 422 (invalid entity), 429 (rate), 5xx.
 - Codes: `bad_signature`, `stale_timestamp`, `replayed`, `unknown_client`, `unknown_key`,
   `integration_disabled`, `invalid_code`, `invalid_session`, `invalid_request`, `rate_limited`,
-  `not_found`, `server_error`.
+  `not_found`, `resync_needed`, `server_error`.
 - **Versioning:** the major version is in the path. Within a major, changes are **additive only**
   (new optional fields, new endpoints); receivers ignore unknown fields. Responses carry
   `X-Bizlq-Contract: 1`. A breaking change ships as `/v2/` served alongside `/v1/` for a full release.
@@ -356,7 +403,7 @@ typed in it yet.
 
 | Endpoint | Request | Response | Notes |
 |---|---|---|---|
-| `GET changes.php` | `after_id` (default 0), `limit` (default 200, max 500) | `{ok, head_id, next_after_id|null, events:[…Sec. 4.3…]}` | Events in feed-id order, current state, duplicates coalesced. 120 requests per minute. |
+| `GET changes.php` | `after_id` (default 0), `limit` (default 200, max 500) | `{ok, head_id, next_after_id|null, events:[…Sec. 4.3…]}`, or **`409 resync_needed`** `{head_id, oldest_retained_id}` when `after_id` is below the purge watermark (Sec. 4.6) | Events in feed-id order, current state, duplicates coalesced. 120 requests per minute. |
 | `POST ack.php` | `{through_id, applied, failed:[{feed_id, entity, entity_id, code, message}], links:[{entity, entity_id, crm_customer_id}]}` | `{ok}` | Stores the cursor, failures for display, and writes the links. |
 | `GET entity.php` | `entity` (`sale`/`customer`), `id` | `{ok, event:{…}}` | Re-render one entity (retry). |
 | `GET snapshot.php` | `kind` (`sales`/`customers`), `tenant_id`, `after_id`, `limit` (max 500) | `{ok, data:[{id, …event data…}], next_after_id|null}` | Backfill; same shapes as events; sales ordered by id, includes cancelled ones. |
@@ -456,6 +503,7 @@ Verification order is cheap to expensive, and an unsigned request never touches 
 | `Csrf`, `Sanitize`, session hardening helper, `Logger`, `RateLimiter` interface | Page controllers |
 | Permission key constants for the CRM (`crm.view`, `crm.manage`) | Role editors |
 | Migration runner (`migrate.php` core, including `.php` migrations and `--confirm-backup`) | The migrations themselves |
+| Backup script (`backup.php`: dump, rotate, restore notes) used by both apps | Each app's backup folder and credentials |
 | Test harness (`check()`, summary, self-cleaning tenant helper) and **contract fixtures** (`contracts/v1/*.json`, `vectors/*.json`) | The apps' scenario suites |
 | Design system: Tailwind preset (tokens, palette, fonts config), the self-hosted fonts, the `ui_*` view helpers | Page markup |
 
@@ -583,6 +631,7 @@ to build, and nothing in the rollout depends on it.
 | Core | Phone vectors (the ten from the draft plus more), Money vectors, signature vectors (valid, tampered body, wrong path, stale, replay, unknown key, key rotation), contract golden files | `core_scenarios.php`, run by both apps |
 | IMS feed | Sale with phone writes exactly one pointer in the same transaction; a rolled-back sale writes none; void writes another; sale without phone writes none; Enterprise customer upsert; feed endpoint renders current state, coalesces, paginates; `ack` stores cursor, failures, links; retention purge; tenant isolation (an entity id from another tenant never renders) | `integration_scenarios.php` |
 | IMS lookup | Local count and name; invalid phone; Enterprise customer; CRM enrichment against a **stub CRM** (PHP built-in server) that is fast, slow, down, and returns garbage; circuit breaker opens after 3 failures and closes after 60 s; the sale is never affected | `integration_scenarios.php` |
+| IMS feed retention and resync | Purge never goes below the minimum and warns when configured lower; `changes.php` with a cursor above the watermark serves events normally; a cursor below it returns `409 resync_needed` with the head and **no events**; the head is never skipped silently; after the stub CRM records the head, runs the snapshot and sets its cursor to the head, it receives exactly the events written after it | `integration_scenarios.php` |
 | IMS SSO | Authorize allowlist, code single use and expiry, state handling (with a stub CRM client), inactive user, expired tenant, revalidation `valid:false` after logout and deactivation, `return` allowlist | `sso_scenarios.php` |
 | Integration off | Byte-identical sale, no rows, no fields, 404s (Sec. 9.2); the whole gate suite run with the flag off and on | `integration_off_scenarios.php`, CI matrix |
 | CRM (its own session) | Handlers, idempotency, totals after any order of create and void, tenant isolation, backfill twice, pull loop with a **stub IMS** serving golden pages, transient versus deterministic failure handling | CRM `database/tests/` |
@@ -601,8 +650,15 @@ independently (each stubs the other). A `docs/LOCAL-MULTI-APP.md` in each repo c
 
 Each step is independently shippable and leaves the IMS as it is today until step 6.
 
+**Prerequisite (done): money in integer kobo.** The event payloads, the IMS columns and the CRM columns are all integer kobo, so the
+IMS conversion (Part 1 item 2, migration 024, completed 2026-10-06 and verified) must be applied on every environment
+(development, staging, production) **before step 1**. On production that is `php database/migrate.php --confirm-backup` after a
+backup, with the before and after `money_totals.php` comparison showing zero differences (`docs/DEPLOYMENT.md`). Nothing in
+steps 1 to 7 may be deployed to an environment that has not passed this.
+
 | Step | What | Done when |
 |---|---|---|
+| prereq | Money in integer kobo applied and verified on the environment | `money_totals --compare` shows 0 differences; `money_scenarios` green |
 | 0 | Core package: extract `Phone`, `Money`, `Integration`, contracts, design preset; IMS vendors it behind aliases | IMS gates unchanged and green; core gate green |
 | 1 | IMS migrations 030 to 033, flags default off | `--status` all applied; integration-off gate green |
 | 2 | IMS sale phone capture, local lookup, feed writes, internal feed endpoints, Customer sync panel (behind the flags, staging) | integration and lookup gates green |
@@ -645,7 +701,7 @@ Working days for one developer who knows the code; the CRM app itself is a separ
 
 | Risk | Mitigation |
 |---|---|
-| Cron granularity on a cheap host (some allow only 5 minutes) | Latency becomes 5 minutes; correctness is unaffected. State it in the tenant-facing copy. |
+| Cron granularity on a cheap host (some allow only 5 minutes) | The interval is a config value (`PULL_INTERVAL_SECONDS`, default 60) and **end-to-end latency equals that interval**: a sale appears in the CRM within one interval of being recorded. Correctness is unaffected. The value is used for the lag thresholds and the status pages ("expected delay: 1 minute"), so set it to match the real crontab schedule. State it in the tenant-facing copy. |
 | Two CRM pulls overlapping | `flock` around the job and a unique key on every upsert. |
 | Product renamed after a sale changes the name in a re-rendered event | Accepted: item names are display only; totals are in kobo and never change. |
 | A bug in the shared core hits both apps | Pinned versions, per-app rollback, the core gate in both CIs. |
