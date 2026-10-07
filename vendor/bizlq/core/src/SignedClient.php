@@ -40,23 +40,13 @@ final class SignedClient
         $headers[] = 'X-Bizlq-Contract: ' . substr(Integration::VERSION, 1);
         if ($body !== '') $headers[] = 'Content-Type: application/json';
 
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_CUSTOMREQUEST     => $method,
-            CURLOPT_RETURNTRANSFER    => true,
-            CURLOPT_HTTPHEADER        => $headers,
-            CURLOPT_CONNECTTIMEOUT_MS => (int)(($connectTimeout ?? $this->connectTimeout) * 1000),
-            CURLOPT_TIMEOUT_MS        => (int)(($timeout ?? $this->timeout) * 1000),
-            CURLOPT_FOLLOWLOCATION    => false,
-        ]);
-        if ($body !== '') curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
-        $raw    = curl_exec($ch);
-        $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-        $err    = $raw === false ? curl_error($ch) : null;
-        $ch = null;   // free the handle (curl_close is a no-op since PHP 8)
+        $r = HttpClient::request($method, $url, $headers, $body !== '' ? $body : null, $timeout ?? $this->timeout, $connectTimeout ?? $this->connectTimeout);
+        $status = $r['status'];
+        $err    = $r['error'];
+        $raw    = $r['body'];
 
         $json = null;
-        if (is_string($raw) && $raw !== '') {
+        if ($raw !== '') {
             $d = json_decode($raw, true);
             if (is_array($d)) $json = $d;
         }

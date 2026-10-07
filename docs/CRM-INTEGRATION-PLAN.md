@@ -673,18 +673,16 @@ steps 1 to 7 may be deployed to an environment that has not passed this.
 | Step | State | Notes |
 |---|---|---|
 | prereq: money in kobo | **Done 2026-10-06** on the development database | Production still needs `php database/migrate.php --confirm-backup` (Sec. 11.3). |
-| 0: core package | **Done 2026-10-07** | `bizlq/core` 1.0.0 at `../core` (own git repository, tag `v1.0.0`). Contains `Money`, `Phone`, the approved signing scheme (`Integration`, `NonceStore`, `SignedClient`), `CircuitBreaker`, `Schema`, the golden contracts in `contracts/v1/`, vectors and the design preset. The IMS vendors it at `vendor/bizlq/core` (pinned by `core.lock`), keeps its global `Money` / `Phone` / `Integration` names through `src/Helpers/core_aliases.php`, and builds its CSS from the shared preset (output byte-identical). New IMS gate `core_scenarios.php` (50 checks). |
+| 0: core package | **Done 2026-10-07** | `bizlq/core` 1.1.0 at `../core` (own git repository, tags `v1.0.0`, `v1.1.0`). Contains `Money`, `Phone`, the approved signing scheme (`Integration`, `NonceStore`, `SignedClient`), `CircuitBreaker`, `Schema`, the golden contracts in `contracts/v1/`, vectors and the design preset. The IMS vendors it at `vendor/bizlq/core` (pinned by `core.lock`), keeps its global `Money` / `Phone` / `Integration` names through `src/Helpers/core_aliases.php`, and builds its CSS from the shared preset (output byte-identical). 1.1.0 (2026-10-07) also folds in the generic classes the CRM kept in its `src/Core/` (`Database`, `Csrf`, `Flash`, `Sanitize`, `Http`, `HttpClient`, `Logger`, `Time`, `Uuid`, `functions.php`, `views/components.php`, `compat/globals.php`). New IMS gate `core_scenarios.php` (80 checks, includes a real signed round trip against a stub peer). |
 | 1 to 7 | Not started | |
 
-**Deliberately not in 1.0.0 (they follow as the apps adopt the core):** `Csrf`, `Sanitize`, session hardening, `Logger`,
-`RateLimiter`, the shared view components, the migration runner and the backup script (Sec. 4.6). The CRM session already keeps
-copies of the first group in its `src/Core/`, written to move across unchanged.
+**Still not in the core:** `RateLimiter`, the migration runner and the backup script (Sec. 4.6); they move in when a second app needs them. The IMS keeps its own `Auth`, `Permission` and security headers (tied to its tenants and roles).
 
 **For the CRM session (adopting the core):** its `src/Core/Phone.php` is the source of the core's `Phone` (same function, same
 vectors; the core adds nothing the CRM does not already have). Its `Money::naira()` and `parseNaira()` are in the core's `Money`
 with identical behaviour. Its `src/Core/Integration.php` implements the **draft** scheme and must be replaced by the core's
 `Integration` (approved scheme: key id, nonce, body hash, version tag; see `vectors/signing.json` for the golden signatures its
-implementation must reproduce). Run `php bin/update-core.php <crm path>` from the core repository to vendor it.
+implementation must reproduce). Since 1.1.0 the rest of its `src/Core/` (Csrf, Database, Flash, Http, HttpClient, Logger, Sanitize, Time, Uuid, functions, components) is in the core too, so the CRM can delete its copies. Run `php bin/update-core.php <crm path>` from the core repository to vendor it, and follow `docs/ADOPTING.md` in the core repository.
 
 ### 11.4 What changes in the CRM brief (so the other session is not surprised)
 

@@ -8,7 +8,7 @@ declare(strict_types=1);
  */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit('CLI only'); }
 
-use Bizlq\Core\{CircuitBreaker, CircuitStore, Integration, Money, NonceStore, Phone, Schema};
+use Bizlq\Core\{CircuitBreaker, CircuitStore, Csrf, Flash, Http, HttpClient, Integration, Logger, Money, NonceStore, Phone, Sanitize, Schema, SignedClient, Time, Uuid};
 
 require_once dirname(__DIR__) . '/autoload.php';
 
@@ -128,6 +128,70 @@ $cb->success();
 check('a success closes it', $cb->allow($t + 61));
 $cb->failure($t); $cb->failure($t); $cb->success(); $cb->failure($t);
 check('a success resets the count (failures must be consecutive)', $cb->allow($t));
+
+echo "\n=== F: Sanitize, Time, Uuid ===\n";
+check('Sanitize::string strips tags, control characters and trims', Sanitize::string("  <b>Ada</b>\x07 Obi ") === 'Ada Obi' && Sanitize::string(['x']) === '');
+check('Sanitize::string honours the length cap (multibyte safe)', Sanitize::string('abcdef', 3) === 'abc' && Sanitize::string('ééééé', 2) === 'éé');
+check('Sanitize::text keeps newlines', Sanitize::text("line one\r\nline two") === "line one\nline two");
+check('Sanitize::date accepts real dates only', Sanitize::date('2026-10-06') === '2026-10-06' && Sanitize::date('2026-02-30') === null && Sanitize::date('06/10/2026') === null);
+check('Sanitize::email', Sanitize::email('ada@example.com') === 'ada@example.com' && Sanitize::email('nope') === null && Sanitize::email('') === null);
+check('Time uses Africa/Lagos', Time::tz()->getName() === 'Africa/Lagos');
+check('Time::fromIso converts any offset to Lagos local time', Time::fromIso('2026-10-06T13:05:00Z') === '2026-10-06 14:05:00' && Time::fromIso('2026-10-06T14:05:00+01:00') === '2026-10-06 14:05:00' && Time::fromIso('garbage') === null);
+check('Time::toIso gives an offset', Time::toIso('2026-10-06 14:05:00') === '2026-10-06T14:05:00+01:00');
+check('Time::minutesAgo and ago', Time::minutesAgo((new DateTimeImmutable('-5 minutes', Time::tz()))->format('Y-m-d H:i:s')) === '5 minutes ago' && Time::ago(null) === 'never' && Time::ago(Time::today() . ' 00:00:01') === 'today');
+check('Uuid v4 shape and uniqueness', Uuid::isValid(Uuid::v4()) && Uuid::v4() !== Uuid::v4());
+check('Uuid v5 is deterministic and name dependent', Uuid::v5(Uuid::NS_BIZLQ_BACKFILL, 'backfill:sale:4:981') === Uuid::v5(Uuid::NS_BIZLQ_BACKFILL, 'backfill:sale:4:981') && Uuid::v5(Uuid::NS_BIZLQ_BACKFILL, 'a') !== Uuid::v5(Uuid::NS_BIZLQ_BACKFILL, 'b'));
+check('Uuid v5 matches the RFC 4122 DNS example', Uuid::v5('6ba7b810-9dad-11d1-80b4-00c04fd430c8', 'python.org') === '886313e1-3b8a-5372-9b90-0c9aee199e5d');
+
+echo "\n=== G: Csrf, Flash, Http, Logger ===\n";
+$_SESSION = [];
+$tok = Csrf::token();
+check('a CSRF token is 64 hex characters and stable within a session', preg_match('/^[0-9a-f]{64}$/', $tok) === 1 && Csrf::token() === $tok);
+$_POST = ['csrf_token' => $tok]; check('the right token verifies', Csrf::verify());
+$_POST = ['csrf_token' => 'x' . substr($tok, 1)]; check('a wrong token fails', !Csrf::verify());
+$_POST = ['csrf_token' => ['a']]; check('an array token fails safely', !Csrf::verify());
+$_POST = [];
+check('the field carries the token', strpos(Csrf::field(), $tok) !== false);
+Flash::error('boom'); $f = Flash::get();
+check('a flash message is delivered once', $f === ['type' => 'error', 'msg' => 'boom'] && Flash::get() === null);
+check('the strict CSP allows no inline script and no eval', strpos(Http::STRICT_CSP, "script-src 'self';") !== false && strpos(Http::STRICT_CSP, 'unsafe') === false);
+$logDir = sys_get_temp_dir() . '/bizlq-core-test-' . getmypid(); define('LOG_PATH', $logDir);
+Logger::error('core gate probe');
+check('the logger writes to LOG_PATH', is_file($logDir . '/app.log') && strpos((string)file_get_contents($logDir . '/app.log'), 'core gate probe') !== false);
+@unlink($logDir . '/app.log'); @rmdir($logDir);
+
+echo "\n=== H: a signed client talks to a verifying peer (real HTTP, stub server) ===\n";
+$port = random_int(20000, 40000);
+$php = PHP_BINARY;
+$proc = proc_open([$php, '-S', "127.0.0.1:{$port}", __DIR__ . '/stub_peer.php'], [0 => ['pipe', 'r'], 1 => ['file', sys_get_temp_dir() . '/bizlq-stub.out', 'w'], 2 => ['file', sys_get_temp_dir() . '/bizlq-stub.err', 'w']], $pipes);
+$up = false;
+for ($i = 0; $i < 40 && !$up; $i++) { $fp = @fsockopen('127.0.0.1', $port, $en, $es, 0.2); if ($fp) { fclose($fp); $up = true; } else usleep(100000); }
+check('the stub peer started', $up);
+if ($up) {
+    $good = new SignedClient('k1', str_repeat('ab', 32), 'crm');
+    $r = $good->get("http://127.0.0.1:{$port}/ok?after_id=0&limit=200");
+    check('a correctly signed GET is accepted', $r['status'] === 200 && ($r['json']['ok'] ?? false) === true && $r['json']['method'] === 'GET', "status {$r['status']}");
+    $r = $good->post("http://127.0.0.1:{$port}/ok", ['through_id' => 5, 'note' => 'naira: ' . "\u{20A6}"]);
+    check('a signed POST body arrives intact and the body hash verifies', $r['status'] === 200 && json_decode($r['json']['body'], true)['through_id'] === 5, "status {$r['status']}");
+    check('the contract version header is sent', ($r['json']['contract'] ?? null) === '1');
+    $r = (new SignedClient('k1', str_repeat('cd', 32), 'crm'))->get("http://127.0.0.1:{$port}/ok");
+    check('the wrong secret is refused with the standard error body', $r['status'] === 401 && ($r['json']['error']['code'] ?? '') === 'bad_signature', "status {$r['status']}");
+    $r = (new SignedClient('k9', str_repeat('ab', 32), 'crm'))->get("http://127.0.0.1:{$port}/ok");
+    check('an unknown key id is refused', $r['status'] === 401 && ($r['json']['error']['code'] ?? '') === 'unknown_key');
+    $r = (new SignedClient('k1', str_repeat('ab', 32), 'intruder'))->get("http://127.0.0.1:{$port}/ok");
+    check('an unknown client is refused', $r['status'] === 401 && ($r['json']['error']['code'] ?? '') === 'unknown_client');
+    // Replay: send the very same signed request twice.
+    $h = Integration::headers('k1', str_repeat('ab', 32), 'crm', 'GET', '/ok');
+    $call = function () use ($port, $h) { return HttpClient::request('GET', "http://127.0.0.1:{$port}/ok", $h); };
+    $first = $call(); $second = $call();
+    check('replaying the identical request is refused', $first['status'] === 200 && $second['status'] === 401 && (json_decode($second['body'], true)['error']['code'] ?? '') === 'replayed', "{$first['status']} then {$second['status']}");
+    $r = (new SignedClient('k1', str_repeat('ab', 32), 'crm', 0.3, 5.0))->get("http://127.0.0.1:{$port}/slow", 0.4);
+    check('a slow peer is cut off at the timeout and reported as status 0, never an exception', $r['status'] === 0 && $r['error'] !== null && $r['ms'] < 1200, "{$r['ms']} ms");
+}
+$r = (new SignedClient('k1', str_repeat('ab', 32), 'crm', 0.3, 0.5))->get('http://127.0.0.1:1/unreachable');
+check('an unreachable peer is status 0 with an error string', $r['status'] === 0 && is_string($r['error']) && $r['json'] === null);
+if (is_resource($proc)) { proc_terminate($proc); proc_close($proc); }
+@unlink(sys_get_temp_dir() . '/bizlq-core-stub-nonces.json');
 
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);
 printf("\n%s  %d/%d checks passed.\n", $passed === $total ? 'ALL GREEN' : 'FAILURES', $passed, $total);
