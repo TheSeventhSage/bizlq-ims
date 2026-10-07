@@ -113,6 +113,7 @@ class RoleModel
         );
         $id = (int)Database::lastInsertId();
         self::setPermissions($id, $keys, $tenantId);
+        AuditModel::log('role.create', 'role', $id, null, ['name' => $name, 'permissions' => array_values($keys)], $tenantId);
         return $id;
     }
 
@@ -122,9 +123,11 @@ class RoleModel
         $tenantId ??= Tenant::id();
         $role = self::find($id, $tenantId);
         if (!$role || (int)$role['is_system'] === 1) return false;
+        $beforeKeys = self::permissionKeys($id, $tenantId);
         Database::query('UPDATE roles SET name = ?, description = ? WHERE id = ? AND tenant_id = ?',
             [$name, $description, $id, $tenantId]);
         self::setPermissions($id, $keys, $tenantId);
+        AuditModel::log('role.update', 'role', $id, ['name' => $role['name'], 'permissions' => $beforeKeys], ['name' => $name, 'permissions' => array_values($keys)], $tenantId);
         return true;
     }
 
@@ -137,6 +140,7 @@ class RoleModel
         if ((int)$role['is_system'] === 1) return [false, 'Built-in roles cannot be deleted.'];
         $inUse = (int)Database::fetchValue('SELECT COUNT(*) FROM users WHERE role_id = ? AND tenant_id = ?', [$id, $tenantId]);
         if ($inUse > 0) return [false, "This role is assigned to {$inUse} user(s). Reassign them first."];
+        AuditModel::log('role.delete', 'role', $id, ['name' => $role['name']], null, $tenantId);
         Database::query('DELETE FROM role_permissions WHERE role_id = ? AND tenant_id = ?', [$id, $tenantId]);
         Database::query('DELETE FROM roles WHERE id = ? AND tenant_id = ?', [$id, $tenantId]);
         return [true, ''];

@@ -42,6 +42,7 @@ class TaxModel
                 [$tenantId, $name, $rate, $isDefault]);
             $id = (int)Database::lastInsertId();
             Database::commit();
+            AuditModel::log('tax.create', 'tax_class', $id, null, ['name' => $name, 'rate' => $rate, 'is_default' => $isDefault], $tenantId);
             return [true, $id];
         } catch (Throwable $e) {
             Database::rollback();
@@ -53,7 +54,8 @@ class TaxModel
     public static function update(int $id, array $d, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
-        if (!self::find($id, $tenantId)) return [false, 'Tax class not found.'];
+        $old = self::find($id, $tenantId);
+        if (!$old) return [false, 'Tax class not found.'];
         $name = trim($d['name'] ?? '');
         if ($name === '') return [false, 'Tax class name is required.'];
         $rate = round((float)($d['rate'] ?? 0), 2);
@@ -68,6 +70,8 @@ class TaxModel
             Database::query('UPDATE tax_classes SET name=?, rate=?, is_default=?, is_active=? WHERE id=? AND tenant_id=?',
                 [$name, $rate, $isDefault, !empty($d['is_active']) ? 1 : 0, $id, $tenantId]);
             Database::commit();
+            AuditModel::log('tax.update', 'tax_class', $id, AuditModel::snap($old, ['name', 'rate', 'is_default', 'is_active']),
+                ['name' => $name, 'rate' => $rate, 'is_default' => $isDefault, 'is_active' => !empty($d['is_active']) ? 1 : 0], $tenantId);
             return [true, ''];
         } catch (Throwable $e) {
             Database::rollback();
@@ -80,10 +84,12 @@ class TaxModel
     public static function delete(int $id, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
-        if (!self::find($id, $tenantId)) return [false, 'Tax class not found.'];
+        $old = self::find($id, $tenantId);
+        if (!$old) return [false, 'Tax class not found.'];
         $p = (int)Database::fetchValue('SELECT COUNT(*) FROM products WHERE tax_class_id = ? AND tenant_id = ?', [$id, $tenantId]);
         $c = (int)Database::fetchValue('SELECT COUNT(*) FROM categories WHERE tax_class_id = ? AND tenant_id = ?', [$id, $tenantId]);
         if ($p + $c > 0) return [false, "This tax class is used by {$p} product(s) and {$c} category(ies). Deactivate it instead."];
+        AuditModel::log('tax.delete', 'tax_class', $id, AuditModel::snap($old, ['name', 'rate']), null, $tenantId);
         Database::query('DELETE FROM tax_classes WHERE id = ? AND tenant_id = ?', [$id, $tenantId]);
         return [true, ''];
     }
@@ -129,6 +135,7 @@ class TaxModel
         $tenantId ??= Tenant::id();
         Database::query('UPDATE categories SET tax_class_id = ? WHERE id = ? AND tenant_id = ?',
             [$taxClassId ?: null, $categoryId, $tenantId]);
+        AuditModel::log('tax.assign', 'category', $categoryId, null, ['tax_class_id' => $taxClassId ?: null], $tenantId);
     }
 
     /** Override a product's tax class (null = inherit from its category). */
@@ -137,6 +144,7 @@ class TaxModel
         $tenantId ??= Tenant::id();
         Database::query('UPDATE products SET tax_class_id = ? WHERE id = ? AND tenant_id = ?',
             [$taxClassId ?: null, $productId, $tenantId]);
+        AuditModel::log('tax.assign', 'product', $productId, null, ['tax_class_id' => $taxClassId ?: null], $tenantId);
     }
 
     /**

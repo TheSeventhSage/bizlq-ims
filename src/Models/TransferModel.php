@@ -79,6 +79,7 @@ class TransferModel
                 );
             }
             Database::commit();
+            AuditModel::log('transfer.move', 'transfer', $transferId, null, ['product_id' => $productId, 'from' => $from['name'], 'to' => $to['name'], 'quantity' => $qty], $tenantId);
             return [true, ''];
         } catch (Throwable $e) {
             Database::rollback();
@@ -122,6 +123,7 @@ class TransferModel
             self::ledger($tenantId, $productId, $from, null, -$qty, $id, "Transfer #{$id} dispatched to {$to['name']}");
             self::ledger($tenantId, $productId, null, 0, $qty, $id, "Transfer #{$id} in transit from {$from['name']}");
             Database::commit();
+            AuditModel::log('transfer.dispatch', 'transfer', $id, null, ['product_id' => $productId, 'from' => $from['name'], 'to' => $to['name'], 'quantity' => $qty], $tenantId);
             return [true, $id];
         } catch (Throwable $e) {
             Database::rollback();
@@ -168,6 +170,7 @@ class TransferModel
             self::ledger($tenantId, $pid, null, 0, -$qty, $transferId, "Transfer #{$transferId} {$word} {$target['name']}");
             self::ledger($tenantId, $pid, $target, null, $qty, $transferId, "Transfer #{$transferId} {$word} {$target['name']}");
             Database::commit();
+            AuditModel::log($receive ? 'transfer.receive' : 'transfer.cancel', 'transfer', $transferId, ['status' => 'in_transit'], ['status' => $receive ? 'received' : 'cancelled', 'quantity' => $qty, 'location' => $target['name']], $tenantId);
             return [true, ''];
         } catch (Throwable $e) {
             Database::rollback();

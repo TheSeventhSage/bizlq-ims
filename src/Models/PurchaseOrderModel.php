@@ -122,6 +122,7 @@ class PurchaseOrderModel
                 );
             }
             Database::commit();
+            AuditModel::log('purchase.create', 'purchase_order', $poId, null, ['supplier_id' => $supplierId, 'subtotal' => $subtotal, 'lines' => count($clean)], $tenantId);
             return [true, $poId];
         } catch (Throwable $e) {
             Database::rollback();
@@ -140,6 +141,7 @@ class PurchaseOrderModel
             return [false, 'This order can no longer be cancelled.'];
         }
         Database::query('UPDATE purchase_orders SET status = ? WHERE id = ? AND tenant_id = ?', [$status, $id, $tenantId]);
+        AuditModel::log('purchase.status', 'purchase_order', $id, ['status' => $po['status']], ['status' => $status], $tenantId);
         return [true, ''];
     }
 
@@ -233,6 +235,7 @@ class PurchaseOrderModel
             Database::query('UPDATE purchase_orders SET status = ? WHERE id = ? AND tenant_id = ?', [$newStatus, $poId, $tenantId]);
 
             Database::commit();
+            AuditModel::log('purchase.receive', 'purchase_order', $poId, ['status' => $po['status']], ['status' => $newStatus, 'grn_id' => $grnId], $tenantId);
             return [true, $grnId];
         } catch (Throwable $e) {
             Database::rollback();

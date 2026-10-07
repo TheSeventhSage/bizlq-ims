@@ -37,7 +37,7 @@ function makeProduct(int $t, string $name, float $qty, float $reorder, float $pr
 
 register_shutdown_function(function () use (&$made) {
     foreach ($made as $id) {
-        foreach (['api_tokens','notification_prefs','jobs','tenant_audit_log','cash_up_approvals','cash_ups',
+        foreach (['expenses','customers','api_tokens','notification_prefs','jobs','tenant_audit_log','cash_up_approvals','cash_ups',
                   'grn_lines','goods_receipts','po_lines','purchase_orders','suppliers','cost_lots',
                   'financial_ledger','sale_items','sales','stock_movements','business_days',
                   'inventory','products','categories','tenants'] as $tbl) {
@@ -60,6 +60,41 @@ $log = AuditModel::all([], 1, $T)['data'];
 check('one audit row written', count($log) === 1);
 check('captures actor + action', $log[0]['actor_name'] === 'tester' && $log[0]['action'] === 'test.action');
 check('before/after JSON stored', $log[0]['before_json'] === '{"x":1}' && $log[0]['after_json'] === '{"x":2}');
+
+echo "\n=== A2: edits, deletes and voids are audited with before/after, and can be filtered ===\n";
+$_SESSION['user_id'] = 999;
+$auditCount = fn(string $action) => (int)Database::fetchValue('SELECT COUNT(*) FROM tenant_audit_log WHERE tenant_id=? AND action=?', [$T, $action]);
+Database::query("INSERT INTO categories (tenant_id, name) VALUES (?, 'AuditCat')", [$T]);
+$acat = (int)Database::lastInsertId();
+$aid = ProductModel::create(['category_id' => $acat, 'name' => 'Audited', 'cost_price' => 5000, 'selling_price' => 9000, 'unit' => 'pieces', 'reorder_level' => 1, 'initial_quantity' => 10]);
+ProductModel::update($aid, ['category_id' => $acat, 'name' => 'Audited', 'cost_price' => 5000, 'selling_price' => 9500, 'unit' => 'pieces', 'reorder_level' => 1]);
+$upd = Database::fetchOne("SELECT before_json, after_json FROM tenant_audit_log WHERE tenant_id=? AND action='product.update' AND entity_id=?", [$T, $aid]);
+check('a product price change is recorded with the old and new price',
+    $upd && json_decode($upd['before_json'], true)['selling_price'] == 9000 && json_decode($upd['after_json'], true)['selling_price'] == 9500);
+[$cok, $cid] = CustomerModel::create(['name' => 'Audit Cust', 'phone' => '0803']);
+CustomerModel::update($cid, ['name' => 'Audit Cust 2', 'phone' => '0803']);
+CustomerModel::delete($cid);
+check('customer create, update and delete are each recorded', $auditCount('customer.create') === 1 && $auditCount('customer.update') === 1 && $auditCount('customer.delete') === 1);
+ProductModel::softDelete($aid);
+check('a product delete is recorded with what it was', $auditCount('product.delete') === 1);
+ExpenseModel::create('Rent', 100000, date('Y-m-d'), 'july');
+$eid = (int)Database::fetchValue('SELECT MAX(id) FROM expenses WHERE tenant_id=?', [$T]);
+ExpenseModel::update($eid, 'Rent', 120000, date('Y-m-d'), 'july');
+ExpenseModel::delete($eid);
+check('expense create, edit and delete are recorded', $auditCount('expense.create') === 1 && $auditCount('expense.update') === 1 && $auditCount('expense.delete') === 1);
+check('a stock adjustment is recorded', (function () use ($T, $aid, $auditCount) {
+    Database::query("UPDATE products SET is_deleted=0 WHERE id=?", [$aid]);
+    InventoryModel::adjust($aid, -1, 'breakage');
+    return $auditCount('stock.adjust') === 1;
+})());
+$f = fn(array $x) => AuditModel::all($x, 1, $T)['pagination']['total'];
+check('filter by category returns only that category', $f(['category' => 'customer']) === 3 && $f(['category' => 'expense']) === 3);
+check('filter by kind: deleted or voided', $f(['kind' => 'delete']) === 3 /* product, customer, expense */, 'n=' . $f(['kind' => 'delete']));
+check('filter by who', $f(['actor_id' => 999]) >= 10 && $f(['actor_id' => 12345]) === 0);
+check('filter by record number', $f(['category' => 'product', 'entity_id' => $aid]) >= 3);
+check('free-text search finds a value inside the change', $f(['q' => 'Audit Cust 2']) === 2);
+check('date range excludes yesterday', $f(['from' => date('Y-m-d'), 'to' => date('Y-m-d')]) >= 10 && $f(['to' => date('Y-m-d', strtotime('-2 days'))]) === 0);
+check('categories list names what is present', isset(AuditModel::categories($T)['customer']) && AuditModel::categories($T)['customer'] === 'Customers');
 
 echo "\n=== B: reorder suggestions fire on low stock, auto-draft groups by supplier ===\n";
 $lowP = makeProduct($T, 'LowThing', 2, 10);   // 2 on hand, reorder at 10 → below

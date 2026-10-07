@@ -42,11 +42,15 @@ class CategoryModel
             'INSERT INTO categories (tenant_id, name, description) VALUES (?, ?, ?)',
             [Tenant::id(), $name, $desc]
         );
-        return (int)Database::lastInsertId();
+        $id = (int)Database::lastInsertId();
+        AuditModel::log('category.create', 'category', $id, null, ['name' => $name, 'description' => $desc]);
+        return $id;
     }
 
     public static function update(int $id, string $name, string $desc): void
     {
+        $old = self::find($id);
+        AuditModel::log('category.update', 'category', $id, AuditModel::snap($old, ['name', 'description']), ['name' => $name, 'description' => $desc]);
         Database::query(
             'UPDATE categories SET name=?, description=? WHERE id=? AND tenant_id=?',
             [$name, $desc, $id, Tenant::id()]
@@ -61,6 +65,7 @@ class CategoryModel
             [$id, $tenantId]
         );
         if ($count > 0) return false;
+        AuditModel::log('category.delete', 'category', $id, AuditModel::snap(self::find($id, $tenantId), ['name', 'description']), null, $tenantId);
         Database::query('DELETE FROM categories WHERE id=? AND tenant_id=?', [$id, $tenantId]);
         return true;
     }

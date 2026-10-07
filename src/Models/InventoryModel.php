@@ -298,6 +298,7 @@ class InventoryModel
         try {
             self::postMovement($productId, $delta, 'adjustment', null, $note, $tenantId, $locationId);
             Database::commit();
+            AuditModel::log('stock.adjust', 'product', $productId, null, ['delta' => $delta, 'note' => $note, 'location_id' => $locationId], $tenantId);
             return true;
         } catch (Throwable $e) {
             Database::rollback();

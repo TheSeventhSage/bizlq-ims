@@ -446,7 +446,7 @@ Open work is tracked in [PROJECT-SCOPE.md](PROJECT-SCOPE.md) Sec. 4.
 | FR-ANALYTICS-04 | B | CSV export of P&L, VAT return, ledger (`export.php`) |
 | FR-ANALYTICS-05 | P | Gated; not per-location aware |
 | FR-AUDIT-01 | B | `AuditModel`, `audit_log.php` |
-| FR-AUDIT-02 | P | `created_by` on sales, expenses, POs, transfers and others; no `updated_by` (backlog G1) |
+| FR-AUDIT-02 | B | Decision 2026-10-07 (G1): who-changed-what is answered by the tenant audit log, not `updated_by` columns. Products, categories, customers, suppliers, expenses, sales (create, void), returns, stock adjustments and counts, transfers, purchasing, payments, tax, locations, units, roles and users are logged with before/after; `created_by` stays on the records that already have it |
 | FR-NOTIF-01 | B | Low stock, near expiry, trial/renewal, daily summary via `jobs` queue; payment receipt flag exists |
 | FR-NOTIF-02 | P | Per-tenant toggles and recipient; email is the only channel |
 | FR-API-01 | P | Hashed, scoped, revocable tokens; 4 read-only resources; no rate limit on `v1.php` |

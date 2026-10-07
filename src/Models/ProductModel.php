@@ -109,6 +109,7 @@ class ProductModel
             );
 
             Database::commit();
+            AuditModel::log('product.create', 'product', $id, null, AuditModel::snap($data, ['name','category_id','cost_price','selling_price','unit','reorder_level']), $tenantId);
             return $id;
         } catch (Throwable $e) {
             Database::rollback();
@@ -119,6 +120,7 @@ class ProductModel
 
     public static function update(int $id, array $data): void
     {
+        $old = self::find($id);
         $set    = 'category_id=?,name=?,cost_price=?,selling_price=?,unit=?,reorder_level=?,description=?';
         $params = [
             $data['category_id'], $data['name'], $data['cost_price'],
@@ -132,10 +134,13 @@ class ProductModel
         $params[] = $id;
         $params[] = Tenant::id();
         Database::query("UPDATE products SET {$set} WHERE id=? AND tenant_id=?", $params);
+        AuditModel::log('product.update', 'product', $id, AuditModel::snap($old, ['name','category_id','cost_price','selling_price','unit','reorder_level']), AuditModel::snap($data, ['name','category_id','cost_price','selling_price','unit','reorder_level']));
     }
 
     public static function softDelete(int $id): void
     {
+        $old = self::find($id);
+        if ($old) AuditModel::log('product.delete', 'product', $id, AuditModel::snap($old, ['name','category_id','cost_price','selling_price','unit','reorder_level']), null);
         Database::query('UPDATE products SET is_deleted=1 WHERE id=? AND tenant_id=?', [$id, Tenant::id()]);
     }
 

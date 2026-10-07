@@ -197,6 +197,7 @@ class BatchModel
                 $newQty  = InventoryModel::postMovement($productId, $qty, 'adjustment', null, 'Stock intake', $tenantId);
             }
             Database::commit();
+            AuditModel::log('stock.intake', 'product', $productId, null, ['quantity' => $qty, 'batch' => $code ?: null, 'unit_cost' => $unitCost], $tenantId);
             return ['success' => true, 'new_quantity' => $newQty];
         } catch (Throwable $e) {
             Database::rollback();

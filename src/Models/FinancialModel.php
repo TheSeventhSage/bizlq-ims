@@ -90,6 +90,7 @@ class ExpenseModel
                 [$tenantId, $amount, $id, $date, "{$category}: {$desc}"]
             );
             Database::commit();
+            AuditModel::log('expense.create', 'expense', $id, null, ['category' => $category, 'amount' => $amount, 'date' => $date, 'description' => $desc], $tenantId);
             return $id;
         } catch (Exception $e) {
             Database::rollback();
@@ -125,6 +126,9 @@ class ExpenseModel
                 [$tenantId, $amount, $id, $date, "{$category}: {$desc}"]
             );
             Database::commit();
+            AuditModel::log('expense.update', 'expense', $id,
+                AuditModel::snap($old, ['category', 'amount', 'expense_date', 'description']),
+                ['category' => $category, 'amount' => $amount, 'expense_date' => $date, 'description' => $desc], $tenantId);
         } catch (Exception $e) {
             Database::rollback();
             Logger::error('Expense update failed: ' . $e->getMessage());
@@ -149,6 +153,7 @@ class ExpenseModel
                 );
             }
             Database::commit();
+            if ($exp) AuditModel::log('expense.delete', 'expense', $id, AuditModel::snap($exp, ['category', 'amount', 'expense_date', 'description']), null, $tenantId);
         } catch (Exception $e) {
             Database::rollback();
             throw $e;

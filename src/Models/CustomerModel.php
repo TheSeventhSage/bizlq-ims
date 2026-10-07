@@ -53,13 +53,16 @@ class CustomerModel
             [$tenantId, $name, ($d['email'] ?? '') ?: null, ($d['phone'] ?? '') ?: null,
              ($d['address'] ?? '') ?: null, (int)($d['credit_limit'] ?? 0), ($d['notes'] ?? '') ?: null]
         );
-        return [true, (int)Database::lastInsertId()];
+        $newId = (int)Database::lastInsertId();
+        AuditModel::log('customer.create', 'customer', $newId, null, AuditModel::snap($d, ['name','email','phone','address','credit_limit','notes','is_active']), $tenantId);
+        return [true, $newId];
     }
 
     public static function update(int $id, array $d, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
-        if (!self::find($id, $tenantId)) return [false, 'Customer not found.'];
+        $old = self::find($id, $tenantId);
+        if (!$old) return [false, 'Customer not found.'];
         $name = trim($d['name'] ?? '');
         if ($name === '') return [false, 'Customer name is required.'];
         $clash = Database::fetchOne('SELECT id FROM customers WHERE tenant_id = ? AND name = ? AND id <> ?', [$tenantId, $name, $id]);
@@ -71,6 +74,7 @@ class CustomerModel
              (int)($d['credit_limit'] ?? 0), ($d['notes'] ?? '') ?: null,
              !empty($d['is_active']) ? 1 : 0, $id, $tenantId]
         );
+        AuditModel::log('customer.update', 'customer', $id, AuditModel::snap($old, ['name','email','phone','address','credit_limit','notes','is_active']), AuditModel::snap($d + ['is_active' => !empty($d['is_active']) ? 1 : 0], ['name','email','phone','address','credit_limit','notes','is_active']), $tenantId);
         return [true, ''];
     }
 
@@ -78,9 +82,11 @@ class CustomerModel
     public static function delete(int $id, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
-        if (!self::find($id, $tenantId)) return [false, 'Customer not found.'];
+        $old = self::find($id, $tenantId);
+        if (!$old) return [false, 'Customer not found.'];
         $used = (int)Database::fetchValue('SELECT COUNT(*) FROM invoices WHERE customer_id = ? AND tenant_id = ?', [$id, $tenantId]);
         if ($used > 0) return [false, "This customer has {$used} invoice(s). Deactivate it instead."];
+        AuditModel::log('customer.delete', 'customer', $id, AuditModel::snap($old, ['name', 'email', 'phone', 'credit_limit']), null, $tenantId);
         Database::query('DELETE FROM customers WHERE id = ? AND tenant_id = ?', [$id, $tenantId]);
         return [true, ''];
     }

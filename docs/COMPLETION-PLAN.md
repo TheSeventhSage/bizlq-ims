@@ -20,7 +20,7 @@ Run PHP with XAMPP's binary (`C:\xampp\php\php.exe`). The standalone PHP on the 
 
 | Item | Question | Options | Recommendation |
 |---|---|---|---|
-| **G1 / #10** global attribution | How far should `created_by` / `updated_by` go? | (a) every table, both columns, set in a DB layer; (b) a single `record_changes` table written by model hooks; (c) status quo plus the tenant audit log for privileged actions | **(b) for new work, (c) for old tables.** Adding two columns to ~45 tables is a large migration and models would each need to remember to set them. A narrow `record_changes (tenant_id, table, row_id, user_id, action, at)` written from the few mutating paths gives the "who touched this" answer without altering existing tables. Decide after seeing the brainstorm in Sec. 4 below. |
+| **G1 / #10** global attribution (DECIDED 2026-10-07: option c, with the audit log widened and made searchable; see Sec. 2 item 3a) | How far should `created_by` / `updated_by` go? | (a) every table, both columns, set in a DB layer; (b) a single `record_changes` table written by model hooks; (c) status quo plus the tenant audit log for privileged actions | **(b) for new work, (c) for old tables.** Adding two columns to ~45 tables is a large migration and models would each need to remember to set them. A narrow `record_changes (tenant_id, table, row_id, user_id, action, at)` written from the few mutating paths gives the "who touched this" answer without altering existing tables. Decide after seeing the brainstorm in Sec. 4 below. |
 | **G2 / #17** user location | Capture where staff are when they act? | (a) none; (b) per-session consent-based coarse location; (c) per-action GPS | **(a) now.** The business need (which branch made the sale) is met by the user-to-location assignment in #5, with no personal tracking. If it returns, it needs a written consent flow, a retention limit and a per-tenant switch before any code (NDPA 2023 applies). |
 | **H2 / #15** service items | Non-stock sellable items | Deferred by owner | Keep deferred. When built: `products.is_service`, skip stock and FIFO paths, exclude from reorder and stock value. |
 | **H3 / #16** purchase, sale, profit taxes | Beyond VAT | Deferred by owner | Keep deferred. Build after kobo (#2) so tax math is integer from the start. |
@@ -132,6 +132,19 @@ Status key: **todo**, **done**, **partial**. Priority from PROJECT-SCOPE. The or
   keeps the tree compatible on every push and was shown to fail on a deliberate violation.
 - **Not covered:** the super-admin area was converted the same way but not driven in a browser (it
   needs separate super-admin credentials); worth one manual pass.
+
+### 3a. G1 / #10 Audit log widened - DONE 2026-10-07 (owner decision)
+
+- The owner chose "rely on the audit log, if it covers edits and deletes". It did not (about a dozen
+  actions), so it was widened rather than adding columns. Now logged with before and after, for
+  Enterprise tenants: product, category, customer, supplier, expense (create, update, delete); sale
+  create and void; return; stock adjust, intake and cycle count; transfer (move, dispatch, receive,
+  cancel); purchase (create, status, receive); payment; tax class and assignment; location; unit of
+  measure; role; plus the earlier user, API, cash-up, settings and denial entries.
+- The Audit log page filters by category (what), kind (added, changed, deleted or voided, refused),
+  person, date range, exact action, record number and free text over the change itself, with a result
+  count. `AuditModel::all` supports the same filters. SMB tenants still write nothing (INV-1).
+- Tests: `platform_scenarios.php` Sec. A2 (38 checks in total).
 
 ### 4. #9 Denied-permission events - M
 

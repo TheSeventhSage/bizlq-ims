@@ -21,7 +21,7 @@ upgrade path between them instead of a rewrite.
 | **Locations** *(Enterprise)* | Multi-location stock, transfers between locations |
 | **Customers** *(Enterprise)* | Customer records, credit sales, invoicing, returns & credit notes |
 | **Tax** *(Enterprise)* | Tax classes, per-line tax, VAT report |
-| **Administration** *(Enterprise)* | Multi-user accounts, roles & permissions (RBAC), tenant audit log |
+| **Administration** *(Enterprise)* | Multi-user accounts, roles & permissions (RBAC), tenant audit log of every create, edit, delete, void and refusal, filterable by category, kind, person, date and text |
 | **Analytics** *(Pro plan)* | Top/lowest performers, dead-stock detection, category breakdown, product lifecycle |
 | **Platform** | Notifications, REST API (Bearer-token, tenant-scoped), super-admin control panel for platform operators |
 
@@ -150,7 +150,7 @@ Last audited 2026-10-05 by reading the code; the test suites were not re-run for
 | Audit, notifications (FR-AUDIT, FR-NOTIF) | Partial | No `updated_by`; email is the only channel |
 | REST API (FR-API) | Partial | Read-only, 4 resources, 120 requests a minute per token |
 | Production polish (NFR) | Partial | CI, integer-kobo money and the strict CSP (no `unsafe-inline`/`unsafe-eval` for scripts) done; error tracking still file logs only |
-| Post-Enterprise backlog | Mostly built | Not built: G1 global user stamp, G2 location tracking, H2 service items, H3 extra taxes |
+| Post-Enterprise backlog | Mostly built | G1 resolved by widening the audit log (below). Not built: G2 location tracking, H2 service items, H3 extra taxes (all deferred by the owner) |
 | UI revamp | In progress | Design system, shell and dashboard done; most pages not yet restyled |
 
 ---

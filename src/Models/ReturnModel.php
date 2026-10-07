@@ -184,6 +184,7 @@ class ReturnModel
             }
 
             Database::commit();
+            AuditModel::log('return.create', 'return', $returnId, null, ['sale_id' => $saleId, 'refund_gross' => $refundGross, 'method' => $refundMethod, 'reason' => $reason], $tenantId);
             return ['success' => true, 'return_id' => $returnId, 'credit_note_id' => $creditNoteId];
         } catch (Throwable $e) {
             Database::rollback();

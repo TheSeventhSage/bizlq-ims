@@ -33,13 +33,16 @@ class SupplierModel
             'INSERT INTO suppliers (tenant_id, name, contact_name, email, phone, terms) VALUES (?,?,?,?,?,?)',
             [$tenantId, $name, ($d['contact_name'] ?? '') ?: null, ($d['email'] ?? '') ?: null, ($d['phone'] ?? '') ?: null, ($d['terms'] ?? '') ?: null]
         );
-        return [true, (int)Database::lastInsertId()];
+        $newId = (int)Database::lastInsertId();
+        AuditModel::log('supplier.create', 'supplier', $newId, null, AuditModel::snap($d, ['name','contact_name','email','phone','terms','is_active']), $tenantId);
+        return [true, $newId];
     }
 
     public static function update(int $id, array $d, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
-        if (!self::find($id, $tenantId)) return [false, 'Supplier not found.'];
+        $old = self::find($id, $tenantId);
+        if (!$old) return [false, 'Supplier not found.'];
         $name = trim($d['name'] ?? '');
         if ($name === '') return [false, 'Supplier name is required.'];
         $clash = Database::fetchOne('SELECT id FROM suppliers WHERE tenant_id = ? AND name = ? AND id <> ?', [$tenantId, $name, $id]);
@@ -49,6 +52,7 @@ class SupplierModel
             [$name, ($d['contact_name'] ?? '') ?: null, ($d['email'] ?? '') ?: null, ($d['phone'] ?? '') ?: null, ($d['terms'] ?? '') ?: null,
              !empty($d['is_active']) ? 1 : 0, $id, $tenantId]
         );
+        AuditModel::log('supplier.update', 'supplier', $id, AuditModel::snap($old, ['name','contact_name','email','phone','terms','is_active']), AuditModel::snap($d + ['is_active' => !empty($d['is_active']) ? 1 : 0], ['name','contact_name','email','phone','terms','is_active']), $tenantId);
         return [true, ''];
     }
 
@@ -61,6 +65,7 @@ class SupplierModel
         if ((int)$s['is_system'] === 1) return [false, 'This system supplier cannot be deleted.'];
         $used = (int)Database::fetchValue('SELECT COUNT(*) FROM purchase_orders WHERE supplier_id = ? AND tenant_id = ?', [$id, $tenantId]);
         if ($used > 0) return [false, "This supplier has {$used} purchase order(s). Deactivate it instead."];
+        AuditModel::log('supplier.delete', 'supplier', $id, AuditModel::snap($s, ['name', 'email', 'phone']), null, $tenantId);
         Database::query('DELETE FROM suppliers WHERE id = ? AND tenant_id = ?', [$id, $tenantId]);
         return [true, ''];
     }

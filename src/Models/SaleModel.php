@@ -382,6 +382,7 @@ class SaleModel
             }
 
             Database::commit();
+            AuditModel::log('sale.create', 'sale', $saleId, null, ['gross_total' => $grossTotal, 'customer_id' => $customerId, 'location_id' => $locationId, 'credit' => $credit], $tenantId);
             return ['success' => true, 'sale_id' => $saleId, 'invoice_id' => $invoiceId];
         } catch (Exception $e) {
             Database::rollback();
@@ -445,6 +446,7 @@ class SaleModel
                 [$tenantId, -(int)$sale['cogs'], $saleId, $sale['sale_date'], "Reversal (void) of Sale #{$saleId}"]
             );
             Database::commit();
+            AuditModel::log('sale.void', 'sale', $saleId, ['status' => 'completed', 'gross_total' => $sale['gross_total']], ['status' => 'cancelled'], $tenantId);
             return ['success' => true];
         } catch (Exception $e) {
             Database::rollback();

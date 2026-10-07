@@ -70,7 +70,9 @@ class UomModel
             'INSERT INTO product_uoms (tenant_id, product_id, name, factor) VALUES (?,?,?,?)',
             [$tenantId, $productId, $name, $factor]
         );
-        return [true, (int)Database::lastInsertId()];
+        $newId = (int)Database::lastInsertId();
+        AuditModel::log('uom.create', 'product', $productId, null, ['unit' => $name, 'factor' => $factor], $tenantId);
+        return [true, $newId];
     }
 
     /**
@@ -85,6 +87,7 @@ class UomModel
               + (int)Database::fetchValue('SELECT COUNT(*) FROM po_lines   WHERE uom_id = ? AND tenant_id = ?', [$id, $tenantId]);
         if ($used > 0) return [false, "This unit is used on {$used} existing line(s) and cannot be deleted."];
         Database::query('DELETE FROM product_barcodes WHERE uom_id = ? AND tenant_id = ?', [$id, $tenantId]);
+        AuditModel::log('uom.delete', 'unit', $id, AuditModel::snap(self::find($id, $tenantId), ['name', 'factor', 'product_id']), null, $tenantId);
         Database::query('DELETE FROM product_uoms WHERE id = ? AND tenant_id = ?', [$id, $tenantId]);
         return [true, ''];
     }

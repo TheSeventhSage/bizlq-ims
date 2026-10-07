@@ -180,7 +180,7 @@ are the last known-green totals; re-run to confirm.
 | `returns_tax_scenarios.php` | 6 | Tax inheritance, net/tax/gross model, discounts before tax, returns restock + reverse | Sales, Tax | 49 |
 | `uom_batch_scenarios.php` | 7 | UoM converts to base units, FEFO consume, void/return restore exact batches, scan resolve | UoM, Batches | 38 |
 | `cashup_scenarios.php` | 8 | Continuous vs daily gating, period lock, expected cash + variance, over-threshold approval | Sales, Tier | 32 |
-| `platform_scenarios.php` | 9 | Audit before/after, reorder auto-draft, job queue retry/backoff, API token hash/scope | Sales, Tier | 26 |
+| `platform_scenarios.php` | 9 | Audit before/after, edits/deletes/voids audited and every audit filter, reorder auto-draft, job queue retry/backoff, API token hash/scope | Sales, Tier | 38 |
 | `reliability_scenarios.php` | 10 | markPaid/markFailed, reconcile-sweep age filter, renewal reminder throttle | Billing | 25 |
 | `money_scenarios.php` | 0.2 | Integer-kobo money: parse/format and rounding vectors, exact allocation, every money column is BIGINT, a sale's totals are the exact sum of its lines, part payments and returns settle to the kobo, FIFO cost exact | Ledger | 39 |
 | `csp_scenarios.php` | 10 | Static CSP lint: no inline `on*` handlers, every inline `<script>` nonced, no `unsafe-inline`/`unsafe-eval` in script-src, the CSP build of Alpine only, no Alpine syntax the CSP build rejects (arrow functions, statements, methods in `x-data`) | none | 9 |

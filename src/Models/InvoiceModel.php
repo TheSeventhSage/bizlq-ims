@@ -134,6 +134,7 @@ class InvoiceModel
         try {
             self::applyPaymentInTransaction($invoiceId, $amount, $method, $reference, $note, $paidOn, $tenantId);
             Database::commit();
+            AuditModel::log('payment.record', 'invoice', $invoiceId, null, ['amount' => $amount, 'method' => $method, 'reference' => $reference], $tenantId);
             return [true, ''];
         } catch (Throwable $e) {
             Database::rollback();
@@ -159,6 +160,7 @@ class InvoiceModel
         try {
             $applied = self::allocateInTransaction($customerId, $amount, $method, $reference, $note, $paidOn, $tenantId, true);
             Database::commit();
+            AuditModel::log('payment.record', 'customer', $customerId, null, ['amount' => $amount, 'method' => $method, 'invoices_paid_into' => $applied], $tenantId);
             return [true, $applied];
         } catch (Throwable $e) {
             Database::rollback();

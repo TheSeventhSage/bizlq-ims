@@ -42,7 +42,9 @@ class LocationModel
         }
         Database::query('INSERT INTO locations (tenant_id, name, is_main, address, is_active) VALUES (?,?,0,?,1)',
             [$tenantId, $name, $address ?: null]);
-        return [true, (int)Database::lastInsertId()];
+        $newId = (int)Database::lastInsertId();
+        AuditModel::log('location.create', 'location', $newId, null, ['name' => $name, 'address' => $address], $tenantId);
+        return [true, $newId];
     }
 
     public static function update(int $id, string $name, ?string $address, bool $active, ?int $tenantId = null): array
@@ -58,6 +60,7 @@ class LocationModel
         $isActive = (int)$loc['is_main'] === 1 ? 1 : ($active ? 1 : 0);
         Database::query('UPDATE locations SET name=?, address=?, is_active=? WHERE id=? AND tenant_id=?',
             [$name, $address ?: null, $isActive, $id, $tenantId]);
+        AuditModel::log('location.update', 'location', $id, AuditModel::snap($loc, ['name', 'address', 'is_active']), ['name' => $name, 'address' => $address, 'is_active' => $isActive], $tenantId);
         return [true, ''];
     }
 
@@ -72,6 +75,7 @@ class LocationModel
         $used = (int)Database::fetchValue('SELECT COUNT(*) FROM stock_transfers WHERE (from_location_id = ? OR to_location_id = ?) AND tenant_id = ?', [$id, $id, $tenantId]);
         if ($used > 0) return [false, 'This location has transfer history; deactivate it instead.'];
         Database::query('DELETE FROM stock_by_location WHERE location_id = ? AND tenant_id = ?', [$id, $tenantId]);
+        AuditModel::log('location.delete', 'location', $id, AuditModel::snap($loc, ['name', 'address']), null, $tenantId);
         Database::query('DELETE FROM user_locations WHERE location_id = ? AND tenant_id = ?', [$id, $tenantId]);
         Database::query('DELETE FROM locations WHERE id = ? AND tenant_id = ?', [$id, $tenantId]);
         return [true, ''];

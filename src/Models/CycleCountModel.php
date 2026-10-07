@@ -67,6 +67,7 @@ class CycleCountModel
                 if (abs($delta) > 0.0000001) { $posted++; }
             }
             Database::commit();
+            if ($posted > 0) AuditModel::log('stock.cycle_count', 'location', $locationId, null, ['products_adjusted' => $posted, 'counted' => count($counts)], $tenantId);
             return $posted;
         } catch (Throwable $e) {
             Database::rollback();
