@@ -674,7 +674,24 @@ steps 1 to 7 may be deployed to an environment that has not passed this.
 |---|---|---|
 | prereq: money in kobo | **Done 2026-10-06** on the development database | Production still needs `php database/migrate.php --confirm-backup` (Sec. 11.3). |
 | 0: core package | **Done 2026-10-07** | `bizlq/core` 1.1.1 at `../core` (own git repository, tags `v1.0.0` to `v1.1.1`; 1.1.1 fixed `update-core.php` not copying `functions.php`, `compat/` and `views/`). Contains `Money`, `Phone`, the approved signing scheme (`Integration`, `NonceStore`, `SignedClient`), `CircuitBreaker`, `Schema`, the golden contracts in `contracts/v1/`, vectors and the design preset. The IMS vendors it at `vendor/bizlq/core` (pinned by `core.lock`), keeps its global `Money` / `Phone` / `Integration` names through `src/Helpers/core_aliases.php`, and builds its CSS from the shared preset (output byte-identical). 1.1.0 (2026-10-07) also folds in the generic classes the CRM kept in its `src/Core/` (`Database`, `Csrf`, `Flash`, `Sanitize`, `Http`, `HttpClient`, `Logger`, `Time`, `Uuid`, `functions.php`, `views/components.php`, `compat/globals.php`). New IMS gate `core_scenarios.php` (81 checks, includes a real signed round trip against a stub peer). |
-| 1 to 7 | Not started | |
+| 1: IMS migrations 030 to 033, flags off | **Done 2026-10-07** | Migrations `030_integration_core.sql`, `030a_phone_e164_backfill.php` (the shared-normaliser backfill is its own file, because a migration is either SQL or PHP), `031_integration_feed.sql`, `032_sso.sql`, `033_crm_permissions.sql`. Gate `integration_off_scenarios.php` (32 checks). CI also runs the 16 older gates with the integration switched on. |
+| 2: IMS capture, lookup, feed, internal endpoints, sync panel | **Done 2026-10-07** | Sale phone and name fields, feed pointers in the sale and customer transactions, `changes/ack/entity/snapshot`, retention purge with the safe minimum, Customer sync panel, `health.php` and super-admin lag warnings, `database/crm_enable.php`. Gate `integration_scenarios.php` (88 checks). |
+| 3: CRM pull job and handlers | **Done by the CRM session, verified against the real IMS 2026-10-07** | Two-app run on ports 8081 and 8082: totals per phone match; resync after the feed was purged past the CRM cursor recovered via the snapshot (cursor set to the recorded head). |
+| 4: SSO and revalidation | **IMS side done 2026-10-07**; browser round trip verified | `sso/authorize.php`, `sso_exchange.php`, `session.php`, logout return allowlist. Gate `sso_scenarios.php` (51 checks). |
+| 5: lookup enrichment and circuit breaker | **IMS side done 2026-10-07**; verified in a real browser against the real CRM | `customer_lookup.php`, `crm_lookup.js`, breaker state in `integration_state`. Gate `lookup_scenarios.php` (33 checks). |
+| 6: per-tenant enablement and backfill | Tooling done | `php database/crm_enable.php --tenant=ID`, the super-admin switch, and the CRM `backfill_from_ims.php`; to be run per business. |
+| 7: pilot | Not started | |
+
+**Decisions made while building (all additive to the contract above):**
+
+- `authorize.php` issues a code to a business whose plan has **expired** (the identity then says `access: expired` and the CRM shows the notice); it refuses only when the business is not switched on or the user's role has neither CRM key.
+- A CRM session also ends after an absolute **12 hours** (`session.php` answers `valid:false, reason:expired`); an expired plan is never a reason, it is `tenant.access`.
+- `snapshot.php` carries an extra `enabled` flag and answers an empty page for a business that is not switched on or unknown, so a resync over every business the CRM mirrors never fails because one is off.
+- `customers.phone_e164` is maintained whenever a customer is saved, whatever the switches say (it is derived data; nothing reads it while off). The new `sales` columns are written only while both switches are on.
+- `line_total_kobo` is net line revenue plus the line tax, so the lines add up to `total_kobo`. Returns and credit notes are **not** reflected in the feed (the sale shows as recorded).
+- `user.name` in the identity is the IMS username (the IMS has no separate display name).
+- Constants a test harness must set first use `defined('X') || define('X', ...)` in `config.example.php`.
+- Found in the real two-app run: the CRM sign-out form was blocked by its own `form-action 'self'` because Chrome checks the whole redirect chain of a form submission; the CRM now ends the chain on its own origin. The IMS sign-out is a plain GET link and is unaffected.
 
 **Notes from the CRM session (2026-10-07), binding on rollout steps 1 to 4:**
 
