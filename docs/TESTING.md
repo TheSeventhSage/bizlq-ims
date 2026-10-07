@@ -22,7 +22,7 @@ flowchart TD
   L4["Layer 4 - HTTP end-to-end<br/>_http_e2e.php: real login + page POSTs"]
   L3["Layer 3 - Concurrency<br/>_concurrency_worker.php: oversell race"]
   L2["Layer 2 - Integrity monitors<br/>integrity_scenarios.php + ledger_probe.php"]
-  L1["Layer 1 - Logic gates<br/>16 self-cleaning *_scenarios.php suites"]
+  L1["Layer 1 - Logic gates<br/>20 self-cleaning *_scenarios.php suites"]
   L1 --> L2 --> L3 --> L4 --> L5
 ```
 
@@ -65,7 +65,7 @@ flowchart TD
   Q -->|Stock / ledger / money model| I["integrity_scenarios.php<br/>(the core regression gate)"]
   Q -->|One phase's feature| P["that phase's *_scenarios.php"]
   Q -->|UI / markup / tokens| U["npm run build:css"]
-  Q -->|Release or broad change| ALL["Run ALL 16 gates"]
+  Q -->|Release or broad change| ALL["Run ALL 20 gates"]
   I --> MON["ledger_probe.php<br/>no new divergence"]
   P --> MON
   ALL --> MON
@@ -185,9 +185,13 @@ are the last known-green totals; re-run to confirm.
 | `money_scenarios.php` | 0.2 | Integer-kobo money: parse/format and rounding vectors, exact allocation, every money column is BIGINT, a sale's totals are the exact sum of its lines, part payments and returns settle to the kobo, FIFO cost exact | Ledger | 39 |
 | `core_scenarios.php` | 0 | The shared bizlq/core package, run from the vendored copy: proves `vendor/bizlq/core` still matches `core.lock`, then phone, money and signing vectors, request verification (tamper, stale, replay, key rotation), every golden contract and its negative cases, the circuit breaker, Sanitize/Time/Uuid/Csrf/Flash/Http/Logger, and a real signed round trip against a stub server (replay, timeout, unreachable), and that the vendored tree is complete | none | 81 |
 | `twofactor_scenarios.php` | 2 | TOTP against the RFC 6238 vectors, drift window and replay refusal, secrets encrypted at rest and tamper-proof, the second sign-in step, five-try limit, single-use recovery codes, the Owner's require-for-everyone | none | 29 |
+| `integration_scenarios.php` | CRM | Customer sync, IMS side: a sale with a phone is stored normalised with exactly one feed pointer written in the same transaction, none without a phone or when the sale rolls back, a second on void, nothing while the business is off; Enterprise customer pointers and `phone_e164`; the signed internal API over real HTTP (changes, ack, entity, snapshot; every refusal: unsigned, wrong secret, unknown key or client, stale, replay, altered body, wrong path, throttle, off = 404); events render current state, coalesce, page, and satisfy the golden contracts; tenant isolation; retention never below the minimum; a stale cursor gets 409 with no events and the resync path recovers | Sales, Customers, core | 88 |
+| `integration_off_scenarios.php` | CRM | With the integration off everything is as before: a sale written with phone input is byte-identical to one without, no feed rows, every integration URL is a plain 404 even when validly signed, the sale page has no phone field or lookup script, no sync link, no health block, no CRM permission group; and with the switches on the same things appear | Sales | 32 |
+| `sso_scenarios.php` | CRM | Single sign-on over real HTTP: exact-match redirect allowlist, login round trip, codes single use / expiring / hashed, identity satisfies the contract, role / plan / deactivation / switch-off / age honoured at revalidation, IMS sign-out ends CRM sessions and the return address is an exact allowlist | RBAC, Plan | 51 |
+| `lookup_scenarios.php` | CRM | The sale screen lookup: local count and name, Enterprise record wins, tenant isolation, endpoint auth and rate limit, enrichment against a stub CRM that is fast, empty, slow, failing, garbage, contract-breaking and refusing, the circuit breaker opens after three failures and closes after the window, a sale is never affected by the CRM being down | Sales, core | 33 |
 | `csp_scenarios.php` | 10 | Static CSP lint: no inline `on*` handlers, every inline `<script>` nonced, no `unsafe-inline`/`unsafe-eval` in script-src, the CSP build of Alpine only, no Alpine syntax the CSP build rejects (arrow functions, statements, methods in `x-data`) | none | 9 |
 
-**CI:** `.github/workflows/gates.yml` runs the migrations and all 16 gates on a fresh MariaDB for every push and pull request, and a second job fails if `public/assets/vendor/app.css` is stale. To reproduce locally, point a copy of `config.php` at an empty schema, run `php database/migrate.php`, then the loop below. Use XAMPP's PHP (`C:\xampp\php\php.exe`): other builds may lack `pdo_mysql`.
+**CI:** `.github/workflows/gates.yml` runs the migrations and all 20 gates on a fresh MariaDB for every push and pull request, then the 16 older gates again with the customer-sync integration switched on for the environment (businesses still opt in one by one), and a second job fails if `public/assets/vendor/app.css` is stale. To reproduce locally, point a copy of `config.php` at an empty schema, run `php database/migrate.php`, then the loop below. Use XAMPP's PHP (`C:\xampp\php\php.exe`): other builds may lack `pdo_mysql`.
 
 Plus: `ledger_probe.php [tenantId]` (ongoing on-hand monitor) and the concurrency worker.
 
@@ -244,7 +248,7 @@ logic, so a red here with a green gate means a UI/wiring bug, not a rule bug.
 1. If you changed **stock/ledger/money**: `php database/tests/integrity_scenarios.php` (must be green).
 2. If you changed a **feature**: run that feature's gate (see the matrix).
 3. If you changed **UI/markup/tokens**: `npm run build:css`, then reload the page and check it renders.
-4. Before a **release or after a broad change**: run all 16 gates + `_http_e2e.php` + the manual flows.
+4. Before a **release or after a broad change**: run all 20 gates + `_http_e2e.php` + the manual flows.
 5. Confirm no stray test tenants remain: the gates self-clean, but a crashed run can leave one.
 
 Never skip the integrity gate for a stock change, and never point the reconcile/notify worker at

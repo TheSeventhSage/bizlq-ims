@@ -96,6 +96,11 @@ Change at minimum:
 | `PAYSTACK_SECRET_KEY` / `PAYSTACK_PUBLIC_KEY` | live keys, set as real environment variables (`getenv(...)` is already wired - don't paste live secrets into the file) |
 | `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_FROM` | your real SMTP provider, also via env vars |
 
+**Customer sync with the Customers app (optional, off by default).** Leave `INTEGRATION_ENABLED` as `false` unless the Customers
+app is deployed. To use it see [INTEGRATION-RUNBOOK.md](INTEGRATION-RUNBOOK.md): `CRM_URL`, the shared `INTEGRATION_KEYS`
+secret (64 hex characters, one per environment, the same in both apps), the SSO and sign-out allowlists, and the feed retention
+(which must exceed the CRM backup interval plus the margin). Migrations 030 to 033 are additive and safe to apply with it off.
+
 `date_default_timezone_set('Africa/Lagos')` is set in this file too - change it if the business
 operates in a different timezone (it affects `date()`/`sale_date` defaults throughout).
 
@@ -131,6 +136,8 @@ Task Scheduler, matching the pattern already documented in `docs/BACKUP-DR.md`):
 # Every 5 minutes: notification digests + missed-webhook payment reconciliation (one flag each,
 # both handled by the same script - fine to combine into one cron entry)
 */5 * * * * php /path/to/ims/database/run_jobs.php --notify --reconcile
+
+# (With INTEGRATION_ENABLED on, the same script also purges the customer-sync feed, request ids and sign-in codes.)
 
 # Daily at 2am: DB backup, keeps the newest 14 by default
 0 2 * * * php /path/to/ims/database/backup.php --keep=14
