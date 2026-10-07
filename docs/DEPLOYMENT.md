@@ -176,6 +176,10 @@ Store backup copies off-server too (object storage / another host) - see `docs/B
 
 ## 9. Every subsequent release
 
+> **The shared core.** `vendor/bizlq/core/` (pinned by `core.lock`) is part of the app and must be deployed with it. It is
+> committed in the repository, so a normal deploy carries it. Never edit it in place; to upgrade, run `bin/update-core.php` from
+> the bizlq-core repository and commit the result (the `core` gate fails if the folder and `core.lock` disagree).
+
 1. Pull/deploy the new code.
 2. `php database/migrate.php` (applies only what's new/pending - each file only runs once, tracked in
    `schema_migrations`).

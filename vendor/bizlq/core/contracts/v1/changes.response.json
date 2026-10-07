@@ -1,0 +1,16 @@
+{
+  "name": "changes.response",
+  "contract": 1,
+  "description": "200 response of GET changes.php: a page of feed events in feed-id order.",
+  "schema": {
+    "type": "object",
+    "required": ["ok", "head_id", "next_after_id", "events"],
+    "properties": {
+      "ok": { "type": "boolean", "enum": [true] },
+      "head_id": { "type": "integer", "minimum": 0 },
+      "next_after_id": { "type": ["integer", "null"] },
+      "events": { "type": "array", "items": { "type": "object", "required": ["feed_id", "type", "tenant_id", "data"] } }
+    }
+  },
+  "example": { "ok": true, "head_id": 90500, "next_after_id": null, "events": [] }
+}

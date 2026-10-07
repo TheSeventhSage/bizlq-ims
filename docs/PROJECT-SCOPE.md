@@ -2,7 +2,7 @@
 
 **As of:** 2026-10-05 · **Method:** read of every doc, all 23 migrations, all models and helpers,
 the public pages, and the git history (15 commits). **Not run:** the database was offline, so
-`migrate.php --status` and the 12 test suites (15 since the money, CSP and two-factor gates) were not executed for this audit. "Built" means the
+`migrate.php --status` and the 12 test suites (16 since the money, CSP, two-factor and core gates) were not executed for this audit. "Built" means the
 code exists and, where a suite covers it, a suite exists. Re-run the gate suite before relying on it
 ([TESTING.md](TESTING.md)).
 
@@ -75,7 +75,7 @@ Priority: **H** correctness or contract gap, **M** planned feature, **L** later 
 
 | # | Item | Pri | Source | Notes |
 |---|---|---|---|---|
-| 1 | Automated CI that runs the gate suite on every push | H | Phase 0.2 | **Done 2026-10-06**: `.github/workflows/gates.yml` (15 gates on fresh MariaDB + CSS freshness). Proven on a fresh local database; first remote run pending |
+| 1 | Automated CI that runs the gate suite on every push | H | Phase 0.2 | **Done 2026-10-06**: `.github/workflows/gates.yml` (16 gates on fresh MariaDB + CSS freshness). Proven on a fresh local database; first remote run pending |
 | 2 | Money as integer minor units (kobo) | H | NFR-MAINT-03, Phase 0.2 | **Done 2026-10-06** (migration 024, `Money` helper, `money_scenarios.php`). All 43 money columns are BIGINT kobo; the old naira values are kept in nullable `*_legacy_naira` columns until a later migration removes them after sign-off. See [COMPLETION-PLAN.md](COMPLETION-PLAN.md) Sec. 2 item 2 |
 | 3 | ~~CSP nonce refactor, drop `unsafe-inline` and `unsafe-eval`~~ | H | Phase 10 | **Done 2026-10-06** for scripts: per-request nonce, no inline handlers (`assets/js/ui.js` + `data-*`), Alpine CSP build 3.17.4 with components in `assets/js/components.js`, policy sent in every environment. `style-src` keeps `unsafe-inline` on purpose (inline `style=` attributes cannot run code) |
 | 4 | ~~Per-location sales, adjustments, counts, cash-up~~ | M | FR-LOC-04, FR-RECON-07 | **Done 2026-10-06** (migration 026). Main stays derived; the drift is fixed; per-location ledger sums are tested. Opening/closing stay tenant-wide by design; batches and cost lots are not per location |

@@ -1,18 +1,23 @@
 <?php
+declare(strict_types=1);
+
+namespace Bizlq\Core;
+
+use RuntimeException;
+
 /**
- * Money - integer-kobo arithmetic (NFR-MAINT-03, ROADMAP Phase 0.2).
+ * Money - integer-kobo arithmetic shared by every BIZLQ app.
  *
- * Every stored and computed amount of money in the app is an int count of kobo (1 naira = 100
- * kobo). Floats never carry money: they are not exact (1.005 is really 1.00499999...), and
- * summing many of them drifts. The only places a decimal appears are the edges:
+ * Every stored and computed amount of money is an int count of kobo (1 naira = 100 kobo). Floats never
+ * carry money: they are not exact (1.005 is really 1.00499999...), and summing many of them drifts. A
+ * decimal appears only at the edges:
  *
- *   - a form field or CSV cell typed by a person        -> Money::parse()  (naira text in, kobo out)
- *   - a screen, receipt, export or e-mail shown to one  -> Money::format() / Money::input()
+ *   - a form field or CSV cell typed by a person        -> parse() / parseNaira()  (naira text in, kobo out)
+ *   - a screen, receipt, export or e-mail shown to one  -> format() / input() / naira()
  *
- * Quantities and tax rates stay decimal (a quantity may be 2.5 kg, a rate 7.5 %), so the two
- * operations that multiply money by a decimal, mulQty() and pct(), do their arithmetic on scaled
- * integers and round exactly once, half away from zero. No bcmath dependency: shared hosts do
- * not always ship it, and 64-bit integer math is enough for any realistic amount (guarded).
+ * Quantities and tax rates stay decimal (2.5 kg, 7.5 %), so the operations that multiply money by a
+ * decimal (mulQty, pct, ratio, perUnit) work on scaled integers and round exactly once, half away from
+ * zero. No bcmath: shared hosts do not always ship it, and 64-bit integers are enough (guarded).
  */
 final class Money
 {
@@ -20,8 +25,8 @@ final class Money
     private const RATE_SCALE = 100;   // tax rates carry up to 2 decimal places (7.50 %)
 
     /**
-     * Naira text or number -> kobo. Accepts "1,234.56", "₦1234.5", 1234.5, "1234". Half-up at the
-     * third decimal ("10.005" -> 1001). Garbage and empty input read as 0, like (float)"" did.
+     * Naira text or number -> kobo, forgiving: "1,234.56", "N1234.5", 1234.5, "1234", "1e3". Half-up at the
+     * third decimal ("10.005" -> 1001). Garbage and empty input read as 0 (use parseNaira() to reject it).
      */
     public static function parse(mixed $naira): int
     {
@@ -42,7 +47,15 @@ final class Money
         return $neg ? -$kobo : $kobo;
     }
 
-    /** Kobo -> "1,234.56" (no symbol). */
+    /** Strict: a plain decimal string of naira ("1,500.50") into kobo, or null if it is not one. */
+    public static function parseNaira(string $s): ?int
+    {
+        $s = str_replace([',', ' '], '', trim($s));
+        if (!preg_match('/^(\d+)(?:\.(\d{1,2}))?$/', $s, $m)) return null;
+        return ((int)$m[1]) * 100 + (int)str_pad($m[2] ?? '0', 2, '0');
+    }
+
+    /** Kobo -> "1,234.56" (no symbol, always two decimals). */
     public static function format(int $kobo): string
     {
         return number_format((float)self::toNairaString($kobo), 2, '.', ',');
@@ -52,6 +65,17 @@ final class Money
     public static function input(int $kobo): string
     {
         return self::toNairaString($kobo);
+    }
+
+    /** Kobo -> display with the naira sign; whole naira omit ".00" ("N15,500", "N15,500.50"). */
+    public static function naira(int $kobo): string
+    {
+        $neg   = $kobo < 0;
+        $kobo  = abs($kobo);
+        $frac  = $kobo % 100;
+        $s     = number_format(intdiv($kobo, 100));
+        if ($frac !== 0) $s .= '.' . str_pad((string)$frac, 2, '0', STR_PAD_LEFT);
+        return ($neg ? '-' : '') . "\u{20A6}" . $s;
     }
 
     /** Kobo -> naira decimal string ("-1234.05") built from integers, never from a float. */
@@ -86,15 +110,22 @@ final class Money
         return self::scaled($kobo, $n, $d);
     }
 
-    /** kobo / quantity -> kobo per unit, rounded once (e.g. a carton cost split into units). */
+    /** kobo / quantity -> kobo per unit, rounded once (a carton cost split into units). */
     public static function perUnit(int $kobo, float|int|string $qty): int
     {
         return self::ratio($kobo, 1, $qty);
     }
 
+    /** Integer average, rounded half up. */
+    public static function average(int $totalKobo, int $count): int
+    {
+        if ($count <= 0) return 0;
+        return intdiv($totalKobo * 2 + $count, $count * 2);
+    }
+
     /**
-     * Split $total across $weights so the parts sum to $total exactly (largest remainder).
-     * Used for an order-level discount spread over lines: nobody gains or loses a kobo.
+     * Split $total across $weights so the parts sum to $total exactly (largest remainder). Used for an
+     * order-level discount spread over lines: nobody gains or loses a kobo.
      */
     public static function split(int $total, array $weights): array
     {
@@ -105,7 +136,7 @@ final class Money
         $parts = []; $rem = [];
         $given = 0;
         foreach ($weights as $k => $w) {
-            $exact    = $total * $w;                 // exact numerator over $sum
+            $exact     = $total * $w;                // exact numerator over $sum
             $parts[$k] = intdiv($exact, $sum);
             $rem[$k]   = $exact % $sum;
             $given    += $parts[$k];

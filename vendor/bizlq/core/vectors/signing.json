@@ -1,0 +1,19 @@
+{
+    "secret": "abababababababababababababababababababababababababababababababab",
+    "timestamp": 1790000000,
+    "nonce": "00112233445566778899aabbccddeeff",
+    "cases": [
+        {
+            "method": "GET",
+            "path": "/api/internal/v1/changes.php?after_id=0&limit=200",
+            "body": "",
+            "signature": "yUoBqbANFuMWzc6deVRX4Q2im0kunk0Bis3Hj6ScIJc="
+        },
+        {
+            "method": "POST",
+            "path": "/api/internal/v1/ack.php",
+            "body": "{\"through_id\":5}",
+            "signature": "fLuooG2/y6hR94NGP36Bk1CxckjL2KCJkkJ/Vgty8YI="
+        }
+    ]
+}

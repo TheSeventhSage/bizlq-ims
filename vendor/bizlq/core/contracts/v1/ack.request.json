@@ -1,0 +1,16 @@
+{
+  "name": "ack.request",
+  "contract": 1,
+  "description": "Body of POST ack.php: the CRM reports how far it got, what it could not apply, and the CRM ids to link back.",
+  "schema": {
+    "type": "object",
+    "required": ["through_id"],
+    "properties": {
+      "through_id": { "type": "integer", "minimum": 0 },
+      "applied": { "type": "integer", "minimum": 0 },
+      "failed": { "type": "array", "items": { "type": "object", "required": ["feed_id", "entity", "entity_id", "code"], "properties": { "feed_id": { "type": "integer" }, "entity": { "type": "string", "enum": ["sale", "customer"] }, "entity_id": { "type": "integer" }, "code": { "type": "string" }, "message": { "type": "string" } } } },
+      "links": { "type": "array", "items": { "type": "object", "required": ["entity", "entity_id", "crm_customer_id"], "properties": { "entity": { "type": "string", "enum": ["sale", "customer"] }, "entity_id": { "type": "integer" }, "crm_customer_id": { "type": "integer" } } } }
+    }
+  },
+  "example": { "through_id": 90211, "applied": 12, "failed": [], "links": [ { "entity": "sale", "entity_id": 981, "crm_customer_id": 123 } ] }
+}

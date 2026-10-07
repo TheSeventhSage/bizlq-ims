@@ -1,0 +1,14 @@
+{
+  "name": "error",
+  "contract": 1,
+  "description": "Every failed internal call.",
+  "schema": {
+    "type": "object",
+    "required": ["ok", "error"],
+    "properties": {
+      "ok": { "type": "boolean", "enum": [false] },
+      "error": { "type": "object", "required": ["code", "message"], "properties": { "code": { "type": "string" }, "message": { "type": "string" } } }
+    }
+  },
+  "example": { "ok": false, "error": { "code": "stale_timestamp", "message": "Request timestamp is outside the allowed window." } }
+}

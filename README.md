@@ -267,7 +267,7 @@ ims/
 
 `database/tests/integrity_scenarios.php` is the core regression gate (ledger/stock invariants) - run
 it after any change touching stock, sales, or money. See **[`docs/TESTING.md`](docs/TESTING.md)** for
-the full gate matrix (15 self-cleaning suites, each creates and tears down its own disposable test
+the full gate matrix (16 self-cleaning suites, each creates and tears down its own disposable test
 tenant). Run them against a local or staging database, never production: a crashed run can leave
 test tenants behind, and the billing and reliability suites exercise plan-granting paths.
 

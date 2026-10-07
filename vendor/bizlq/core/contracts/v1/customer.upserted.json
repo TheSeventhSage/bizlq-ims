@@ -1,0 +1,30 @@
+{
+  "name": "customer.upserted",
+  "contract": 1,
+  "description": "An Enterprise customer with a valid phone, as it is now.",
+  "schema": {
+    "type": "object",
+    "required": ["feed_id", "type", "tenant_id", "occurred_at", "data"],
+    "properties": {
+      "feed_id": { "type": "integer", "minimum": 1 },
+      "type": { "type": "string", "enum": ["customer.upserted"] },
+      "tenant_id": { "type": "integer", "minimum": 1 },
+      "occurred_at": { "type": "string" },
+      "data": {
+        "type": "object",
+        "required": ["ims_customer_id", "name", "phone"],
+        "properties": {
+          "ims_customer_id": { "type": "integer", "minimum": 1 },
+          "name": { "type": "string", "minLength": 1 },
+          "phone": { "type": "string", "pattern": "^\\+234[789][0-9]{9}$" },
+          "email": { "type": ["string", "null"] },
+          "is_active": { "type": "boolean" }
+        }
+      }
+    }
+  },
+  "example": {
+    "feed_id": 90212, "type": "customer.upserted", "tenant_id": 4, "occurred_at": "2026-10-06T14:06:00+01:00",
+    "data": { "ims_customer_id": 57, "name": "Chika Eze", "phone": "+2348031234567", "email": null, "is_active": true }
+  }
+}

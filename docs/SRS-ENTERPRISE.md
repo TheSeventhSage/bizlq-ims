@@ -462,7 +462,7 @@ Open work is tracked in [PROJECT-SCOPE.md](PROJECT-SCOPE.md) Sec. 4.
 | NFR-MAINT-01 | B | `database/migrate.php` and `schema_migrations` (25 migrations; 024 is a verified PHP data conversion) |
 | NFR-MAINT-02 | P | Logs and `health.php`; no error tracking |
 | NFR-MAINT-03 | B | Money is integer kobo (`BIGINT`) everywhere; `Money` helper, migration 024, `money_scenarios.php` |
-| Phase 0.2 CI | B | `.github/workflows/gates.yml`: 15 gates on a fresh MariaDB per push |
+| Phase 0.2 CI | B | `.github/workflows/gates.yml`: 16 gates on a fresh MariaDB per push |
 | Phase 10 CSP nonce | B | Nonce per request; no inline handlers; Alpine CSP build; `script-src 'self' 'nonce-...'` in every environment (`style-src` keeps `unsafe-inline`) |
 | Phase 10 Tailwind build, self-hosted Chart.js | B | `public/assets/vendor/` |
 
