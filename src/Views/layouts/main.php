@@ -236,7 +236,7 @@ $notifTones = [
       </div>
       <div class="flex-1 min-w-0">
         <p class="text-sm font-medium text-white truncate"><?= e(Auth::user()['username'] ?? '') ?></p>
-        <p class="text-xs text-shell-muted">Administrator</p>
+        <p class="text-xs text-shell-muted"><a href="<?= BASE_URL ?>/security.php" class="hover:text-white">Security</a></p>
       </div>
       <a href="<?= BASE_URL ?>/logout.php" title="Logout"
          class="text-shell-muted hover:text-danger transition-colors">

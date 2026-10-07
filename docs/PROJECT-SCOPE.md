@@ -2,7 +2,7 @@
 
 **As of:** 2026-10-05 · **Method:** read of every doc, all 23 migrations, all models and helpers,
 the public pages, and the git history (15 commits). **Not run:** the database was offline, so
-`migrate.php --status` and the 12 test suites (14 since the money and CSP gates) were not executed for this audit. "Built" means the
+`migrate.php --status` and the 12 test suites (15 since the money, CSP and two-factor gates) were not executed for this audit. "Built" means the
 code exists and, where a suite covers it, a suite exists. Re-run the gate suite before relying on it
 ([TESTING.md](TESTING.md)).
 
@@ -58,7 +58,7 @@ backlog is built except G2, H2 and H3 (G1 was resolved on 2026-10-07 by widening
 |---|---|
 | 0 Integrity | Done and test-gated (append-only ledger, row locks, delta close, void and backdate guards, migration runner). CI added 2026-10-06. |
 | 1 Tier and wizard | Done |
-| 2 RBAC | Done except 2FA |
+| 2 RBAC | Done |
 | 3 Purchasing | Done |
 | 4 Multi-location | Partly done: locations, per-location stock, transfers, per-location sales/adjustments/counts/cash-up. In-transit transfers; opening/closing tenant-wide |
 | 5 Customers and invoicing | Done (PDF is browser print-to-PDF) |
@@ -75,13 +75,13 @@ Priority: **H** correctness or contract gap, **M** planned feature, **L** later 
 
 | # | Item | Pri | Source | Notes |
 |---|---|---|---|---|
-| 1 | Automated CI that runs the gate suite on every push | H | Phase 0.2 | **Done 2026-10-06**: `.github/workflows/gates.yml` (14 gates on fresh MariaDB + CSS freshness). Proven on a fresh local database; first remote run pending |
+| 1 | Automated CI that runs the gate suite on every push | H | Phase 0.2 | **Done 2026-10-06**: `.github/workflows/gates.yml` (15 gates on fresh MariaDB + CSS freshness). Proven on a fresh local database; first remote run pending |
 | 2 | Money as integer minor units (kobo) | H | NFR-MAINT-03, Phase 0.2 | **Done 2026-10-06** (migration 024, `Money` helper, `money_scenarios.php`). All 43 money columns are BIGINT kobo; the old naira values are kept in nullable `*_legacy_naira` columns until a later migration removes them after sign-off. See [COMPLETION-PLAN.md](COMPLETION-PLAN.md) Sec. 2 item 2 |
 | 3 | ~~CSP nonce refactor, drop `unsafe-inline` and `unsafe-eval`~~ | H | Phase 10 | **Done 2026-10-06** for scripts: per-request nonce, no inline handlers (`assets/js/ui.js` + `data-*`), Alpine CSP build 3.17.4 with components in `assets/js/components.js`, policy sent in every environment. `style-src` keeps `unsafe-inline` on purpose (inline `style=` attributes cannot run code) |
 | 4 | ~~Per-location sales, adjustments, counts, cash-up~~ | M | FR-LOC-04, FR-RECON-07 | **Done 2026-10-06** (migration 026). Main stays derived; the drift is fixed; per-location ledger sums are tested. Opening/closing stay tenant-wide by design; batches and cost lots are not per location |
 | 5 | ~~User-to-location assignment~~ | M | FR-RBAC-06 | **Done 2026-10-06** (migration 028): enforced in models for sales, adjustments, counts, transfers and cash-up |
 | 6 | ~~Transfer in-transit state~~ | M | FR-LOC-03 | **Done 2026-10-06** (migration 027): dispatch, receive, cancel; in-transit stock is at no location |
-| 7 | 2FA (TOTP), enforceable per role | M | FR-RBAC-03, NFR-SEC-09 | No code |
+| 7 | ~~2FA (TOTP)~~ | M | FR-RBAC-03, NFR-SEC-09 | **Done 2026-10-07** (migration 029): authenticator-app codes, recovery codes, encrypted secrets, Owner can require it for everyone. Per-role enforcement was not built; enforcement is business-wide |
 | 8 | ~~Email login~~ | M | FR-RBAC-01/02 | **Done 2026-10-07** (owner approved option c): sign in with username or email; usernames may not contain `@` |
 | 9 | ~~Denied-permission events in the tenant audit log~~ | M | FR-RBAC-05 | **Done 2026-10-06**: `Permission::recordDenial` writes `permission.denied`; the stale comment is fixed |
 | 10 | ~~`created_by` / `updated_by` on all mutating records (G1)~~ | M | FR-AUDIT-02 | **Resolved 2026-10-07 by the owner's decision:** use the audit log, widened to cover edits, deletes and voids across the product, with filters by category, kind, person, record number, date and free text. No `updated_by` columns |

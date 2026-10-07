@@ -138,7 +138,7 @@ Last audited 2026-10-05 by reading the code; the test suites were not re-run for
 |---|---|---|
 | Tier and upgrade wizard (FR-TIER, FR-UPG) | Built | Registration-time tier choice (optional) |
 | Reconciliation integrity (FR-RECON) | Built | Day opening/closing reconciliation is tenant-wide; per-location counts via cycle count (RECON-07 partial) |
-| Users and RBAC (FR-RBAC) | Partial | No 2FA |
+| Users and RBAC (FR-RBAC) | Built | Two-factor is business-wide, not per role |
 | Purchasing (FR-PUR) | Built | None |
 | Multi-location (FR-LOC) | Partial | Opening/closing and the day stay tenant-wide, batches and cost lots not per location |
 | Customers and invoicing (FR-CUST) | Built | Invoices use browser print-to-PDF, not server-side PDF |
@@ -267,7 +267,7 @@ ims/
 
 `database/tests/integrity_scenarios.php` is the core regression gate (ledger/stock invariants) - run
 it after any change touching stock, sales, or money. See **[`docs/TESTING.md`](docs/TESTING.md)** for
-the full gate matrix (14 self-cleaning suites, each creates and tears down its own disposable test
+the full gate matrix (15 self-cleaning suites, each creates and tears down its own disposable test
 tenant). Run them against a local or staging database, never production: a crashed run can leave
 test tenants behind, and the billing and reliability suites exercise plan-granting paths.
 

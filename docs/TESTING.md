@@ -22,7 +22,7 @@ flowchart TD
   L4["Layer 4 - HTTP end-to-end<br/>_http_e2e.php: real login + page POSTs"]
   L3["Layer 3 - Concurrency<br/>_concurrency_worker.php: oversell race"]
   L2["Layer 2 - Integrity monitors<br/>integrity_scenarios.php + ledger_probe.php"]
-  L1["Layer 1 - Logic gates<br/>14 self-cleaning *_scenarios.php suites"]
+  L1["Layer 1 - Logic gates<br/>15 self-cleaning *_scenarios.php suites"]
   L1 --> L2 --> L3 --> L4 --> L5
 ```
 
@@ -65,7 +65,7 @@ flowchart TD
   Q -->|Stock / ledger / money model| I["integrity_scenarios.php<br/>(the core regression gate)"]
   Q -->|One phase's feature| P["that phase's *_scenarios.php"]
   Q -->|UI / markup / tokens| U["npm run build:css"]
-  Q -->|Release or broad change| ALL["Run ALL 14 gates"]
+  Q -->|Release or broad change| ALL["Run ALL 15 gates"]
   I --> MON["ledger_probe.php<br/>no new divergence"]
   P --> MON
   ALL --> MON
@@ -183,9 +183,10 @@ are the last known-green totals; re-run to confirm.
 | `platform_scenarios.php` | 9 | Audit before/after, edits/deletes/voids audited and every audit filter, reorder auto-draft, job queue retry/backoff, API token hash/scope | Sales, Tier | 38 |
 | `reliability_scenarios.php` | 10 | markPaid/markFailed, reconcile-sweep age filter, renewal reminder throttle | Billing | 25 |
 | `money_scenarios.php` | 0.2 | Integer-kobo money: parse/format and rounding vectors, exact allocation, every money column is BIGINT, a sale's totals are the exact sum of its lines, part payments and returns settle to the kobo, FIFO cost exact | Ledger | 39 |
+| `twofactor_scenarios.php` | 2 | TOTP against the RFC 6238 vectors, drift window and replay refusal, secrets encrypted at rest and tamper-proof, the second sign-in step, five-try limit, single-use recovery codes, the Owner's require-for-everyone | none | 29 |
 | `csp_scenarios.php` | 10 | Static CSP lint: no inline `on*` handlers, every inline `<script>` nonced, no `unsafe-inline`/`unsafe-eval` in script-src, the CSP build of Alpine only, no Alpine syntax the CSP build rejects (arrow functions, statements, methods in `x-data`) | none | 9 |
 
-**CI:** `.github/workflows/gates.yml` runs the migrations and all 14 gates on a fresh MariaDB for every push and pull request, and a second job fails if `public/assets/vendor/app.css` is stale. To reproduce locally, point a copy of `config.php` at an empty schema, run `php database/migrate.php`, then the loop below. Use XAMPP's PHP (`C:\xampp\php\php.exe`): other builds may lack `pdo_mysql`.
+**CI:** `.github/workflows/gates.yml` runs the migrations and all 15 gates on a fresh MariaDB for every push and pull request, and a second job fails if `public/assets/vendor/app.css` is stale. To reproduce locally, point a copy of `config.php` at an empty schema, run `php database/migrate.php`, then the loop below. Use XAMPP's PHP (`C:\xampp\php\php.exe`): other builds may lack `pdo_mysql`.
 
 Plus: `ledger_probe.php [tenantId]` (ongoing on-hand monitor) and the concurrency worker.
 
@@ -207,7 +208,7 @@ decimals and rounding are exercised for real.
 **Run the whole suite** (stop at the first red):
 
 ```
-for f in integrity tier_upgrade rbac billing purchasing location customer returns_tax uom_batch cashup platform reliability money csp; do
+for f in integrity tier_upgrade rbac billing purchasing location customer returns_tax uom_batch cashup platform reliability money csp twofactor; do
   php database/tests/${f}_scenarios.php || { echo "FAILED: $f"; break; }
 done
 ```
@@ -242,7 +243,7 @@ logic, so a red here with a green gate means a UI/wiring bug, not a rule bug.
 1. If you changed **stock/ledger/money**: `php database/tests/integrity_scenarios.php` (must be green).
 2. If you changed a **feature**: run that feature's gate (see the matrix).
 3. If you changed **UI/markup/tokens**: `npm run build:css`, then reload the page and check it renders.
-4. Before a **release or after a broad change**: run all 14 gates + `_http_e2e.php` + the manual flows.
+4. Before a **release or after a broad change**: run all 15 gates + `_http_e2e.php` + the manual flows.
 5. Confirm no stray test tenants remain: the gates self-clean, but a crashed run can leave one.
 
 Never skip the integrity gate for a stock change, and never point the reconcile/notify worker at

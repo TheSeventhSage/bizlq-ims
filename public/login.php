@@ -19,6 +19,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($result === true) {
             redirect('index.php');
         }
+        if ($result === '2fa') {
+            redirect('login_2fa.php');
+        }
         $error = $result;
     }
 }

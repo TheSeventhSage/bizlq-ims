@@ -77,6 +77,14 @@ class Auth
             exit;
         }
 
+        // Gate 1b - the Owner may require two-factor for everyone: until a user has set it up, the only
+        // places they can go are the security page and sign-out.
+        if (self::mustEnrollTwoFactor() && !in_array(basename($_SERVER['PHP_SELF']), ['security.php', 'logout.php'], true)) {
+            Flash::warning('Your business requires two-factor sign-in. Set it up to continue.');
+            header('Location: ' . BASE_URL . '/security.php');
+            exit;
+        }
+
         // Gate 2 - hard paywall with free trial: every page except the payment flow
         // redirects to upgrade.php unless the tenant has access (Pro OR active trial).
         // Whitelist is matched on basename($_SERVER['PHP_SELF']); the payment-flow files
@@ -87,6 +95,14 @@ class Auth
             header('Location: ' . BASE_URL . '/upgrade.php');
             exit;
         }
+    }
+
+    /** True when the business requires two-factor and this user has not set it up yet. */
+    public static function mustEnrollTwoFactor(): bool
+    {
+        if (!self::check() || empty($_SESSION['tenant_id'])) return false;
+        $r = Database::fetchOne('SELECT u.totp_enabled, t.require_2fa FROM users u JOIN tenants t ON t.id = u.tenant_id WHERE u.id = ?', [$_SESSION['user_id']]);
+        return $r && (int)$r['require_2fa'] === 1 && (int)$r['totp_enabled'] !== 1;
     }
 
     public static function attempt(string $username, string $password): bool|string
@@ -128,6 +144,56 @@ class Auth
             return 'This account has been deactivated. Contact your administrator.';
         }
 
+        // Password correct. With two-factor on, the session is NOT established yet: park the user and
+        // ask for a code (login_2fa.php -> completeTwoFactor).
+        if ((int)($user['totp_enabled'] ?? 0) === 1) {
+            if (session_status() === PHP_SESSION_ACTIVE) session_regenerate_id(true);
+            $_SESSION['pending_2fa'] = ['user_id' => (int)$user['id'], 'at' => time(), 'tries' => 0];
+            return '2fa';
+        }
+        self::finishLogin($user);
+        return true;
+    }
+
+    /** Is a user waiting at the second step? */
+    public static function pendingTwoFactor(): bool
+    {
+        $p = $_SESSION['pending_2fa'] ?? null;
+        return $p && (time() - $p['at']) <= 300 && $p['tries'] < 5;
+    }
+
+    /**
+     * Second step: a 6-digit code from the authenticator app, or a single-use recovery code. Five wrong
+     * tries or five minutes end the attempt. Returns true when signed in, else an error message.
+     */
+    public static function completeTwoFactor(string $code): bool|string
+    {
+        if (!self::pendingTwoFactor()) { unset($_SESSION['pending_2fa']); return 'That sign-in expired. Please start again.'; }
+        $user = Database::fetchOne('SELECT * FROM users WHERE id = ?', [$_SESSION['pending_2fa']['user_id']]);
+        if (!$user || (int)$user['totp_enabled'] !== 1) { unset($_SESSION['pending_2fa']); return 'That sign-in expired. Please start again.'; }
+
+        $ok = false;
+        $secret = Totp::decrypt((string)$user['totp_secret']);
+        if ($secret !== null && ($step = Totp::verify($secret, $code, $user['totp_last_step'] !== null ? (int)$user['totp_last_step'] : null)) !== null) {
+            Database::query('UPDATE users SET totp_last_step = ? WHERE id = ?', [$step, $user['id']]);
+            $ok = true;
+        } else {
+            $hash = Totp::hashRecovery($code);
+            $used = Database::query('UPDATE user_recovery_codes SET used_at = NOW() WHERE user_id = ? AND code_hash = ? AND used_at IS NULL LIMIT 1', [$user['id'], $hash]);
+            $ok = $used->rowCount() === 1;
+        }
+        if (!$ok) {
+            $_SESSION['pending_2fa']['tries']++;
+            return 'That code was not right. Check the app and try again, or use a recovery code.';
+        }
+        unset($_SESSION['pending_2fa']);
+        self::finishLogin($user);
+        return true;
+    }
+
+    /** Establish the signed-in session for a verified user (FR-SA-02 bookkeeping included). */
+    public static function finishLogin(array $user): void
+    {
         // Success - reset counters and stamp last login (FR-SA-02).
         Database::query(
             'UPDATE users SET failed_attempts=0, locked_until=NULL, last_login_at=NOW() WHERE id=?',
@@ -138,7 +204,6 @@ class Auth
         $_SESSION['username']      = $user['username'];
         $_SESSION['tenant_id']     = (int)$user['tenant_id']; // FR-TEN-04: bind the session to a tenant
         $_SESSION['last_activity'] = time();
-        return true;
     }
 
     public static function logout(): void

@@ -425,7 +425,7 @@ Open work is tracked in [PROJECT-SCOPE.md](PROJECT-SCOPE.md) Sec. 4.
 | FR-RECON-10, 11 | B | `operating_mode`, `period_lock_date` (migration 018, `ReconPolicy.php`); every mutation path honouring the lock is unverified |
 | FR-RBAC-01 | B | Multi-user; username and email are each unique platform-wide (`uq_username`, `uq_user_email`) |
 | FR-RBAC-02 | B | Sign in with username or email plus password; reset by emailed token |
-| FR-RBAC-03 | N | No TOTP or 2FA code anywhere |
+| FR-RBAC-03 | B | TOTP two-factor (RFC 6238) with recovery codes; the Owner can require it for the whole business (per-role enforcement not built); `twofactor_scenarios.php` |
 | FR-RBAC-04 | B | `RoleModel`, custom roles |
 | FR-RBAC-05 | B | 403 and a `permission.denied` row (permission key, method, URL, actor) in the tenant audit log for Enterprise tenants (`Permission::recordDenial`); `rbac_scenarios.php` Sec. G |
 | FR-RBAC-06 | B | `user_locations` (migration 028); restricted users act only at their locations; `location_scenarios.php` Sec. P |
@@ -462,7 +462,7 @@ Open work is tracked in [PROJECT-SCOPE.md](PROJECT-SCOPE.md) Sec. 4.
 | NFR-MAINT-01 | B | `database/migrate.php` and `schema_migrations` (25 migrations; 024 is a verified PHP data conversion) |
 | NFR-MAINT-02 | P | Logs and `health.php`; no error tracking |
 | NFR-MAINT-03 | B | Money is integer kobo (`BIGINT`) everywhere; `Money` helper, migration 024, `money_scenarios.php` |
-| Phase 0.2 CI | B | `.github/workflows/gates.yml`: 14 gates on a fresh MariaDB per push |
+| Phase 0.2 CI | B | `.github/workflows/gates.yml`: 15 gates on a fresh MariaDB per push |
 | Phase 10 CSP nonce | B | Nonce per request; no inline handlers; Alpine CSP build; `script-src 'self' 'nonce-...'` in every environment (`style-src` keeps `unsafe-inline`) |
 | Phase 10 Tailwind build, self-hosted Chart.js | B | `public/assets/vendor/` |
 

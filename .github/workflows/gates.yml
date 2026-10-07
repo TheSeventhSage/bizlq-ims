@@ -44,7 +44,7 @@ jobs:
 
       - name: Gate suites
         run: |
-          for f in integrity tier_upgrade rbac billing purchasing location customer returns_tax uom_batch cashup platform reliability money csp; do
+          for f in integrity tier_upgrade rbac billing purchasing location customer returns_tax uom_batch cashup platform reliability money csp twofactor; do
             echo "=== $f ==="
             php database/tests/${f}_scenarios.php || { echo "FAILED: $f"; exit 1; }
           done

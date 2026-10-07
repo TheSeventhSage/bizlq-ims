@@ -210,14 +210,21 @@ Status key: **todo**, **done**, **partial**. Priority from PROJECT-SCOPE. The or
   Users page has a per-user "Works at" editor; assignments are audited and cleaned up when a location or
   user is deleted. Tests: `location_scenarios.php` Sec. P (107 checks in total).
 
-### 8. #7 2FA (TOTP) - M
+### 8. #7 2FA (TOTP) - M - DONE 2026-10-07
 
-- RFC 6238 in `src/Helpers/Totp.php` (no dependency: HMAC-SHA1, base32, 30 s step, one step of
-  drift), `users.totp_secret` (encrypted with an app key from config), recovery codes (hashed),
-  enrolment page with QR drawn client-side from the otpauth URI, per-role enforcement flag
-  `roles.require_2fa`, Owner may always enrol. Super admin separate and out of scope.
-- **Migration:** `029_two_factor.sql`. **Tests:** RFC 6238 vectors, replay of a used code rejected,
-  recovery code single use, enforced role cannot reach pages before enrolment.
+- `Totp` helper (RFC 6238, no dependency), migration 029 (`users.totp_*`, `user_recovery_codes`,
+  `tenants.require_2fa`). Secrets are stored AES-256-GCM encrypted with a key from the new `APP_KEY`
+  config value (a derived fallback keeps old installs working; set a real key before anyone enables it
+  and never change it). A code works once (last-step replay guard); five wrong tries or five minutes end
+  the attempt; eight single-use recovery codes are stored hashed and shown once.
+- Sign-in: password, then `login_2fa.php`, and only then is the session established. Security page
+  (`security.php`, linked from the sidebar): set up with a typed setup key (no QR library, so no
+  dependency), new recovery codes and turn off both need the password; the Owner can require it for
+  everyone, after which each user is held at the security page until they set it up.
+- **Deviation from the plan:** enforcement is business-wide, not per role. The built-in roles are
+  immutable and custom roles are rare, so a single Owner switch covers the need with less surface.
+- Tests: `twofactor_scenarios.php` (29 checks, includes the RFC vectors). Driven end to end in headless
+  Chrome: enrol, sign out, password then wrong code (stays), right code (in).
 
 ### 9. #11 API: rate limit and writes - M
 
@@ -258,7 +265,7 @@ Not planned for build. #20 is covered by the health endpoint and logs; revisit w
 | 5 Per-location sales | done | location-sales commit |
 | 6 In-transit | done | in-transit commit |
 | 7 User locations | done | user-locations commit |
-| 8 2FA | todo | |
+| 8 2FA | done | 2fa commit |
 | 9 API | todo | |
 | 10 Forecasting | todo | |
 | 11 UI sweep | todo | |
