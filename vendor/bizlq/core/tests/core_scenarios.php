@@ -193,6 +193,14 @@ check('an unreachable peer is status 0 with an error string', $r['status'] === 0
 if (is_resource($proc)) { proc_terminate($proc); proc_close($proc); }
 @unlink(sys_get_temp_dir() . '/bizlq-core-stub-nonces.json');
 
+echo "
+=== I: the package is complete when vendored ===
+";
+$root = dirname(__DIR__);
+$need = ['autoload.php', 'functions.php', 'compat/globals.php', 'views/components.php', 'VERSION', 'docs/ADOPTING.md'];
+$missing = array_values(array_filter($need, fn($f) => !is_file($root . '/' . $f)));
+check('every file the docs tell an app to load is present (autoload, functions, compat, views)', $missing === [], implode(', ', $missing));
+
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);
 printf("\n%s  %d/%d checks passed.\n", $passed === $total ? 'ALL GREEN' : 'FAILURES', $passed, $total);
 if ($passed !== $total) { http_response_code(1); exit(1); }

@@ -25,7 +25,7 @@ PHP 8.1+, no Composer, no dependencies beyond `pdo_mysql`, `curl`, `mbstring` an
 | `contracts/v1/*.json` | The executable definition of every payload (schema plus a golden example). |
 | `vectors/*.json` | Test vectors every app must reproduce: phone, money, signatures. |
 | `design/tailwind.preset.js` | Semantic colour tokens, fonts and shadows. |
-| `tests/core_scenarios.php` (+ `stub_peer.php`) | The core gate, 80 checks, including a real signed round trip against a stub server. Every app runs it from its vendored copy. |
+| `tests/core_scenarios.php` (+ `stub_peer.php`) | The core gate, 81 checks, including a real signed round trip against a stub server. Every app runs it from its vendored copy. |
 | `bin/update-core.php`, `bin/check-lock.php` | Vendor into an app and write `core.lock`; fail if two apps run different majors. |
 
 ## Using it in an app
