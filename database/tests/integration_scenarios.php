@@ -31,6 +31,8 @@ function check(string $name, bool $ok, string $detail = ''): void {
 
 $made = []; $savedState = [];
 foreach (['crm_cursor', 'feed_purged_through', 'crm_last_ack_at'] as $n) $savedState[$n] = FeedModel::state($n);
+// The gate starts from a clean watermark (a real purge on this database would otherwise make every cursor below it resync); it is restored at the end.
+FeedModel::setState(FeedModel::WATERMARK, '0');
 
 function makeTenant(string $suffix, string $tier, int $crm = 1): int {
     global $made;
