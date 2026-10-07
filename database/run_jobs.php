@@ -16,6 +16,20 @@ require_once __DIR__ . '/../src/bootstrap.php';
 $opts = getopt('', ['notify', 'reconcile', 'max::']);
 $max  = isset($opts['max']) ? max(1, (int)$opts['max']) : 100;
 
+// Customer sync housekeeping (cheap, and only while the integration is on): forget old request ids, purge the feed
+// past its retention (never below the safe minimum), drop expired sign-in codes and long-dead CRM sessions.
+if (Crm::enabled()) {
+    try {
+        $n = DbNonceStore::purge(); $f = FeedModel::purge(); $s = SsoModel::purge();
+        fwrite(STDOUT, "Customer sync: purged {$n} nonce(s), {$f} feed row(s), {$s} sso row(s).
+");
+    } catch (Throwable $e) {
+        Logger::error('Customer sync housekeeping failed: ' . $e->getMessage());
+        fwrite(STDOUT, "Customer sync housekeeping error (logged).
+");
+    }
+}
+
 // 0) Payment reconciliation sweep (NFR-REL-02): re-verify pending payments a missed webhook left
 //    behind. Applies success/failure idempotently.
 if (isset($opts['reconcile'])) {

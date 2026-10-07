@@ -158,6 +158,23 @@ class SaleModel
             $dueDate = $opts['due_date'] ?? null;
         }
 
+        // Customer sync (docs/CRM-INTEGRATION-PLAN.md Sec. 4.1): while the integration is on for this business a sale
+        // may carry the buyer's phone and name. An Enterprise customer with a valid phone supplies both itself. With the
+        // integration off $crmPhone stays null and nothing below runs, so the sale is written exactly as before.
+        $crmPhone = null; $crmName = null;
+        if (class_exists('Crm') && Crm::tenantEnabled($tenantId)) {
+            if ($customerId !== null && ($cp = ($cust['phone_e164'] ?? null) ?: Phone::normalize((string)($cust['phone'] ?? '')))) {
+                $crmPhone = $cp; $crmName = (string)$cust['name'];
+            } elseif (trim((string)($opts['customer_phone'] ?? '')) !== '') {
+                $crmPhone = Phone::normalize((string)$opts['customer_phone']);
+                if ($crmPhone === null) {
+                    return ['success' => false, 'error' => 'Enter a Nigerian mobile number like 0803 123 4567, or leave it empty.'];
+                }
+                $crmName = trim((string)($opts['customer_name'] ?? '')) ?: null;
+                if ($crmName !== null) $crmName = mb_substr($crmName, 0, 160);
+            }
+        }
+
         // FR-LOC-04: an Enterprise sale is made AT a location (default: the Main Location). Stock leaves
         // that location, and a void or return puts it back there. For SMB $locationId stays null.
         $locOn = class_exists('Tier') && Tier::feature('locations');
@@ -381,6 +398,13 @@ class SaleModel
                 }
             }
 
+            // Customer sync: record the person on the sale and add its feed pointer in THIS transaction, so the sale cannot
+            // commit without its pointer and a rolled-back sale leaves none.
+            if ($crmPhone !== null) {
+                Database::query('UPDATE sales SET customer_phone = ?, customer_name = ? WHERE id = ? AND tenant_id = ?', [$crmPhone, $crmName, $saleId, $tenantId]);
+                FeedModel::record($tenantId, 'sale', $saleId);
+            }
+
             Database::commit();
             AuditModel::log('sale.create', 'sale', $saleId, null, ['gross_total' => $grossTotal, 'customer_id' => $customerId, 'location_id' => $locationId, 'credit' => $credit], $tenantId);
             return ['success' => true, 'sale_id' => $saleId, 'invoice_id' => $invoiceId];
@@ -432,6 +456,11 @@ class SaleModel
                 if (!$vok) throw new RuntimeException($verr);
             }
             Database::query("UPDATE sales SET status='cancelled' WHERE id=? AND tenant_id=?", [$saleId, $tenantId]);
+            // Customer sync: a void of a sale that carried a phone is a new pointer; the CRM then reads it as cancelled.
+            if (!empty($sale['customer_phone']) && class_exists('Crm') && Crm::tenantEnabled($tenantId)) {
+                Database::query('UPDATE sales SET voided_at = NOW() WHERE id = ? AND tenant_id = ?', [$saleId, $tenantId]);
+                FeedModel::record($tenantId, 'sale', $saleId);
+            }
             // FR-RECON-08: reverse the ledger with contra entries - never DELETE. The
             // original revenue/cogs rows stay; these negate them so the ledger nets to
             // zero while preserving the full audit trail.

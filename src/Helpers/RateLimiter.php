@@ -38,6 +38,13 @@ class RateLimiter
         return true;
     }
 
+    /** Has $key already used up $max hits in the current window? Reads only; records nothing. */
+    public static function exceeded(string $key, int $max, int $windowSecs): bool
+    {
+        $row = Database::fetchOne('SELECT attempts, window_start FROM rate_limits WHERE bucket = ?', [substr($key, 0, 191)]);
+        return $row && strtotime($row['window_start']) >= time() - $windowSecs && (int)$row['attempts'] >= $max;
+    }
+
     /** Best-effort client IP (REMOTE_ADDR; behind a trusted proxy, wire in X-Forwarded-For). */
     public static function clientIp(): string
     {

@@ -39,6 +39,17 @@ try {
     $checks['jobs_pending'] = null;
 }
 
+// Customer sync with the CRM (only reported while the integration is on): how many pointers wait, and for how long.
+// Counts only, so it leaks nothing. A feed that nobody collects for a while shows here before anyone has to ask.
+if (Crm::enabled()) {
+    try {
+        $st = FeedModel::stats();
+        $checks['crm_sync'] = ['pending' => $st['pending'], 'oldest_pending_age_s' => $st['oldest_pending_age_s'], 'failures' => $st['failures']];
+    } catch (Throwable $e) {
+        $checks['crm_sync'] = null;
+    }
+}
+
 // Log directory writable (the global error handlers depend on it).
 $checks['logs_writable'] = (defined('LOG_PATH') && is_writable(LOG_PATH)) ? true : false;
 

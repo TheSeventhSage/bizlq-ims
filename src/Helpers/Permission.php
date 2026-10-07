@@ -150,7 +150,12 @@ class Permission
     {
         $rows = Database::fetchAll('SELECT `key`, `label`, `group` FROM permissions ORDER BY `group`, `id`');
         $grouped = [];
-        foreach ($rows as $r) { $grouped[$r['group']][] = $r; }
+        // The Customers (CRM) group exists only while the integration is on for this business.
+        $showCrm = class_exists('Crm') && !empty($_SESSION['tenant_id']) && Crm::tenantEnabled();
+        foreach ($rows as $r) {
+            if (!$showCrm && str_starts_with($r['key'], 'crm.')) continue;
+            $grouped[$r['group']][] = $r;
+        }
         return $grouped;
     }
 }

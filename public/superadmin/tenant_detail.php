@@ -21,6 +21,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('superadmin/index.php');
     }
 
+    // ── Customer sync (CRM) per business: the second of the two switches (plan Sec. 9.2) ───────
+    if (isset($_POST['crm_action']) && Crm::enabled()) {
+        if ($_POST['crm_action'] === 'enable') {
+            $counts = FeedModel::enableTenant($tenantId);
+            SuperAdminAuth::log('crm_enable', $tenantId, 'Switched Customer sync on (' . $counts['sales_with_phone'] . ' sale(s) and ' . $counts['customers_with_phone'] . ' customer(s) with a phone)');
+            Flash::success('Customer sync switched on for ' . $tenant['business_name'] . '. Run the CRM backfill for this business to bring over its history.');
+        } else {
+            FeedModel::disableTenant($tenantId);
+            SuperAdminAuth::log('crm_disable', $tenantId, 'Switched Customer sync off');
+            Flash::success('Customer sync switched off for ' . $tenant['business_name'] . '.');
+        }
+        redirect('superadmin/tenant_detail.php?id=' . $tenantId);
+    }
+
     // ── Enterprise eligibility grant (FR-TIER-03) ────────────────────────────────
     // A super admin MAY unlock the upgrade wizard for a tenant (e.g. a negotiated
     // deal). This sets enterprise_eligible ONLY and NEVER writes tenants.tier -
@@ -164,6 +178,29 @@ ob_start(); ?>
       </form>
       <?php endif; ?>
     </div>
+
+    <?php if (Crm::enabled()): ?>
+    <!-- Customer sync with the CRM, per business -->
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+      <h3 class="text-sm font-semibold text-slate-800 mb-3">Customer sync (CRM)</h3>
+      <?php $crmCounts = FeedModel::counts((int)$tenant['id']); $crmOnT = (int)($tenant['crm_enabled'] ?? 0) === 1; ?>
+      <div class="space-y-2 text-sm mb-3">
+        <div class="flex justify-between"><span class="text-slate-500">Status</span>
+          <span class="font-semibold <?= $crmOnT ? 'text-green-700' : 'text-slate-500' ?>"><?= $crmOnT ? 'On' : 'Off' ?></span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Sales with a phone</span><span class="text-slate-700"><?= (int)$crmCounts['sales_with_phone'] ?></span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Customers with a valid phone</span><span class="text-slate-700"><?= (int)$crmCounts['customers_with_phone'] ?></span></div>
+      </div>
+      <form method="POST" data-confirm="<?= $crmOnT ? 'Switch Customer sync off' : 'Switch Customer sync on' ?> for <?= e($tenant['business_name']) ?>?">
+        <?= CSRF::field() ?>
+        <input type="hidden" name="tenant_id" value="<?= $tenant['id'] ?>">
+        <?php if ($crmOnT): ?>
+        <button type="submit" name="crm_action" value="disable" class="w-full px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-sm font-medium">Switch off</button>
+        <?php else: ?>
+        <button type="submit" name="crm_action" value="enable" class="w-full px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium">Switch on</button>
+        <?php endif; ?>
+      </form>
+    </div>
+    <?php endif; ?>
 
     <!-- Read-only drill-in (FR-SA-03) -->
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">

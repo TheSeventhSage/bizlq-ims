@@ -47,13 +47,23 @@ class CustomerModel
         if (Database::fetchOne('SELECT id FROM customers WHERE tenant_id = ? AND name = ?', [$tenantId, $name])) {
             return [false, 'A customer with that name already exists.'];
         }
-        Database::query(
-            'INSERT INTO customers (tenant_id, name, email, phone, address, credit_limit, notes)
-             VALUES (?,?,?,?,?,?,?)',
-            [$tenantId, $name, ($d['email'] ?? '') ?: null, ($d['phone'] ?? '') ?: null,
-             ($d['address'] ?? '') ?: null, (int)($d['credit_limit'] ?? 0), ($d['notes'] ?? '') ?: null]
-        );
-        $newId = (int)Database::lastInsertId();
+        // phone_e164 is the normalised phone (the join key to the CRM); NULL when it is not a valid mobile number.
+        // The insert and its feed pointer share one transaction (a pointer is written only while the integration is on).
+        Database::beginTransaction();
+        try {
+            Database::query(
+                'INSERT INTO customers (tenant_id, name, email, phone, phone_e164, address, credit_limit, notes)
+                 VALUES (?,?,?,?,?,?,?,?)',
+                [$tenantId, $name, ($d['email'] ?? '') ?: null, ($d['phone'] ?? '') ?: null, Phone::normalize((string)($d['phone'] ?? '')),
+                 ($d['address'] ?? '') ?: null, (int)($d['credit_limit'] ?? 0), ($d['notes'] ?? '') ?: null]
+            );
+            $newId = (int)Database::lastInsertId();
+            if (Phone::normalize((string)($d['phone'] ?? ''))) FeedModel::record($tenantId, 'customer', $newId);
+            Database::commit();
+        } catch (Throwable $e) {
+            Database::rollback();
+            throw $e;
+        }
         AuditModel::log('customer.create', 'customer', $newId, null, AuditModel::snap($d, ['name','email','phone','address','credit_limit','notes','is_active']), $tenantId);
         return [true, $newId];
     }
@@ -67,13 +77,21 @@ class CustomerModel
         if ($name === '') return [false, 'Customer name is required.'];
         $clash = Database::fetchOne('SELECT id FROM customers WHERE tenant_id = ? AND name = ? AND id <> ?', [$tenantId, $name, $id]);
         if ($clash) return [false, 'Another customer already uses that name.'];
-        Database::query(
-            'UPDATE customers SET name=?, email=?, phone=?, address=?, credit_limit=?, notes=?, is_active=?
-             WHERE id=? AND tenant_id=?',
-            [$name, ($d['email'] ?? '') ?: null, ($d['phone'] ?? '') ?: null, ($d['address'] ?? '') ?: null,
-             (int)($d['credit_limit'] ?? 0), ($d['notes'] ?? '') ?: null,
-             !empty($d['is_active']) ? 1 : 0, $id, $tenantId]
-        );
+        Database::beginTransaction();
+        try {
+            Database::query(
+                'UPDATE customers SET name=?, email=?, phone=?, phone_e164=?, address=?, credit_limit=?, notes=?, is_active=?
+                 WHERE id=? AND tenant_id=?',
+                [$name, ($d['email'] ?? '') ?: null, ($d['phone'] ?? '') ?: null, Phone::normalize((string)($d['phone'] ?? '')), ($d['address'] ?? '') ?: null,
+                 (int)($d['credit_limit'] ?? 0), ($d['notes'] ?? '') ?: null,
+                 !empty($d['is_active']) ? 1 : 0, $id, $tenantId]
+            );
+            if (Phone::normalize((string)($d['phone'] ?? ''))) FeedModel::record($tenantId, 'customer', $id);
+            Database::commit();
+        } catch (Throwable $e) {
+            Database::rollback();
+            throw $e;
+        }
         AuditModel::log('customer.update', 'customer', $id, AuditModel::snap($old, ['name','email','phone','address','credit_limit','notes','is_active']), AuditModel::snap($d + ['is_active' => !empty($d['is_active']) ? 1 : 0], ['name','email','phone','address','credit_limit','notes','is_active']), $tenantId);
         return [true, ''];
     }

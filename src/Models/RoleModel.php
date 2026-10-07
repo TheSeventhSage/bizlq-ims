@@ -14,10 +14,10 @@ class RoleModel
         'Manager'    => ['Day-to-day operations and approvals.', [
             'products.manage','inventory.manage','day.manage','sales.record','sales.void',
             'expenses.manage','financials.view','purchasing.manage','locations.manage','customers.manage',
-            'cash.approve','audit.view',
+            'cash.approve','audit.view','crm.view','crm.manage',
         ]],
         'Cashier'    => ['Records sales and daily opening/closing counts.', [
-            'sales.record','day.manage',
+            'sales.record','day.manage','crm.view',
         ]],
         'Accountant' => ['Financials, expenses and invoicing (read-mostly).', [
             'financials.view','expenses.manage','customers.manage',

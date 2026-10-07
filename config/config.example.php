@@ -61,6 +61,25 @@ define('MAIL_PASSWORD',  getenv('MAIL_PASSWORD')  ?: 'your_app_password'); // Gm
 define('MAIL_FROM',      getenv('MAIL_FROM')      ?: 'noreply@bizlq.com');
 define('MAIL_FROM_NAME', getenv('MAIL_FROM_NAME') ?: 'BIZLQ');
 
+// ─── CUSTOMER SYNC WITH THE CRM (docs/CRM-INTEGRATION-PLAN.md) ──────────────────
+// Off by default. While INTEGRATION_ENABLED is false, or a business has tenants.crm_enabled = 0, the IMS
+// behaves exactly as it did before the integration existed. (`defined() ||` lets a test harness or a
+// server-level auto_prepend_file set a value first.)
+defined('INTEGRATION_ENABLED') || define('INTEGRATION_ENABLED', false);
+defined('CRM_URL') || define('CRM_URL', getenv('CRM_URL') ?: 'http://crm.bizlq.test');            // the Customers app, no trailing slash
+// Shared signing secret(s): 64 hex characters, one per environment, the SAME string as in the CRM config. The
+// secret text is the HMAC key as written (not hex-decoded). Rotation: add the new key id to both apps, switch the
+// sender's active id, remove the old one a day later.
+defined('INTEGRATION_KEY_ID') || define('INTEGRATION_KEY_ID', 'k1');
+defined('INTEGRATION_KEYS') || define('INTEGRATION_KEYS', ['k1' => 'replace-with-64-hex-characters-shared-with-the-crm']);
+// Where an SSO code may be sent, and where sign-out may send the browser afterwards (exact match, nothing else).
+defined('SSO_REDIRECT_URIS') || define('SSO_REDIRECT_URIS', ['crm' => [CRM_URL . '/sso/callback.php']]);
+defined('LOGOUT_RETURN_ALLOW') || define('LOGOUT_RETURN_ALLOW', [CRM_URL . '/login.php?signed_out=1']);
+// Feed retention (Sec. 4.6): must exceed the CRM backup interval plus the margin; the purge never goes below it.
+defined('FEED_RETENTION_DAYS') || define('FEED_RETENTION_DAYS', 30);
+defined('CRM_BACKUP_INTERVAL_DAYS') || define('CRM_BACKUP_INTERVAL_DAYS', 1);
+defined('FEED_RETENTION_MARGIN_DAYS') || define('FEED_RETENTION_MARGIN_DAYS', 7);
+
 // ─── ERROR REPORTING ──────────────────────────────────────────────────────────
 if (APP_ENV === 'development') {
     error_reporting(E_ALL);

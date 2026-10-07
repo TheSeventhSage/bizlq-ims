@@ -22,6 +22,18 @@ $baseUrl  = BASE_URL . '/superadmin/index.php?' . http_build_query(array_filter(
 
 ob_start(); ?>
 
+<?php
+// Customer sync lag: warn past 15 minutes (plan Sec. 4.5). Shown only while the integration is on.
+if (Crm::enabled()) {
+    $crmSt = FeedModel::stats();
+    if ($crmSt['oldest_pending_age_s'] !== null && $crmSt['oldest_pending_age_s'] > 900): ?>
+<div class="mb-4 px-4 py-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 text-sm">
+  Customer sync is behind: <?= (int)$crmSt['pending'] ?> change(s) waiting, the oldest for <?= (int)round($crmSt['oldest_pending_age_s'] / 60) ?> minutes. Check that the Customers app's pull job is running.
+</div>
+<?php endif; if ($crmSt['retention_warning']): ?>
+<div class="mb-4 px-4 py-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 text-sm"><?= e($crmSt['retention_warning']) ?></div>
+<?php endif; } ?>
+
 <!-- Platform KPIs (FR-SA-07) -->
 <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
   <?php

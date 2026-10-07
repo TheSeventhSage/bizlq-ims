@@ -137,6 +137,12 @@ $notifTones = [
         if (Tier::feature('api') && Permission::can('api.manage'))       $plat[] = ['href'=>'api_tokens.php',    'icon'=>'shield',  'label'=>'API Tokens'];
         if ($plat) $navSections[] = ['label' => 'Platform', 'items' => $plat];
     }
+    // Customer sync panel: only while the integration is on for this business, and for people who manage customers there.
+    if (class_exists('Crm') && Auth::check() && !empty($_SESSION['tenant_id']) && Crm::tenantEnabled() && Permission::can('crm.manage')) {
+        $navSections[] = ['label' => 'Customers (CRM)', 'items' => [
+            ['href'=>'customer_sync.php', 'icon'=>'refresh', 'label'=>'Customer sync'],
+        ]];
+    }
     // Cash-up & variance approval, Enterprise-tier only (FR-CASH). Absent for SMB (INV-1).
     if (class_exists('Tier') && Auth::check() && Tier::feature('cash_up') && Permission::can('financials.view')) {
         $navSections[] = ['label' => 'Cash-up', 'items' => [
