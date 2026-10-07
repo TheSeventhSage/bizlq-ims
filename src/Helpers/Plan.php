@@ -67,6 +67,19 @@ class Plan
         return self::isPro() || self::inTrial();
     }
 
+    /**
+     * The access state of ANY tenant row, with no session: 'active' (Pro or Enterprise, unexpired), 'trial' (inside the
+     * free trial) or 'expired'. Same rules as isPro/inTrial/hasAccess, for callers that act for a tenant they are not
+     * signed in as (the identity the CRM asks for).
+     */
+    public static function accessOf(array $t, ?int $now = null): string
+    {
+        $now ??= time();
+        if (in_array($t['plan'] ?? 'free', ['pro', 'enterprise'], true) && (empty($t['plan_expires_at']) || strtotime($t['plan_expires_at']) >= $now)) return 'active';
+        if (!empty($t['trial_ends_at']) && strtotime($t['trial_ends_at']) > $now) return 'trial';
+        return 'expired';
+    }
+
     /** Whole days left in the trial, or null if there is no trial window. */
     public static function trialDaysLeft(): ?int
     {

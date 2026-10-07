@@ -6,6 +6,8 @@ Auth::require();
 // FR-RECON-10: in continuous mode (Enterprise) sales are never gated on an open day; in daily mode
 // (SMB default) they are. $dayOpen drives whether recording is allowed and the UI copy.
 $dayOpen = ReconPolicy::salesAllowed();
+// Customer sync: the phone and name fields exist only while the integration is on for this business.
+$crmOn = Crm::tenantEnabled();
 
 // AJAX: get product details
 if (isset($_GET['ajax']) && $_GET['ajax'] === 'product' && isset($_GET['pid'])) {
@@ -66,6 +68,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if (Tier::feature('locations') && !empty($_POST['location_id'])) {
             $opts['location_id'] = Sanitize::int($_POST['location_id']);
+        }
+        if ($crmOn) {
+            $opts['customer_phone'] = Sanitize::string($_POST['customer_phone'] ?? '', 30);
+            $opts['customer_name']  = Sanitize::string($_POST['customer_name'] ?? '', 160);
         }
         if (empty($items)) {
             Flash::error('Add at least one product to the sale.');
@@ -162,6 +168,25 @@ if ($action === 'new') {
                    class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
           </div>
         </div>
+
+        <?php if ($crmOn): ?>
+        <!-- Customer sync: who bought. Optional; typing a phone fills the name from past sales (and the Customers app). -->
+        <div class="grid grid-cols-2 gap-4 mb-6">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Customer phone <span class="text-slate-400 font-normal">(optional)</span></label>
+            <input type="tel" name="customer_phone" id="customer-phone" maxlength="30" autocomplete="off" placeholder="0803 123 4567"
+                   data-crm-lookup="<?= BASE_URL ?>/customer_lookup.php" data-crm-name="customer-name" data-crm-label="crm-label"
+                   class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+            <p id="crm-label" class="text-xs text-slate-500 mt-1 h-4"></p>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Customer name <span class="text-slate-400 font-normal">(optional)</span></label>
+            <input type="text" name="customer_name" id="customer-name" maxlength="160" placeholder="Fills in when the number is known"
+                   class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+          </div>
+        </div>
+        <script src="<?= BASE_URL ?>/assets/js/crm_lookup.js" defer></script>
+        <?php endif; ?>
 
         <?php if ($locChoice): ?>
         <div class="mb-6">

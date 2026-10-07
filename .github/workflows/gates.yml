@@ -44,9 +44,18 @@ jobs:
 
       - name: Gate suites
         run: |
-          for f in integrity tier_upgrade rbac billing purchasing location customer returns_tax uom_batch cashup platform reliability money csp twofactor core; do
+          for f in integrity tier_upgrade rbac billing purchasing location customer returns_tax uom_batch cashup platform reliability money csp twofactor core integration integration_off sso lookup; do
             echo "=== $f ==="
             php database/tests/${f}_scenarios.php || { echo "FAILED: $f"; exit 1; }
+          done
+
+      # The same suites again with the customer-sync integration switched ON for the environment (every business
+      # still has its own switch off), to prove that turning it on changes nothing for a business that has not opted in.
+      - name: Gate suites with the integration on
+        run: |
+          for f in integrity tier_upgrade rbac billing purchasing location customer returns_tax uom_batch cashup platform reliability money csp twofactor core; do
+            echo "=== $f (integration on) ==="
+            IMS_TEST_INTEGRATION=1 php -d auto_prepend_file=database/tests/_integration_prepend.php database/tests/${f}_scenarios.php || { echo "FAILED: $f (integration on)"; exit 1; }
           done
 
   css:

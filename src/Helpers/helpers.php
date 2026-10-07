@@ -155,6 +155,17 @@ class Auth
         return true;
     }
 
+    /**
+     * Where to send a user who has just signed in: the SSO authorize request that was waiting for them (kept in the
+     * session by sso/authorize.php, and only ever that one page), otherwise the dashboard.
+     */
+    public static function afterLoginTarget(): string
+    {
+        $next = (string)($_SESSION['login_next'] ?? '');
+        unset($_SESSION['login_next']);
+        return preg_match('#^sso/authorize\.php\?[A-Za-z0-9_%=&.\-:/+~]*$#', $next) ? $next : 'index.php';
+    }
+
     /** Is a user waiting at the second step? */
     public static function pendingTwoFactor(): bool
     {

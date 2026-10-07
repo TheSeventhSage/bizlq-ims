@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../src/bootstrap.php';
 
 if (Auth::check()) {
-    redirect('index.php');
+    redirect(Auth::afterLoginTarget());
 }
 
 $error = '';
@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $password = $_POST['password'] ?? '';
         $result   = Auth::attempt($username, $password);
         if ($result === true) {
-            redirect('index.php');
+            redirect(Auth::afterLoginTarget());
         }
         if ($result === '2fa') {
             redirect('login_2fa.php');

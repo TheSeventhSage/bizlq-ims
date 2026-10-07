@@ -2,7 +2,7 @@
 /** Second sign-in step: the 6-digit code from the authenticator app, or a recovery code (FR-RBAC-03). */
 require_once __DIR__ . '/../src/bootstrap.php';
 
-if (Auth::check()) redirect('index.php');
+if (Auth::check()) redirect(Auth::afterLoginTarget());
 if (!Auth::pendingTwoFactor()) redirect('login.php');
 
 $error = '';
@@ -12,7 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Too many attempts from your network. Please wait a few minutes and try again.';
     } else {
         $result = Auth::completeTwoFactor((string)($_POST['code'] ?? ''));
-        if ($result === true) redirect('index.php');
+        if ($result === true) redirect(Auth::afterLoginTarget());
         $error = $result;
         if (!Auth::pendingTwoFactor()) { Flash::error($error); redirect('login.php'); }
     }
