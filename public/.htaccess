@@ -1,0 +1,5 @@
+# Nice address for a business's order page: /o/<slug> is the same page as order.php?b=<slug>.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^o/([a-z0-9-]{3,40})/?$ order.php?b=$1 [L,QSA]
+</IfModule>

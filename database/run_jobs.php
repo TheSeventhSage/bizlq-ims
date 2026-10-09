@@ -30,6 +30,11 @@ if (Crm::enabled()) {
     }
 }
 
+// Order page housekeeping: forget orders handled more than a year ago (the sale is the record).
+try { $o = OrderModel::purge(); if ($o) fwrite(STDOUT, "Orders: purged {$o} old handled order(s).
+"); }
+catch (Throwable $e) { Logger::error('Order housekeeping failed: ' . $e->getMessage()); }
+
 // 0) Payment reconciliation sweep (NFR-REL-02): re-verify pending payments a missed webhook left
 //    behind. Applies success/failure idempotently.
 if (isset($opts['reconcile'])) {

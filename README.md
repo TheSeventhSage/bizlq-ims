@@ -23,6 +23,7 @@ upgrade path between them instead of a rewrite.
 | **Tax** *(Enterprise)* | Tax classes, per-line tax, VAT report |
 | **Administration** *(Enterprise)* | Multi-user accounts, roles & permissions (RBAC), tenant audit log of every create, edit, delete, void and refusal, filterable by category, kind, person, date and text |
 | **Analytics** *(Pro plan)* | Top/lowest performers, dead-stock detection, category breakdown, product lifecycle |
+| **Order page** | A public link per business where customers pick items and send an order request; the business confirms it into a sale ([docs/ORDER-PAGE.md](docs/ORDER-PAGE.md)). No payment yet |
 | **Platform** | Notifications, REST API (Bearer-token, tenant-scoped), super-admin control panel for platform operators |
 
 Every enterprise feature is additive and gated by `Tier::feature()` - an SMB tenant's experience and
@@ -235,6 +236,7 @@ ims/
 │   ├── purchase_orders.php / suppliers.php / customers.php / invoices.php / invoice_print.php
 │   ├── locations.php / transfers.php / users.php / roles.php / audit_log.php / api_tokens.php
 │   ├── upgrade.php / upgrade_enterprise.php   # Plan upgrade; SMB-to-Enterprise wizard
+│   ├── order.php / orders.php (public order page and the Orders screen)
 │   ├── notifications.php / landing.php / health.php
 │   ├── payments/ / webhooks/ # Paystack initiate, callback, webhook
 │   ├── api/v1.php            # Tenant-scoped REST API

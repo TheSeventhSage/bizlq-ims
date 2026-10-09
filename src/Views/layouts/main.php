@@ -137,6 +137,17 @@ $notifTones = [
         if (Tier::feature('api') && Permission::can('api.manage'))       $plat[] = ['href'=>'api_tokens.php',    'icon'=>'shield',  'label'=>'API Tokens'];
         if ($plat) $navSections[] = ['label' => 'Platform', 'items' => $plat];
     }
+    // Orders from the public order page: shown while the page is on (with a count of waiting orders), and always to
+    // people who can switch it on, so the owner can find the setting.
+    if (class_exists('OrderModel') && Auth::check() && !empty($_SESSION['tenant_id']) && Permission::can('sales.record')) {
+        $ordOn = (int)Database::fetchValue('SELECT orders_enabled FROM tenants WHERE id = ?', [(int)$_SESSION['tenant_id']]) === 1;
+        if ($ordOn || Permission::can('settings.manage')) {
+            $ordNew = $ordOn ? OrderModel::countNew((int)$_SESSION['tenant_id']) : 0;
+            $navSections[] = ['label' => 'Orders', 'items' => [
+                ['href'=>'orders.php', 'icon'=>'receipt', 'label'=>'Orders' . ($ordNew > 0 ? ' (' . $ordNew . ')' : '')],
+            ]];
+        }
+    }
     // Customer sync panel: only while the integration is on for this business, and for people who manage customers there.
     if (class_exists('Crm') && Auth::check() && !empty($_SESSION['tenant_id']) && Crm::tenantEnabled() && Permission::can('crm.manage')) {
         $navSections[] = ['label' => 'Customers (CRM)', 'items' => [

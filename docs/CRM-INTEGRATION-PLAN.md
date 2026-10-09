@@ -563,6 +563,8 @@ tenant. The existing 14 gates must stay green in both modes (CI runs the suite t
 
 ## 10. Seams for order reconciliation and the self-order page (DEFERRED, not built)
 
+**Update 2026-10-09:** a small, payment-free version of the self-order page now exists (customers send an order request, the business confirms it into a sale). It is described in [ORDER-PAGE.md](ORDER-PAGE.md). Everything below about payments, reconciliation and stock reservations is still deferred and unbuilt.
+
 **Owner decision 2026-10-07: this whole feature is left out until it has more time.** Only the three null
 fields in 10.1 stay (they cost nothing); everything from 10.2 down is a record of thinking, not a plan
 to build, and nothing in the rollout depends on it.
