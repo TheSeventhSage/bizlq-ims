@@ -111,7 +111,7 @@ $v = static fn(string $file): string => BASE_URL . '/assets/' . $file . '?v=' . 
         <div class="o-picker" id="o-picker" hidden>
           <button type="button" class="o-select" id="o-select" aria-haspopup="listbox" aria-expanded="false" aria-controls="o-pop">
             <span class="o-select-thumb" id="o-select-thumb" aria-hidden="true"></span>
-            <span class="o-select-text"><span class="o-select-label" id="o-select-label">Choose a product</span><span class="o-select-sub" id="o-select-sub"><?= count($catalogue) ?> available</span></span>
+            <span class="o-select-text"><span class="o-select-label" id="o-select-label">Choose products</span><span class="o-select-sub" id="o-select-sub"><?= count($catalogue) ?> available</span></span>
             <svg class="o-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg>
           </button>
           <div class="o-backdrop" id="o-pop-backdrop" hidden></div>
@@ -127,8 +127,14 @@ $v = static fn(string $file): string => BASE_URL . '/assets/' . $file . '?v=' . 
           </div>
         </div>
 
-        <div class="o-preview" id="o-preview" hidden></div>
-        <p class="o-empty-preview" id="o-empty-preview" hidden>Choose a product above to see it here, then set how many you want.</p>
+        <div class="o-picked o-card" id="o-picked" hidden>
+          <div class="o-picked-head">
+            <h3 class="o-picked-title">Selected <span class="o-count" id="o-picked-count">0</span></h3>
+            <button type="button" class="o-link" id="o-clear">Clear all</button>
+          </div>
+          <ul class="o-picked-list" id="o-picked-list" aria-live="polite"></ul>
+        </div>
+        <p class="o-empty-picked" id="o-empty-picked" hidden>Products you choose appear here, so you can set how many of each.</p>
       </section>
 
       <!-- Step 2: details -->
@@ -152,7 +158,6 @@ $v = static fn(string $file): string => BASE_URL . '/assets/' . $file . '?v=' . 
       <div class="o-actions" id="o-actions">
         <button type="button" class="o-pill" id="o-pill" hidden aria-haspopup="dialog"><span class="o-pill-count" id="o-pill-count">0</span><span class="o-pill-total" id="o-pill-total"></span></button>
         <button type="button" class="o-btn o-btn-ghost" id="o-back" hidden>Back</button>
-        <button type="button" class="o-btn o-btn-primary" id="o-add" hidden>Add to order</button>
         <button type="button" class="o-btn o-btn-primary" id="o-next">Continue</button>
         <button type="submit" class="o-btn o-btn-primary" id="o-send" hidden>Send my order</button>
       </div>
