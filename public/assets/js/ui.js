@@ -2,7 +2,8 @@
  * Delegated UI behaviour. Replaces inline on* handlers so the Content-Security-Policy can forbid
  * inline event handlers. Markup opts in with data attributes:
  *
- *   data-confirm="Message"     a form (on submit) or a button/link (on click) asks first
+ *   data-confirm="Message"     a form (on submit) or a button/link (on click) asks first, in an in-app dialog
+ *                              (optional data-confirm-ok, data-confirm-tone="danger"); window.imsNotice(msg) replaces alert()
  *   data-autosubmit            a <select>/<input> submits its form when changed
  *   data-print                 click prints the page
  *   data-href="url"            a clickable row (clicks on links, buttons and fields inside are left alone)
@@ -12,11 +13,60 @@
 (function () {
   'use strict';
 
+  // One dialog for confirmations and notices.
+  var dlgOpen = false;
+  function imsDialog(o, onOk) {
+    if (dlgOpen) return;
+    var opener = document.activeElement;
+    var back = document.createElement('div'); back.className = 'ims-dlg-back';
+    var box = document.createElement('div'); box.className = 'ims-dlg';
+    box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-modal', 'true');
+    var title = document.createElement('h2'); title.className = 'ims-dlg-title'; title.id = 'ims-dlg-t'; title.textContent = o.title || (o.cancel === false ? 'Notice' : 'Please confirm');
+    var msg = document.createElement('p'); msg.className = 'ims-dlg-msg'; msg.id = 'ims-dlg-m'; msg.textContent = o.message || '';
+    box.setAttribute('aria-labelledby', 'ims-dlg-t'); box.setAttribute('aria-describedby', 'ims-dlg-m');
+    var row = document.createElement('div'); row.className = 'ims-dlg-actions';
+    var cancel = null;
+    if (o.cancel !== false) { cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'ims-dlg-btn'; cancel.textContent = o.cancel || 'Cancel'; row.appendChild(cancel); }
+    var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'ims-dlg-btn ' + (o.tone === 'danger' ? 'is-danger' : 'is-primary'); ok.textContent = o.ok || (cancel ? 'Confirm' : 'OK'); row.appendChild(ok);
+    box.appendChild(title); box.appendChild(msg); box.appendChild(row); back.appendChild(box); document.body.appendChild(back);
+    document.body.style.overflow = 'hidden';
+    function close(accepted) {
+      document.removeEventListener('keydown', onKey, true); back.remove(); document.body.style.overflow = ''; dlgOpen = false;
+      if (opener && opener.focus) opener.focus();
+      if (accepted && onOk) onOk();
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') { e.preventDefault(); close(false); }
+      else if (e.key === 'Tab') {
+        var f = [cancel, ok].filter(Boolean), i = f.indexOf(document.activeElement);
+        e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus();
+      }
+    }
+    ok.addEventListener('click', function () { close(true); });
+    if (cancel) cancel.addEventListener('click', function () { close(false); });
+    back.addEventListener('mousedown', function (e) { if (e.target === back) close(false); });
+    document.addEventListener('keydown', onKey, true);
+    dlgOpen = true;
+    (cancel || ok).focus();
+  }
+  window.imsDialog = imsDialog;
+  window.imsNotice = function (message, title) { imsDialog({ message: message, title: title, cancel: false }); };
+
+  // A risky wording in the message turns the confirm button red.
+  function askFor(el, go, hint) {
+    var msg = el.getAttribute('data-confirm');
+    var label = el.getAttribute('data-confirm-ok') || hint || (el.tagName !== 'FORM' && el.tagName !== 'A' ? (el.textContent || '').trim() : '');
+    var tone = el.getAttribute('data-confirm-tone') || (/\b(delete|void|remove|cancel|discard|reset|disable|revoke)\b/i.test(msg) ? 'danger' : '');
+    imsDialog({ message: msg, ok: label && label.length <= 28 ? label : 'Confirm', tone: tone }, go);
+  }
+  var passed = new WeakSet();
+
   document.addEventListener('submit', function (e) {
     var f = e.target;
-    if (f && f.matches && f.matches('form[data-confirm]') && !window.confirm(f.getAttribute('data-confirm'))) {
-      e.preventDefault();
-    }
+    if (!f || !f.matches || !f.matches('form[data-confirm]') || passed.has(f)) return;
+    e.preventDefault();
+    var sub = e.submitter;
+    askFor(f, function () { passed.add(f); if (f.requestSubmit) f.requestSubmit(sub || undefined); else f.submit(); setTimeout(function () { passed.delete(f); }, 0); }, sub && (sub.textContent || sub.value || '').trim());
   }, true);
 
   document.addEventListener('click', function (e) {
@@ -24,9 +74,13 @@
     if (!t || !t.closest) return;
 
     var c = t.closest('[data-confirm]');
-    if (c && c.tagName !== 'FORM' && !window.confirm(c.getAttribute('data-confirm'))) {
+    if (c && c.tagName !== 'FORM' && !passed.has(c)) {
       e.preventDefault();
       e.stopPropagation();
+      askFor(c, function () {
+        if (c.tagName === 'A' && c.href) { window.location.href = c.href; return; }
+        passed.add(c); c.click(); setTimeout(function () { passed.delete(c); }, 0);
+      });
       return;
     }
     if (t.closest('[data-print]')) { window.print(); return; }

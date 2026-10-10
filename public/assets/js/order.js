@@ -1,9 +1,4 @@
-/*
- * Public order page. Without this script the page is a plain form (a list of number boxes, then the details).
- * With it: a product picker (bottom sheet on a phone, dropdown on a desktop), a preview with quantity, an order summary
- * (a sheet on a phone, a column on a desktop), and one step at a time. No inline handlers; every string from the shop
- * goes through textContent, never innerHTML.
- */
+
 (function () {
   'use strict';
 
@@ -13,8 +8,8 @@
     if (!b) return;
     var text = b.getAttribute('data-copy');
     var done = function () { var o = b.textContent; b.textContent = 'Copied'; setTimeout(function () { b.textContent = o; }, 1500); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () {});
-    else { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (x) {} document.body.removeChild(t); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { });
+    else { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (x) { } document.body.removeChild(t); }
   });
 
   var form = document.getElementById('order-form');

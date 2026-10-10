@@ -176,7 +176,7 @@ are the last known-green totals; re-run to confirm.
 | `billing_scenarios.php` | Pay | markPaid grants the right plan, Enterprise unlocks the wizard, idempotent | Tier | 16 |
 | `purchasing_scenarios.php` | 3 | PO lifecycle, GRN posts stock-in + FIFO lot, FIFO COGS on sale, over-receipt blocked | Products, Ledger | 16 |
 | `location_scenarios.php` | 4 | Transfers rebalance without changing totals, sum of locations = total, per-location sales/void/return/adjust/count/cash-up, per-location availability, per-location ledger sums equal quantities, in-transit dispatch/receive/cancel, SMB unaffected | Inventory | 82 |
-| `customer_scenarios.php` | 5 | Credit sale raises one invoice, part-payments, aged receivables reconcile | Sales | 27 |
+| `customer_scenarios.php` | 5 | Credit sale raises one invoice, part-payments, aged receivables reconcile | Sales | 35 |
 | `returns_tax_scenarios.php` | 6 | Tax inheritance, net/tax/gross model, discounts before tax, returns restock + reverse | Sales, Tax | 49 |
 | `uom_batch_scenarios.php` | 7 | UoM converts to base units, FEFO consume, void/return restore exact batches, scan resolve | UoM, Batches | 38 |
 | `cashup_scenarios.php` | 8 | Continuous vs daily gating, period lock, expected cash + variance, over-threshold approval | Sales, Tier | 32 |

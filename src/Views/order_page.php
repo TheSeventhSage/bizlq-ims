@@ -65,7 +65,7 @@ $v = static fn(string $file): string => BASE_URL . '/assets/' . $file . '?v=' . 
 </div>
 
 <?php else: ?>
-<form method="POST" action="<?= BASE_URL ?>/order.php?b=<?= e(rawurlencode($slug)) ?>" id="order-form" class="o-shell" data-slug="<?= e($slug) ?>" novalidate>
+<form method="POST" action="<?= BASE_URL ?>/order.php?b=<?= e(rawurlencode($slug)) ?>" id="order-form" class="o-shell o-has-bar" data-slug="<?= e($slug) ?>" novalidate>
   <?= CSRF::field() ?>
   <div class="hidden" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
   <div id="o-hidden"></div>
@@ -188,8 +188,8 @@ $v = static fn(string $file): string => BASE_URL . '/assets/' . $file . '?v=' . 
           'desc' => mb_substr(trim((string)($p['description'] ?? '')), 0, 220),
       ], $catalogue),
   ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>
+  <footer class="o-foot">Powered by BIZLQ</footer>
 </form>
-<footer class="o-foot">Powered by BIZLQ</footer>
 <?php endif; ?>
 </body>
 </html>

@@ -127,6 +127,27 @@ check('SMB sale row is cash/no customer',
         return $row['customer_id'] === null && $row['payment_type'] === 'cash';
     })());
 
+echo "\n=== E: one phone number, one customer ===\n";
+$_SESSION['tenant_id'] = $T;
+[$ok1, $p1] = CustomerModel::create(['name' => 'Phone One', 'phone' => '0803 555 0101']);
+check('a customer with a phone is created', $ok1 === true);
+[$ok2, $e2] = CustomerModel::create(['name' => 'Phone Two', 'phone' => '+234 803 555 0101']);
+check('the same number typed another way is refused, naming the owner', $ok2 === false && str_contains((string)$e2, 'Phone One'), (string)$e2);
+[$ok3] = CustomerModel::create(['name' => 'Phone Three', 'phone' => '2348035550101']);
+check('the international form of the same number is refused too', $ok3 === false);
+[$ok4, $p4] = CustomerModel::create(['name' => 'Phone Four', 'phone' => '0803 555 0102']);
+check('a different number is fine', $ok4 === true);
+[$ok5, $e5] = CustomerModel::update((int)$p4, ['name' => 'Phone Four', 'phone' => '08035550101', 'is_active' => 1]);
+check('changing a customer to a number already in use is refused', $ok5 === false && str_contains((string)$e5, 'Phone One'));
+[$ok6] = CustomerModel::update((int)$p1, ['name' => 'Phone One', 'phone' => '0803-555-0101', 'address' => 'Aba', 'is_active' => 1]);
+check('saving a customer with its own number again is fine', $ok6 === true);
+[$ok7] = CustomerModel::create(['name' => 'No Phone A']); [$ok8] = CustomerModel::create(['name' => 'No Phone B']);
+check('customers with no phone never clash', $ok7 === true && $ok8 === true);
+$B2 = makeTenant('other', 'enterprise'); $_SESSION['tenant_id'] = $B2;
+[$ok9] = CustomerModel::create(['name' => 'Phone One', 'phone' => '0803 555 0101']);
+check('another business may have a customer with the same number', $ok9 === true);
+$_SESSION['tenant_id'] = $T;
+
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);
 printf("\n%s  %d/%d checks passed.\n", $passed === $total ? '✅ ALL GREEN' : '❌ FAILURES', $passed, $total);
 if ($passed !== $total) { http_response_code(1); exit(1); }

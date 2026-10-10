@@ -39,6 +39,21 @@ class CustomerModel
         );
     }
 
+    /**
+     * The other customer of this business who already has this phone number, or null. A number is the same number however it is
+     * typed (0803 123 4567, +234 803 123 4567, 2348031234567), so it is compared in its normalised form; a value that is not a
+     * valid mobile number is compared exactly as typed. An empty phone never clashes.
+     */
+    public static function phoneOwner(int $tenantId, string $phone, int $exceptId = 0): ?array
+    {
+        $phone = trim($phone);
+        if ($phone === '') return null;
+        $e164 = Phone::normalize($phone);
+        return $e164 !== null
+            ? Database::fetchOne('SELECT id, name FROM customers WHERE tenant_id = ? AND phone_e164 = ? AND id <> ? LIMIT 1', [$tenantId, $e164, $exceptId])
+            : Database::fetchOne('SELECT id, name FROM customers WHERE tenant_id = ? AND phone = ? AND id <> ? LIMIT 1', [$tenantId, $phone, $exceptId]);
+    }
+
     public static function create(array $d, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
@@ -46,6 +61,9 @@ class CustomerModel
         if ($name === '') return [false, 'Customer name is required.'];
         if (Database::fetchOne('SELECT id FROM customers WHERE tenant_id = ? AND name = ?', [$tenantId, $name])) {
             return [false, 'A customer with that name already exists.'];
+        }
+        if ($owner = self::phoneOwner($tenantId, (string)($d['phone'] ?? ''))) {
+            return [false, 'That phone number already belongs to ' . $owner['name'] . '. Each customer needs their own number.'];
         }
         // phone_e164 is the normalised phone (the join key to the CRM); NULL when it is not a valid mobile number.
         // The insert and its feed pointer share one transaction (a pointer is written only while the integration is on).
@@ -77,6 +95,9 @@ class CustomerModel
         if ($name === '') return [false, 'Customer name is required.'];
         $clash = Database::fetchOne('SELECT id FROM customers WHERE tenant_id = ? AND name = ? AND id <> ?', [$tenantId, $name, $id]);
         if ($clash) return [false, 'Another customer already uses that name.'];
+        if ($owner = self::phoneOwner($tenantId, (string)($d['phone'] ?? ''), $id)) {
+            return [false, 'That phone number already belongs to ' . $owner['name'] . '. Each customer needs their own number.'];
+        }
         Database::beginTransaction();
         try {
             Database::query(

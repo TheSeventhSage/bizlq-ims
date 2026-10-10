@@ -592,7 +592,7 @@ if ($action === 'new') {
         const price = K.parse(div.querySelector('[name$="[unit_price]"]')?.value);
         rows.push({ name: p.name, qty, price });
       });
-      if (!rows.length) { alert('Add at least one product first.'); return; }
+      if (!rows.length) { window.imsNotice('Add at least one product first.'); return; }
 
       document.getElementById('preview-lines').innerHTML = rows.map(r =>
         `<tr><td class="py-1">${r.name}</td><td class="py-1 text-right">${r.qty}</td><td class="py-1 text-right">₦${K.fmt(r.price)}</td></tr>`
