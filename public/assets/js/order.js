@@ -230,6 +230,7 @@
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('o-aside').classList.contains('is-open')) closeSummary(); });
 
+  $('o-send').hidden = true;
   picker.hidden = false;
   $('o-select-thumb').appendChild(svg(['M21 8l-9-5-9 5v8l9 5 9-5V8z', 'M3 8l9 5 9-5M12 13v8'], '0 0 24 24'));
   restore();

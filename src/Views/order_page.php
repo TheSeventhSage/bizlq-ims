@@ -7,7 +7,7 @@
  * Expects: $biz $slug $pageUrl $errors $old $done $catalogue $byCat $title $statusText $fmt $qtyTx $initial $hasQty $reopen $assetV
  * The steps are data-driven (data-step sections + the progress list), so a payment step can be added later as step 3.
  */
-$v = static fn(string $file): string => BASE_URL . '/assets/' . $file . '?v=' . ($assetV($file));
+$v = static fn(string $file): string => $base . '/assets/' . $file . '?v=' . ($assetV($file));
 ?><!DOCTYPE html>
 <html lang="en">
 <head>
@@ -65,7 +65,7 @@ $v = static fn(string $file): string => BASE_URL . '/assets/' . $file . '?v=' . 
 </div>
 
 <?php else: ?>
-<form method="POST" action="<?= BASE_URL ?>/order.php?b=<?= e(rawurlencode($slug)) ?>" id="order-form" class="o-shell o-has-bar" data-slug="<?= e($slug) ?>" novalidate>
+<form method="POST" action="order.php?b=<?= e(rawurlencode($slug)) ?>" id="order-form" class="o-shell o-has-bar" data-slug="<?= e($slug) ?>" novalidate>
   <?= CSRF::field() ?>
   <div class="hidden" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
   <div id="o-hidden"></div>
@@ -159,7 +159,7 @@ $v = static fn(string $file): string => BASE_URL . '/assets/' . $file . '?v=' . 
         <button type="button" class="o-pill" id="o-pill" hidden aria-haspopup="dialog"><span class="o-pill-count" id="o-pill-count">0</span><span class="o-pill-total" id="o-pill-total"></span></button>
         <button type="button" class="o-btn o-btn-ghost" id="o-back" hidden>Back</button>
         <button type="button" class="o-btn o-btn-primary" id="o-next">Continue</button>
-        <button type="submit" class="o-btn o-btn-primary" id="o-send" hidden>Send my order</button>
+        <button type="submit" class="o-btn o-btn-primary" id="o-send">Send my order</button>
       </div>
     </main>
 
@@ -189,7 +189,7 @@ $v = static fn(string $file): string => BASE_URL . '/assets/' . $file . '?v=' . 
       'products' => array_map(fn($p) => [
           'id' => (int)$p['id'], 'name' => (string)$p['name'], 'unit' => (string)$p['unit'], 'cat' => (string)$p['category'],
           'price' => (int)$p['price_kobo'], 'max' => (float)min((float)$p['quantity'], OrderModel::MAX_QTY), 'low' => (float)$p['quantity'] <= 5,
-          'img' => !empty($p['image_path']) ? BASE_URL . '/' . ltrim((string)$p['image_path'], '/') : null,
+          'img' => !empty($p['image_path']) ? $base . '/' . ltrim((string)$p['image_path'], '/') : null,
           'desc' => mb_substr(trim((string)($p['description'] ?? '')), 0, 220),
       ], $catalogue),
   ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>

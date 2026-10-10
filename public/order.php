@@ -17,7 +17,8 @@ if (!$biz) {
     exit('Not found');
 }
 $tenantId = (int)$biz['id'];
-$pageUrl  = BASE_URL . '/order.php?b=' . rawurlencode($slug);
+$pageUrl  = 'order.php?b=' . rawurlencode($slug);
+$base     = rtrim((string)parse_url(BASE_URL, PHP_URL_PATH), '/');
 $errors   = [];
 $old      = ['name' => '', 'phone' => '', 'note' => '', 'qty' => []];
 
@@ -32,7 +33,7 @@ if (!$done && $_SERVER['REQUEST_METHOD'] === 'POST' && $biz['open']) {
     CSRF::require();
     if (trim((string)($_POST['website'] ?? '')) !== '') {
         // A robot filled the hidden field. Look like a success and store nothing.
-        redirect('order.php?b=' . rawurlencode($slug) . '&sent=1');
+        header('Location: order.php?b=' . rawurlencode($slug) . '&sent=1'); exit;
     }
     $phoneKey = Phone::normalize((string)($_POST['phone'] ?? '')) ?? 'x';
     if (!RateLimiter::check('order-ip:' . RateLimiter::clientIp(), 10, 3600)
@@ -42,7 +43,7 @@ if (!$done && $_SERVER['REQUEST_METHOD'] === 'POST' && $biz['open']) {
         $old = ['name' => (string)($_POST['name'] ?? ''), 'phone' => (string)($_POST['phone'] ?? ''), 'note' => (string)($_POST['note'] ?? ''),
                 'qty' => is_array($_POST['qty'] ?? null) ? $_POST['qty'] : []];
         $res = OrderModel::place($tenantId, ['name' => $old['name'], 'phone' => $old['phone'], 'note' => $old['note'], 'qty' => $old['qty']]);
-        if ($res['ok']) redirect('order.php?b=' . rawurlencode($slug) . '&done=' . $res['token']);
+        if ($res['ok']) { header('Location: order.php?b=' . rawurlencode($slug) . '&done=' . $res['token']); exit; }
         $errors[] = $res['error'];
     }
 }

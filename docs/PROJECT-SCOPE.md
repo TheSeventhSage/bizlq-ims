@@ -96,6 +96,7 @@ Priority: **H** correctness or contract gap, **M** planned feature, **L** later 
 | 19 | SSO (SAML/OIDC) and SCIM | L | NFR-SEC-08 | Marked "later" |
 | 20 | Error tracking beyond file logs | L | NFR-MAINT-02 | Health check and logs exist |
 | 21 | Registration-time tier choice | L | FR-TIER-06 | Optional (MAY); tenants start SMB |
+| 22 | Move the whole platform to Tailwind and revamp the design | M | Owner, 2026-10-10 | Planned, waiting for the owner's directives. See [TAILWIND-REVAMP.md](TAILWIND-REVAMP.md) |
 
 ## 5. Items that need re-looking
 
