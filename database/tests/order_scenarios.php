@@ -117,11 +117,11 @@ $r4 = OrderModel::place($T, ['name' => 'Cee', 'phone' => '08037770001', 'qty' =>
 check('the next one from the same phone is refused', $r4['ok'] === false && str_contains($r4['error'], 'already have orders'));
 $waiting = (int)Database::fetchValue("SELECT COUNT(*) FROM orders WHERE tenant_id=? AND status IN ('new','confirming')", [$T]);
 for ($i = $waiting; $i < OrderModel::MAX_OPEN_PER_TENANT; $i++) {
-    Database::query("INSERT INTO orders (tenant_id, ref, token, customer_name, customer_phone, total_kobo) VALUES (?,?,?,?,?,0)", [$T, sprintf('F%05d', $i), bin2hex(random_bytes(16)), 'Fill', '+23480000' . sprintf('%05d', $i)]);
+    Database::query("INSERT INTO orders (tenant_id, ref, token, customer_name, customer_phone, total_kobo) VALUES (?,?,?,?,?,0)", [$T, sprintf('%06d', $i)   /* digits 0 and 1 never occur in real refs, so no clash */, bin2hex(random_bytes(16)), 'Fill', '+23480000' . sprintf('%05d', $i)]);
 }
 $r = OrderModel::place($T, ['name' => 'Dee', 'phone' => '08036660001', 'qty' => [$P1 => 1]]);
 check('a business with ' . OrderModel::MAX_OPEN_PER_TENANT . ' orders waiting takes no more', $r['ok'] === false && str_contains($r['error'], 'a lot of orders'));
-Database::query("DELETE FROM orders WHERE tenant_id = ? AND ref LIKE 'F%'", [$T]);
+Database::query("DELETE FROM orders WHERE tenant_id = ? AND customer_name = 'Fill'", [$T]);
 Database::query("DELETE FROM orders WHERE tenant_id = ? AND customer_phone IN ('+2348037770001','+2348039990001')", [$T]);
 
 echo "\n=== C: confirming ===\n";
