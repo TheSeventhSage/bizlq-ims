@@ -176,11 +176,7 @@ class InventoryModel
             'UPDATE inventory SET quantity=? WHERE product_id=? AND tenant_id=?',
             [$new, $productId, $tenantId]
         );
-        Database::query(
-            'INSERT INTO stock_movements (tenant_id, product_id, location_id, movement_type, quantity, reference_id, notes)
-             VALUES (?,?,?,?,?,?,?)',
-            [$tenantId, $productId, $loc['ledger_id'], $type, $delta, $referenceId, $notes]
-        );
+        self::record($tenantId, $productId, $loc['ledger_id'], $type, $delta, $referenceId, $notes);
         return $new;
     }
 
@@ -222,11 +218,7 @@ class InventoryModel
             [$current + $delta, $productId, $tenantId]
         );
         if (abs($delta) > 0.0000001) {
-            Database::query(
-                'INSERT INTO stock_movements (tenant_id, product_id, location_id, movement_type, quantity, reference_id, notes)
-                 VALUES (?,?,?,?,?,?,?)',
-                [$tenantId, $productId, $loc['ledger_id'], $type, $delta, $referenceId, $notes]
-            );
+            self::record($tenantId, $productId, $loc['ledger_id'], $type, $delta, $referenceId, $notes);
         }
         return $delta;
     }
@@ -364,6 +356,91 @@ class InventoryModel
         return $row ?? ['total_in' => 0, 'total_out' => 0, 'net' => 0];
     }
 
+
+    /** Movement categories for the Stock Changes page: every movement type belongs to exactly one. */
+    public const CATEGORIES = [
+        'sales'       => ['label' => 'Sales',          'hint' => 'Stock sold, and put back when a sale is voided', 'types' => ['sale', 'void']],
+        'received'    => ['label' => 'Stock received', 'hint' => 'Goods received from suppliers',                  'types' => ['purchase']],
+        'returns'     => ['label' => 'Returns',        'hint' => 'Goods customers brought back',                   'types' => ['return']],
+        'adjustments' => ['label' => 'Adjustments',    'hint' => 'Damage, loss, found stock, corrections',         'types' => ['adjustment', 'reversal']],
+        'counts'      => ['label' => 'Counts',         'hint' => 'Opening, closing and cycle counts',              'types' => ['cycle_count', 'opening_count', 'closing_adjustment', 'opening', 'closing']],
+        'transfers'   => ['label' => 'Transfers',      'hint' => 'Stock moved between locations',                  'types' => ['transfer']],
+    ];
+
+    private const TYPE_LABELS = [
+        'sale' => 'Sale', 'void' => 'Sale voided', 'purchase' => 'Goods received', 'return' => 'Customer return',
+        'adjustment' => 'Adjustment', 'reversal' => 'Reversal', 'cycle_count' => 'Cycle count', 'opening_count' => 'Opening count',
+        'closing_adjustment' => 'Closing count', 'opening' => 'Opening (old)', 'closing' => 'Closing (old)', 'transfer' => 'Transfer',
+    ];
+
+    private const REFERENCE_TYPES = ['sale' => 'sale', 'void' => 'sale', 'purchase' => 'grn', 'return' => 'return', 'transfer' => 'transfer'];
+
+    public static function categoryOf(string $type): string
+    {
+        foreach (self::CATEGORIES as $key => $c) if (in_array($type, $c['types'], true)) return $key;
+        return 'adjustments';
+    }
+
+    public static function typeLabel(string $type): string
+    {
+        return self::TYPE_LABELS[$type] ?? ucfirst(str_replace('_', ' ', $type));
+    }
+
+    /** @return array{0:string,1:?string} label and link (null when there is no page for it) */
+    public static function referenceOf(?string $refType, ?int $refId): array
+    {
+        if (!$refType || !$refId) return ['', null];
+        return match ($refType) {
+            'sale'     => ['Sale #' . $refId, 'sales.php?action=view&id=' . $refId],
+            'grn'      => ['GRN #' . $refId, null],
+            'return'   => ['Return #' . $refId, 'returns.php'],
+            'transfer' => ['Transfer #' . $refId, 'transfers.php'],
+            default    => [ucfirst($refType) . ' #' . $refId, null],
+        };
+    }
+
+    /**
+     * The one place a ledger row is written. Records who did it and the product's on-hand total right after
+     * (call it after the on-hand has been updated, inside the caller's transaction).
+     */
+    public static function record(int $tenantId, int $productId, ?int $locationId, string $type, float $qty, ?int $referenceId, string $notes): void
+    {
+        $after = Database::fetchValue('SELECT quantity FROM inventory WHERE product_id = ? AND tenant_id = ?', [$productId, $tenantId]);
+        Database::query(
+            'INSERT INTO stock_movements (tenant_id, product_id, location_id, movement_type, quantity, reference_id, notes, created_by, balance_after, reference_type)
+             VALUES (?,?,?,?,?,?,?,?,?,?)',
+            [$tenantId, $productId, $locationId, $type, $qty, $referenceId, $notes,
+             !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : null,
+             $after !== false && $after !== null ? (float)$after : null,
+             $referenceId ? (self::REFERENCE_TYPES[$type] ?? null) : null]
+        );
+    }
+
+    /**
+     * Totals per category for the same product and date filters: how many changes, stock in, stock out, net.
+     * @return array<string,array{count:int,in:float,out:float,net:float}>
+     */
+    public static function categorySummary(int $tenantId, array $filters = []): array
+    {
+        $where = ['tenant_id = ?']; $params = [$tenantId];
+        if (!empty($filters['product_id'])) { $where[] = 'product_id = ?'; $params[] = (int)$filters['product_id']; }
+        if (!empty($filters['from']))       { $where[] = 'DATE(created_at) >= ?'; $params[] = $filters['from']; }
+        if (!empty($filters['to']))         { $where[] = 'DATE(created_at) <= ?'; $params[] = $filters['to']; }
+        $byType = Database::fetchAll(
+            'SELECT movement_type, COUNT(*) AS n, COALESCE(SUM(CASE WHEN quantity > 0 THEN quantity ELSE 0 END),0) AS qin,
+                    COALESCE(SUM(CASE WHEN quantity < 0 THEN -quantity ELSE 0 END),0) AS qout
+               FROM stock_movements WHERE ' . implode(' AND ', $where) . ' GROUP BY movement_type', $params
+        );
+        $out = [];
+        foreach (self::CATEGORIES as $k => $_) $out[$k] = ['count' => 0, 'in' => 0.0, 'out' => 0.0, 'net' => 0.0];
+        foreach ($byType as $r) {
+            $k = self::categoryOf($r['movement_type']);
+            $out[$k]['count'] += (int)$r['n']; $out[$k]['in'] += (float)$r['qin']; $out[$k]['out'] += (float)$r['qout'];
+        }
+        foreach ($out as $k => $v) $out[$k]['net'] = $v['in'] - $v['out'];
+        return $out;
+    }
+
     /** Cross-product movement log (Stock Changes page). Paginates at 50 per page. */
     public static function allMovements(int $tenantId, array $filters = [], int $page = 1): array
     {
@@ -377,6 +454,11 @@ class InventoryModel
         if (!empty($filters['type'])) {
             $where[]  = 'sm.movement_type = ?';
             $params[] = $filters['type'];
+        }
+        if (!empty($filters['category']) && isset(self::CATEGORIES[$filters['category']])) {
+            $types    = self::CATEGORIES[$filters['category']]['types'];
+            $where[]  = 'sm.movement_type IN (' . implode(',', array_fill(0, count($types), '?')) . ')';
+            $params   = array_merge($params, $types);
         }
         if (!empty($filters['from'])) {
             $where[]  = 'DATE(sm.created_at) >= ?';
@@ -395,11 +477,13 @@ class InventoryModel
         $pg = paginate($total, $page, 50);
 
         $rows = Database::fetchAll(
-            "SELECT sm.*, p.name AS product_name, p.unit
+            "SELECT sm.*, p.name AS product_name, p.unit, u.username AS done_by, l.name AS location_name
              FROM stock_movements sm
              JOIN products p ON p.id = sm.product_id
+             LEFT JOIN users u ON u.id = sm.created_by AND u.tenant_id = sm.tenant_id
+             LEFT JOIN locations l ON l.id = sm.location_id AND l.tenant_id = sm.tenant_id
              WHERE {$whereStr}
-             ORDER BY sm.created_at DESC
+             ORDER BY sm.created_at DESC, sm.id DESC
              LIMIT ? OFFSET ?",
             array_merge($params, [$pg['perPage'], $pg['offset']])
         );

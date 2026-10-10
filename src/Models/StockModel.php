@@ -79,6 +79,8 @@ class ClosingStockModel
     public static function getForDate(string $date, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
+        // Expected is what the ledger says is on hand: today it is the live on-hand, for an earlier day the balance
+        // after the last movement of that day, and for a closed day the figure saved when it was closed.
         return Database::fetchAll(
             "SELECT p.id AS product_id, p.name, p.unit,
                     COALESCE(o.quantity_recorded, 0) AS opening_qty,
@@ -89,29 +91,20 @@ class ClosingStockModel
                        WHERE si.product_id=p.id AND s.sale_date=? AND s.status='completed' AND s.tenant_id=p.tenant_id),
                       0
                     ) AS sold_qty,
-                    COALESCE(o.quantity_recorded,0) -
-                    COALESCE(
-                      (SELECT SUM(si.quantity)
-                       FROM sale_items si
-                       JOIN sales s ON s.id=si.sale_id
-                       WHERE si.product_id=p.id AND s.sale_date=? AND s.status='completed' AND s.tenant_id=p.tenant_id),
-                      0
-                    ) +
-                    COALESCE(
-                      (SELECT SUM(sm.quantity)
-                       FROM stock_movements sm
-                       WHERE sm.product_id=p.id AND sm.tenant_id=p.tenant_id
-                         AND sm.movement_type IN ('adjustment','cycle_count','purchase','return','reversal')
-                         AND DATE(sm.created_at)=?
-                         AND (o.created_at IS NULL OR sm.created_at >= o.created_at)),
-                      0
-                    ) AS expected_qty,
+                    COALESCE(cs.expected_quantity,
+                      CASE WHEN ? >= CURDATE() THEN COALESCE(inv.quantity, 0)
+                           ELSE COALESCE((SELECT sm.balance_after FROM stock_movements sm
+                                           WHERE sm.product_id=p.id AND sm.tenant_id=p.tenant_id
+                                             AND sm.created_at < DATE_ADD(?, INTERVAL 1 DAY)
+                                           ORDER BY sm.id DESC LIMIT 1), 0)
+                      END) AS expected_qty,
                     COALESCE(cs.physical_quantity, NULL) AS physical_quantity,
                     COALESCE(cs.variance, NULL) AS variance,
                     cs.notes AS notes,
                     cs.edit_reason AS edit_reason,
                     cs.edit_note AS edit_note
              FROM products p
+             LEFT JOIN inventory inv ON inv.product_id=p.id AND inv.tenant_id=p.tenant_id
              LEFT JOIN opening_stock_records o ON o.product_id=p.id AND o.record_date=? AND o.tenant_id=p.tenant_id
              LEFT JOIN closing_stock_records cs ON cs.product_id=p.id AND cs.record_date=? AND cs.tenant_id=p.tenant_id
              WHERE p.is_deleted=0 AND p.tenant_id=?

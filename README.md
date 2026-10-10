@@ -13,7 +13,7 @@ upgrade path between them instead of a rewrite.
 | Area | Capabilities |
 |---|---|
 | **Catalog** | Products, categories, image uploads, units of measure, batch/expiry tracking, barcodes/SKU scanning |
-| **Stock** | Consolidated inventory view, typed adjustments (append-only ledger), stock changes history, cycle counts, mobile scan-driven stock intake (camera or manual code) |
+| **Stock** | Consolidated inventory view, typed adjustments (append-only ledger), stock changes history with a category view (sales, stock received, returns, adjustments, counts, transfers) and, on every row, who did it, what it refers to and the balance after, cycle counts, mobile scan-driven stock intake (camera or manual code) |
 | **Business day** | Opening/closing stock counts with live variance |
 | **Cash-up** *(Enterprise)* | Expected vs counted cash, variance threshold, manager approval |
 | **Sales & money** | Multi-line POS-style sale builder, pre-save confirmation preview, printable receipts, void (same-day), expenses, P&L/financial reports |

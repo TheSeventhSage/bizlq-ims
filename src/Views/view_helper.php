@@ -66,15 +66,14 @@ if (!function_exists('movementBadge')) {
     function movementBadge(string $type): string
     {
         $map = [
-            'sale'       => 'bg-danger-bg text-danger-fg',
-            'adjustment' => 'bg-surface-2 text-ink-2',
-            'opening'    => 'bg-success-bg text-success-fg',
-            'closing'    => 'bg-info-bg text-info-fg',
-            'void'       => 'bg-warning-bg text-warning-fg',
-            'purchase'   => 'bg-success-bg text-success-fg',
-            'return'     => 'bg-warning-bg text-warning-fg',
+            'sales'       => 'bg-danger-bg text-danger-fg',
+            'received'    => 'bg-success-bg text-success-fg',
+            'returns'     => 'bg-warning-bg text-warning-fg',
+            'adjustments' => 'bg-secondary-soft text-secondary-strong',
+            'counts'      => 'bg-info-bg text-info-fg',
+            'transfers'   => 'bg-primary-soft text-primary-strong',
         ];
-        return $map[$type] ?? 'bg-surface-2 text-ink-2';
+        return $map[InventoryModel::categoryOf($type)] ?? 'bg-surface-2 text-ink-2';
     }
 }
 

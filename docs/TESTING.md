@@ -22,7 +22,7 @@ flowchart TD
   L4["Layer 4 - HTTP end-to-end<br/>_http_e2e.php: real login + page POSTs"]
   L3["Layer 3 - Concurrency<br/>_concurrency_worker.php: oversell race"]
   L2["Layer 2 - Integrity monitors<br/>integrity_scenarios.php + ledger_probe.php"]
-  L1["Layer 1 - Logic gates<br/>21 self-cleaning *_scenarios.php suites"]
+  L1["Layer 1 - Logic gates<br/>22 self-cleaning *_scenarios.php suites"]
   L1 --> L2 --> L3 --> L4 --> L5
 ```
 
@@ -65,7 +65,7 @@ flowchart TD
   Q -->|Stock / ledger / money model| I["integrity_scenarios.php<br/>(the core regression gate)"]
   Q -->|One phase's feature| P["that phase's *_scenarios.php"]
   Q -->|UI / markup / tokens| U["npm run build:css"]
-  Q -->|Release or broad change| ALL["Run ALL 21 gates"]
+  Q -->|Release or broad change| ALL["Run ALL 22 gates"]
   I --> MON["ledger_probe.php<br/>no new divergence"]
   P --> MON
   ALL --> MON
@@ -190,9 +190,10 @@ are the last known-green totals; re-run to confirm.
 | `sso_scenarios.php` | CRM | Single sign-on over real HTTP: exact-match redirect allowlist, login round trip, codes single use / expiring / hashed, identity satisfies the contract, role / plan / deactivation / switch-off / age honoured at revalidation, IMS sign-out ends CRM sessions and the return address is an exact allowlist | RBAC, Plan | 51 |
 | `lookup_scenarios.php` | CRM | The sale screen lookup: local count and name, Enterprise record wins, tenant isolation, endpoint auth and rate limit, enrichment against a stub CRM that is fast, empty, slow, failing, garbage, contract-breaking and refusing, the circuit breaker opens after three failures and closes after the window, a sale is never affected by the CRM being down | Sales, core | 33 |
 | `order_scenarios.php` | Orders | The public order page: address rules (reserved, taken, switched off, lapsed plan), taking a request (price and total from the database, phone and name rules, stock, another business's items refused, per-phone and per-business caps), confirming into exactly one sale (stock out, no double sale, a refusal puts the order back, cancel, customer-sync pointer), and over real HTTP: 404 when off, no cost or exact stock shown, CSRF, honeypot, rate limit, the customer's private confirmation link, the Orders screen per business | Sales, Customers | 64 |
+| `movements_scenarios.php` | Stock | Rich ledger rows (who, what it refers to, balance after), every movement type in exactly one category, category filter and summary agree with the ledger and never cross businesses, expected at day close is the ledger balance (today, an earlier day, a closed day), the Stock Changes page and CSV over real HTTP | Stock | 30 |
 | `csp_scenarios.php` | 9 | Static CSP lint: no inline `on*` handlers, every inline `<script>` nonced, no `unsafe-inline`/`unsafe-eval` in script-src, the CSP build of Alpine only, no Alpine syntax the CSP build rejects (arrow functions, statements, methods in `x-data`) | none | 9 |
 
-**CI:** `.github/workflows/gates.yml` runs the migrations and all 21 gates on a fresh MariaDB for every push and pull request, then the 16 older gates again with the customer-sync integration switched on for the environment (businesses still opt in one by one), and a second job fails if `public/assets/vendor/app.css` is stale. To reproduce locally, point a copy of `config.php` at an empty schema, run `php database/migrate.php`, then the loop below. Use XAMPP's PHP (`C:\xampp\php\php.exe`): other builds may lack `pdo_mysql`.
+**CI:** `.github/workflows/gates.yml` runs the migrations and all 22 gates on a fresh MariaDB for every push and pull request, then the 16 older gates again with the customer-sync integration switched on for the environment (businesses still opt in one by one), and a second job fails if `public/assets/vendor/app.css` is stale. To reproduce locally, point a copy of `config.php` at an empty schema, run `php database/migrate.php`, then the loop below. Use XAMPP's PHP (`C:\xampp\php\php.exe`): other builds may lack `pdo_mysql`.
 
 Plus: `ledger_probe.php [tenantId]` (ongoing on-hand monitor) and the concurrency worker.
 
@@ -214,7 +215,7 @@ decimals and rounding are exercised for real.
 **Run the whole suite** (stop at the first red):
 
 ```
-for f in integrity tier_upgrade rbac billing purchasing location customer returns_tax uom_batch cashup platform reliability money csp twofactor core integration integration_off sso lookup order; do
+for f in integrity tier_upgrade rbac billing purchasing location customer returns_tax uom_batch cashup platform reliability money csp twofactor core integration integration_off sso lookup order movements; do
   php database/tests/${f}_scenarios.php || { echo "FAILED: $f"; break; }
 done
 ```
@@ -249,7 +250,7 @@ logic, so a red here with a green gate means a UI/wiring bug, not a rule bug.
 1. If you changed **stock/ledger/money**: `php database/tests/integrity_scenarios.php` (must be green).
 2. If you changed a **feature**: run that feature's gate (see the matrix).
 3. If you changed **UI/markup/tokens**: `npm run build:css`, then reload the page and check it renders.
-4. Before a **release or after a broad change**: run all 21 gates + `_http_e2e.php` + the manual flows.
+4. Before a **release or after a broad change**: run all 22 gates + `_http_e2e.php` + the manual flows.
 5. Confirm no stray test tenants remain: the gates self-clean, but a crashed run can leave one.
 
 Never skip the integrity gate for a stock change, and never point the reconcile/notify worker at
