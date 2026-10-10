@@ -152,9 +152,9 @@ if (!function_exists('ui_stat')) {
         // entity into literal "&#8358;" text (matches how money() also renders it unescaped).
         $prefix = !empty($o['prefix']) ? '<span class="text-sm font-semibold text-ink-3 mr-0.5">' . $o['prefix'] . '</span>' : '';
         $sub    = !empty($o['sub']) ? '<p class="mt-1 text-xs text-ink-3">' . e($o['sub']) . '</p>' : '';
-        return '<div class="bg-surface border border-line rounded-2xl p-4 shadow-sm">'
+        return '<div class="min-w-0 bg-surface border border-line rounded-2xl p-4 shadow-sm" title="' . e(strip_tags(html_entity_decode((string)($o['prefix'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8')) . $o['value']) . '">'
              . '<div class="flex items-start justify-between gap-2"><p class="text-xs font-semibold text-ink-2">' . e($o['label']) . '</p>' . $delta . '</div>'
-             . '<p class="mt-2 text-2xl font-extrabold tracking-tight text-ink tnum">' . $prefix . e($o['value']) . '</p>' . $sub . '</div>';
+             . '<p class="mt-2 text-xl sm:text-2xl font-extrabold leading-tight tracking-tight text-ink tnum [overflow-wrap:anywhere]">' . $prefix . e($o['value']) . '</p>' . $sub . '</div>';
     }
 }
 

@@ -43,7 +43,7 @@ ob_start(); ?>
 ]) ?>
 
 <!-- KPI tiles -->
-<div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-6">
+<div class="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-4 mb-6">
   <?php
   $cur  = CURRENCY_SYMBOL;
   $kpis = [
@@ -68,10 +68,10 @@ ob_start(); ?>
 <!-- Charts -->
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
   <?= ui_panel_open(['title' => 'Sales and expenses', 'eyebrow' => 'Last 30 days', 'class' => 'lg:col-span-2']) ?>
-  <canvas id="chartMain" height="120"></canvas>
+  <div class="relative h-64 sm:h-72"><canvas id="chartMain"></canvas></div>
   <?= ui_panel_close() ?>
   <?= ui_panel_open(['title' => 'Gross profit', 'eyebrow' => 'Last 30 days']) ?>
-  <canvas id="chartProfit" height="120"></canvas>
+  <div class="relative h-64 sm:h-72"><canvas id="chartProfit"></canvas></div>
   <?= ui_panel_close() ?>
 </div>
 
@@ -112,7 +112,23 @@ ob_start(); ?>
   const cProfit = (_c.getPropertyValue('--secondary') || '#4B45E0').trim();
   const cGrid = (_c.getPropertyValue('--border') || '#E4E7EF').trim();
   const cText = (_c.getPropertyValue('--text-3') || '#7A7F91').trim();
-  const money = v => '<?= CURRENCY_SYMBOL ?>' + v.toLocaleString();
+  const sym = <?= json_encode(html_entity_decode(CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?>;
+  const compact = new Intl.NumberFormat('en-NG', { notation: 'compact', maximumFractionDigits: 1 });
+  const money = v => (v < 0 ? '-' : '') + sym + compact.format(Math.abs(v));
+  const moneyFull = v => (v < 0 ? '-' : '') + sym + Math.abs(v).toLocaleString('en-NG', { maximumFractionDigits: 2 });
+  const common = {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { position: 'bottom', labels: { color: cText, boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: 'rectRounded' } },
+      tooltip: { callbacks: { label: c => ' ' + c.dataset.label + ': ' + moneyFull(c.parsed.y) } }
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { color: cText, maxRotation: 0, autoSkip: true, maxTicksLimit: 7 } },
+      y: { beginAtZero: true, grid: { color: cGrid }, ticks: { color: cText, callback: money, maxTicksLimit: 6 } }
+    }
+  };
 
   new Chart(document.getElementById('chartMain'), {
     type: 'bar',
@@ -132,39 +148,7 @@ ob_start(); ?>
         },
       ]
     },
-    options: {
-      responsive: true,
-      plugins: {
-        legend: {
-          position: 'bottom',
-          labels: {
-            color: cText,
-            boxWidth: 12,
-            usePointStyle: true
-          }
-        }
-      },
-      scales: {
-        x: {
-          grid: {
-            display: false
-          },
-          ticks: {
-            color: cText
-          }
-        },
-        y: {
-          beginAtZero: true,
-          grid: {
-            color: cGrid
-          },
-          ticks: {
-            color: cText,
-            callback: money
-          }
-        }
-      }
-    }
+    options: common
   });
 
   new Chart(document.getElementById('chartProfit'), {
@@ -181,39 +165,7 @@ ob_start(); ?>
         pointRadius: 0
       }]
     },
-    options: {
-      responsive: true,
-      plugins: {
-        legend: {
-          position: 'bottom',
-          labels: {
-            color: cText,
-            boxWidth: 12,
-            usePointStyle: true
-          }
-        }
-      },
-      scales: {
-        x: {
-          grid: {
-            display: false
-          },
-          ticks: {
-            color: cText
-          }
-        },
-        y: {
-          beginAtZero: true,
-          grid: {
-            color: cGrid
-          },
-          ticks: {
-            color: cText,
-            callback: money
-          }
-        }
-      }
-    }
+    options: common
   });
 </script>
 

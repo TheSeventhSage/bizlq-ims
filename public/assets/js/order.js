@@ -95,7 +95,6 @@
       num.addEventListener('change', function () { setCart(p.id, Math.max(1, parseFloat(num.value) || 1)); });
       num.addEventListener('focus', function () { num.select(); });
       q.appendChild(minus); q.appendChild(num); q.appendChild(plus); li.appendChild(q);
-      li.appendChild(el('span', 'o-row-total o-mono', naira(Math.round(p.price * l.q))));
       ul.appendChild(li);
     });
     ul.scrollTop = scrollToEnd ? ul.scrollHeight : top;

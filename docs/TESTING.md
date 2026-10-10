@@ -170,7 +170,7 @@ are the last known-green totals; re-run to confirm.
 
 | Gate | Phase | Proves (short) | Depends on | Ref |
 |---|---|---|---|---|
-| `integrity_scenarios.php` | 0.1 | Opening/closing deltas, void reversal, day-close + backdated guards, cycle count, append-only | Ledger | 16 |
+| `integrity_scenarios.php` | 0.1 | Opening/closing deltas, void reversal, day-close + backdated guards, cycle count, append-only | Ledger | 19 |
 | `tier_upgrade_scenarios.php` | 1 | Wizard is the only tier writer, lossless upgrade/downgrade/re-upgrade | Ledger | 27 |
 | `rbac_scenarios.php` | 2 | Owner protected, roles grant exactly their permissions, deactivated users blocked | Tier | 18 |
 | `billing_scenarios.php` | Pay | markPaid grants the right plan, Enterprise unlocks the wizard, idempotent | Tier | 16 |

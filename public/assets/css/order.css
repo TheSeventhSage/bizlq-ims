@@ -1263,7 +1263,7 @@ html {
 .o-picked-list li {
   display: grid;
   grid-template-columns: 2.3rem minmax(0, 1fr) auto;
-  grid-template-areas: "thumb info rm" "thumb qty total";
+  grid-template-areas: "thumb info rm" "thumb qty qty";
   align-items: center;
   column-gap: 0.65rem;
   row-gap: 0.2rem;
@@ -1273,8 +1273,8 @@ html {
 }
 @media (min-width: 48rem) {
   .o-picked-list li {
-    grid-template-columns: 2.3rem minmax(0, 1fr) auto 5.5rem 1.8rem;
-    grid-template-areas: "thumb info qty total rm";
+    grid-template-columns: 2.3rem minmax(0, 1fr) auto 1.8rem;
+    grid-template-areas: "thumb info qty rm";
     column-gap: 0.8rem;
   }
   .o-row-price {
@@ -1322,12 +1322,6 @@ html {
 .o-row-qty {
   grid-area: qty;
   justify-self: start;
-}
-.o-row-total {
-  grid-area: total;
-  justify-self: end;
-  font-weight: 800;
-  font-size: 0.92rem;
 }
 .o-row-rm {
   grid-area: rm;

@@ -101,6 +101,23 @@ $expC = null;
 foreach ($rowsC as $r) { if ((int)$r['product_id'] === $pC) { $expC = (float)$r['expected_qty']; } }
 check('expected = opening - sold + adjustments (23)', $expC !== null && abs($expC - 23) < 0.001, 'expected=' . var_export($expC, true));
 
+echo "\n=== Scenario C2: stock added before the day opened is not counted twice ===\n";
+// A product is created with 20 in stock, then the day opens and 20 is counted, then 13 are sold. Expected is 7.
+$pC2 = makeProduct($TENANT, 'C2-Frame', 10, 20, 0);
+InventoryModel::adjust($pC2, 20, 'Initial stock on product creation');
+Database::query("UPDATE stock_movements SET created_at = NOW() - INTERVAL 5 MINUTE WHERE product_id = ? AND tenant_id = ?", [$pC2, $TENANT]);
+OpeningStockModel::saveBulk($TODAY, [[
+    'product_id' => $pC2, 'quantity' => 20, 'suggested_qty' => 20,
+    'reason' => '', 'custom_note' => '', 'notes' => '',
+]]);
+SaleModel::create($TODAY, [['product_id' => $pC2, 'quantity' => 13, 'unit_price' => 20]]);
+$expC2 = null; foreach (ClosingStockModel::getForDate($TODAY, $TENANT) as $r) { if ((int)$r['product_id'] === $pC2) { $expC2 = (float)$r['expected_qty']; } }
+check('expected is 7 (20 opening - 13 sold), not 27', $expC2 !== null && abs($expC2 - 7) < 0.001, 'expected=' . var_export($expC2, true));
+check('expected equals what is actually on hand', abs($expC2 - onHand($TENANT, $pC2)) < 0.001, 'on-hand=' . onHand($TENANT, $pC2));
+InventoryModel::adjust($pC2, 5, 'delivery');
+$expC2b = null; foreach (ClosingStockModel::getForDate($TODAY, $TENANT) as $r) { if ((int)$r['product_id'] === $pC2) { $expC2b = (float)$r['expected_qty']; } }
+check('an adjustment made after opening still counts (12)', $expC2b !== null && abs($expC2b - 12) < 0.001, 'expected=' . var_export($expC2b, true));
+
 echo "\n=== Scenario D: void posts reversing entries, never deletes ledger (FR-RECON-08) ===\n";
 $pD = makeProduct($TENANT, 'D-Item', 40, 70, 0);
 OpeningStockModel::saveBulk($TODAY, [[

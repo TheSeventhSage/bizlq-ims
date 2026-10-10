@@ -102,7 +102,8 @@ class ClosingStockModel
                        FROM stock_movements sm
                        WHERE sm.product_id=p.id AND sm.tenant_id=p.tenant_id
                          AND sm.movement_type IN ('adjustment','cycle_count','purchase','return','reversal')
-                         AND DATE(sm.created_at)=?),
+                         AND DATE(sm.created_at)=?
+                         AND (o.created_at IS NULL OR sm.created_at >= o.created_at)),
                       0
                     ) AS expected_qty,
                     COALESCE(cs.physical_quantity, NULL) AS physical_quantity,
