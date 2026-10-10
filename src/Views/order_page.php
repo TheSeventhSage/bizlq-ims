@@ -176,7 +176,7 @@ $v = static fn(string $file): string => BASE_URL . '/assets/' . $file . '?v=' . 
     </aside>
   </div>
 
-  <script type="application/json" id="o-data"><?= json_encode([
+  <script type="application/json" id="o-data" nonce="<?= csp_nonce() ?>"><?= json_encode([
       'currency' => html_entity_decode(CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
       'initial'  => (object)array_map('floatval', array_filter($old['qty'], fn($q) => is_numeric($q) && (float)$q > 0)),
       'reopen'   => $reopen,
