@@ -57,8 +57,8 @@ $statusText = ['new' => 'Waiting for the shop to confirm', 'confirming' => 'Bein
 $fmt   = static fn(int $k): string => CURRENCY_SYMBOL . number_format($k / 100, $k % 100 ? 2 : 0);
 $qtyTx = static fn($v): string => rtrim(rtrim(number_format((float)$v, 2, '.', ''), '0'), '.');
 $initial = mb_strtoupper(mb_substr(trim($biz['business_name']), 0, 1)) ?: 'B';
-$tints = ['bg-primary-soft text-primary-strong', 'bg-secondary-soft text-secondary-strong', 'bg-info-bg text-info-fg', 'bg-warning-bg text-warning-fg', 'bg-success-bg text-success-fg'];
-$tint  = static fn(string $s): string => $tints[abs(crc32($s)) % 5];
+// Assets carry their file time as a version, so a browser never keeps showing an old script after an update.
+$assetV = static fn(string $file): int => (int)@filemtime(__DIR__ . '/assets/' . $file);
 $hasQty = array_filter($old['qty'], fn($v) => is_numeric($v) && (float)$v > 0) !== [];
 $reopen = $errors && $hasQty;
 

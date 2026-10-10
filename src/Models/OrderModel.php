@@ -73,7 +73,7 @@ class OrderModel
     public static function catalogue(int $tenantId): array
     {
         return Database::fetchAll(
-            "SELECT p.id, p.name, p.unit, p.image_path, p.selling_price AS price_kobo, COALESCE(i.quantity,0) AS quantity,
+            "SELECT p.id, p.name, p.unit, p.image_path, p.description, p.selling_price AS price_kobo, COALESCE(i.quantity,0) AS quantity,
                     COALESCE(c.name, 'Other') AS category
                FROM products p
                LEFT JOIN categories c ON c.id = p.category_id

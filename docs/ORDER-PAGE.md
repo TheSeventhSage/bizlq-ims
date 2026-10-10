@@ -17,6 +17,19 @@ references, Monnify and Moniepoint, webhooks, reconciliation, stock reservations
 Off by default (`tenants.orders_enabled = 0`). While off, the address is a plain 404. A business whose plan has lapsed shows "Not taking orders right now".
 Works for SMB and Enterprise alike; it does not need the Customers app.
 
+## The flow
+
+Two steps, one visible at a time on a phone (progress shown at the top); on a desktop the same steps sit in the left column with the order summary
+always visible in the right column. The step list is data-driven (`data-step` sections), so a payment step becomes step 3 without reshaping the page.
+
+1. **Items.** A product picker (a bottom sheet with search on a phone, a dropdown on a desktop) keeps the page short however many products there are.
+   Choosing one shows a preview (photo, price, description, stock hint) and a quantity control; **Add to order** puts it in the order (the button lives in
+   the bottom bar on a phone). The order summary (a sheet from the bar on a phone) lets the customer change quantities or remove items.
+2. **Your details.** Name, phone, optional note, and the notice that nothing is paid. **Send my order** sends it.
+
+Without JavaScript the page falls back to a plain form (number boxes, then the details). Remembering a returning customer, so repeat orders skip the
+details step, is a separate feature that is not built yet.
+
 ## What the customer sees and cannot do
 
 - Only products that are in stock, with name, unit and selling price. Never cost price, never the exact stock, never another business's items.
