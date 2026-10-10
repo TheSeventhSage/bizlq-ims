@@ -43,6 +43,7 @@ case named in "Verify with".
 - Actual (by reading): any signed-in user of the business can void sales, change prices, delete products, adjust stock, add expenses and read profit by posting the form directly. The menu hides links, the server does not refuse.
 - Evidence: page-by-page grep of `Permission::require` (2026-10-10).
 - Verify with: RBA-01, RBA-02, RBA-03.   Status: Recorded
+- Run 1: reproduced by RBA-01a, RBA-02a, RBA-02b, RBA-02c, RBA-02d, RBA-02e, RBA-02f, RBA-02g, RBA-02h, RBA-03; passed RBA-02g.
 
 ### RV-02  Day-close "expected" double-counted stock added before opening (code fixed, data still wrong)
 - Severity: **S1**   Module: DAY, STK   Profiles: all daily-mode businesses
@@ -50,6 +51,7 @@ case named in "Verify with".
 - Where: `ClosingStockModel::getForDate`. Fixed in commits 1e57b02 and 29584d6 (expected now comes from the ledger).
 - Still open: the close of 2026-10-08 for McRelish (tenant 923) **Toyota Chasis** saved expected 30 instead of 10, and posted a phantom +20 to stock (on-hand 18, should be about 0 or below). Three demo-business closing rows (tenant 445, 2026-08-01) are also inflated. The 2026-10-09 sale #1394 had no Customer sync pointer (cause unknown).
 - Verify with: DAY-02, STK-05, INT-06.   Status: Recorded (code fixed, data correction pending a physical count)
+- Run 1: passed DAY-02.
 
 ### RV-03  Quantities computed to 4 decimals but stored with 2
 - Severity: **S2**   Module: UOM, STK   Profiles: P5, P4
@@ -57,6 +59,7 @@ case named in "Verify with".
 - Expected: selling 1 g of a product kept in kg takes 0.001 kg off stock.
 - Actual (by reading): 0.001 is stored as 0.00, so stock does not move while money is recorded; repeated small sales drift.
 - Verify with: UOM-02, UOM-04.   Status: Recorded
+- Run 1: reproduced by UOM-02a, UOM-02b.
 
 ### RV-04  No payment method: every non-credit sale counts as cash
 - Severity: **S1 for P2 to P4, S2 for P1**   Module: SAL, CSH
@@ -64,12 +67,14 @@ case named in "Verify with".
 - Expected: record cash, POS card, bank transfer, USSD, and split payments; cash-up expects only real cash. Most in-person payments in Nigeria go through POS and transfers.
 - Actual (by reading): a shop taking N30,000 by POS and N20,000 by transfer is told to expect N50,000 more cash than it holds.
 - Verify with: SAL-07, CSH-01.   Status: Recorded
+- Run 1: reproduced by CSH-01, SAL-07.
 
 ### RV-05  Cash-up ignores the opening float and cash expenses paid from the drawer
 - Severity: **S2**   Module: CSH, EXP
 - Where: `CashUpModel::expectedCash` = cash sales + cash receipts - cash refunds.
 - Expected: + opening float - cash paid out (expenses, supplier cash payments).
 - Verify with: CSH-01.   Status: Recorded
+- Run 1: reproduced by CSH-01.
 
 ### RV-06  P&L and dashboard ignore returns; the VAT report does not
 - Severity: **S1**   Module: FIN, RET
@@ -77,12 +82,14 @@ case named in "Verify with".
 - Expected: revenue, COGS and profit reduced by returns; P&L equal to the ledger.
 - Actual (by reading): profit is overstated by every return; P&L and VAT report disagree.
 - Verify with: FIN-02, FIN-03.   Status: Recorded
+- Run 1: reproduced by FIN-02, FIN-03, FIN-03b.
 
 ### RV-07  Prices are always tax-exclusive; VAT is added at the till
 - Severity: **S2**   Module: SAL, TAX   Profiles: VAT-registered P2 to P4
 - Where: `SaleModel::create` computes tax on top of the entered price; there is no VAT-inclusive price option.
 - Expected: shops display the price the customer pays (FCCPC: shelf price must match the till). A VAT-inclusive mode is needed.
 - Verify with: SAL-05.   Status: Recorded (Decision needed)
+- Run 1: reproduced by SAL-05.
 
 ### RV-08  A payment can extend the plan twice
 - Severity: **S2**   Module: PLN
@@ -90,18 +97,21 @@ case named in "Verify with".
 - Expected: one year added once.
 - Actual (by reading): both can pass the "still pending" check and each add a year.
 - Verify with: PLN-03.   Status: Recorded
+- Run 1: reproduced by PLN-03.
 
 ### RV-09  Paid amount and currency are not checked
 - Severity: **S2**   Module: PLN
 - Where: `public/webhooks/paystack.php`, `public/payments/callback.php`, `PaymentModel::markPaid` grant the plan on `charge.success` / verify status without comparing `data.amount` and `data.currency` to the stored payment.
 - Expected: grant only when amount and currency match (Paystack's own guidance).
 - Verify with: PLN-04.   Status: Recorded
+- Run 1: reproduced by PLN-04.
 
 ### RV-10  Paystack calls have no timeout
 - Severity: **S3**   Module: PLN
 - Where: `Paystack::request` sets no `CURLOPT_TIMEOUT` / `CURLOPT_CONNECTTIMEOUT`.
 - Expected: a slow gateway cannot hang the payment page.
 - Verify with: PLN-05.   Status: Recorded
+- Run 1: reproduced by PLN-05.
 
 ### RV-11  The business day ends at midnight
 - Severity: **S2**   Module: DAY   Profiles: P8
@@ -109,41 +119,48 @@ case named in "Verify with".
 - Expected: a day opened at 18:00 can trade past midnight (bars, lounges, 24-hour pharmacies).
 - Actual (by reading): at 00:00 the open day no longer counts and sales are refused until a new day is opened.
 - Verify with: DAY-05.   Status: Recorded (Decision needed)
+- Run 1: reproduced by DAY-05.
 
 ### RV-12  No control on price changes and discounts at the till
 - Severity: **S2**   Module: SAL, RBA
 - Where: `sales.php` accepts any `unit_price` and line discount from the form; `SaleModel::create` caps a discount at the line, nothing more. No permission, limit, approval, or audit flag; selling below cost or at N0 is silent.
 - Expected: price override and discounts above a limit need a permission or approval, and are flagged in the audit log.
 - Verify with: SAL-06, CAT-02.   Status: Recorded (Decision needed)
+- Run 1: reproduced by SAL-06a, SAL-06b.
 
 ### RV-13  Customer credit limit is never enforced
 - Severity: **S2**   Module: CUS   Profiles: P4
 - Where: `customers.credit_limit` is stored; `SaleModel::create` and `InvoiceModel::createForSale` do not check it.
 - Verify with: CUS-01.   Status: Recorded
+- Run 1: reproduced by CUS-01.
 
 ### RV-14  Every return goes back into sellable stock
 - Severity: **S2**   Module: RET, STK
 - Where: `ReturnModel::create` always posts a `return` movement into stock.
 - Expected: choose "back to stock" or "damaged / write off".
 - Verify with: RET-02.   Status: Recorded
+- Run 1: reproduced by RET-02.
 
 ### RV-15  SMB has no refund path after the day
 - Severity: **S2**   Module: RET   Profiles: P1
 - Where: returns are an Enterprise feature; SMB has same-day void only.
 - Expected: a small shop can record a refund on a later day so money and stock stay right.
 - Verify with: RET-03.   Status: Recorded (Decision needed)
+- Run 1: reproduced by RET-03.
 
 ### RV-16  Partial returns may not add up to the original line
 - Severity: **S3**   Module: RET
 - Where: `ReturnModel::create` pro-rates net per return (`Money::ratio`) and recomputes tax per return instead of pro-rating the original tax.
 - Expected: three returns of one third refund exactly the original line and its tax.
 - Verify with: RET-01.   Status: Recorded
+- Run 1: reproduced by RET-01.
 
 ### RV-17  SMB cost of goods follows the latest cost price
 - Severity: **S2**   Module: CAT, FIN   Profiles: P1
 - Where: SMB COGS uses `products.cost_price` at the time of sale; editing the cost price revalues all stock on hand.
 - Expected: a stated costing method (weighted average or FIFO) for stock bought at different prices.
 - Verify with: CAT-03.   Status: Recorded (Decision needed)
+- Run 1: reproduced by CAT-03.
 
 ### RV-18  Database time zone is not set by the app
 - Severity: **S2**   Module: OPS, DAY, FIN
@@ -151,65 +168,128 @@ case named in "Verify with".
 - Expected: identical dates on a server whose MySQL runs in UTC.
 - Actual (by reading): between 00:00 and 01:00 Lagos time the two disagree (day-close expected, trends, Stock Changes date filters).
 - Verify with: OPS-04.   Status: Recorded
+- Run 1: reproduced by OPS-04.
 
 ### RV-19  After the trial or plan ends, the owner cannot reach their own data
 - Severity: **S2**   Module: PLN   (NDPA access and portability)
 - Where: `Auth::require` hard paywall allows only the payment pages.
 - Expected: read-only access or an export of the business's own records.
 - Verify with: PLN-06.   Status: Recorded (Decision needed)
+- Run 1: reproduced by PLN-06.
 
 ### RV-20  Sign-in, forgot-password and reset forms have no CSRF token
 - Severity: **S3**   Module: ACC
 - Where: `public/login.php`, `forgot_password.php`, `reset_password.php`, `superadmin/login.php`.
 - Verify with: ACC-07.   Status: Recorded
+- Run 1: reproduced by ACC-07.
 
 ### RV-21  Customer sync acknowledgement writes links by id without the business
 - Severity: **S3**   Module: INT
 - Where: `FeedModel` (around line 270) updates `sales.crm_customer_id` / `customers.crm_customer_id` by id only. The call is signed and comes from the trusted CRM.
 - Expected: scope by tenant as defence in depth.
 - Verify with: INT-05.   Status: Recorded
+- Run 1: reproduced by INT-05.
 
 ### RV-22  Legacy stock drift on demo and seed businesses
 - Severity: **S3**   Module: STK, OPS
 - Where: 12 products on tenants 1, 445 and 878 have on-hand different from the sum of movements; old `opening` / `closing` movement types hold snapshots, not changes; 12 ledger rows show negative balance after.
 - Expected: real businesses start clean; legacy rows explained or migrated.
 - Verify with: STK-05.   Status: Recorded
+- Run 1: reproduced by STK-05, STK-05b.
 
 ### RV-23  Day close pre-fills the physical count with the expected count
 - Severity: **S2**   Module: DAY, UI
 - Where: `closing_stock.php` pre-fills each physical count with expected. Saving without counting records zero variance; with a wrong expected (RV-02) it wrote phantom stock.
 - Expected: the count is typed, or the screen makes untouched rows obvious.
 - Verify with: DAY-04.   Status: Recorded (Decision needed)
+- Run 1: reproduced by DAY-04.
 
 ### RV-24  Order page does not hold stock
 - Severity: **S3** (by design, D5 deferred)   Module: ORD
 - Where: `OrderModel`. A customer can be told an item is available and the confirm later fails. The request price is honoured at confirm even if the price changed (intended).
 - Verify with: ORD-03.   Status: Recorded
+- Run 1: not executed (needs a case outside this run).
 
 ### RV-25  A closed day can be reopened from the opening screen
 - Severity: **S3**   Module: DAY
 - Where: `opening_stock.php` calls `BusinessDayModel::openDay()`, whose upsert sets a closed day back to open. Combined with RV-01, any user can do it.
 - Verify with: DAY-06.   Status: Recorded
+- Run 1: reproduced by DAY-06.
 
 ### RV-26  Upgrading to Enterprise switches the business to continuous mode
 - Severity: **S3**   Module: DAY, Tier
 - Where: `UpgradeModel` commit sets `operating_mode = 'continuous'`, so daily open and close stop.
 - Expected: the owner chooses, or is told clearly.
 - Verify with: DAY-09.   Status: Recorded (Decision needed)
+- Run 1: not executed (needs a case outside this run).
 
 ### RV-27  No e-invoicing with the NRS
 - Severity: **S2 for businesses over the threshold**   Module: TAX, CUS
 - Where: invoices are printable PDFs only. Large taxpayers have had to use NRS e-invoicing (Merchant Buyer Solution) since 31 July 2026; medium businesses are being onboarded.
 - Verify with: TAX-05.   Status: Recorded (Decision needed)
+- Run 1: not executed (needs a case outside this run).
 
 ### RV-28  VAT cannot tell zero-rated from exempt, and input tax covers stock purchases only
 - Severity: **S2**   Module: TAX   Profiles: VAT-registered businesses
 - Where: tax classes are a rate only; `TaxModel` input tax = tax on goods received (GRN). The Nigeria Tax Act 2025 lets input VAT on services and fixed assets be recovered, and treats zero-rated (recoverable) and exempt (not recoverable) differently.
 - Expected: zero-rated and exempt classes; input VAT on expenses and assets where allowed.
 - Verify with: TAX-02, TAX-03.   Status: Recorded
+- Run 1: not executed (needs a case outside this run).
 
 ---
 
 ## Test-run findings
 
-_None yet. Entries start at F-001 for the IMS and CRM-001 for the Customers app._
+### Run 1, 2026-10-10 (baseline execution of the plan)
+
+Recorded as found, nothing fixed. Each row is one failed case; "Links" points to the pre-test finding it reproduces.
+Status of every row: **Recorded**. Inspection comes next.
+
+| ID | Case | What happened | Links | Sev. (prov.) |
+|---|---|---|---|---|
+| F-001 | RBA-02a a Cashier cannot void a sale (no sales.void) | sale status after cashier post: cancelled | RV-01 | S1 |
+| F-002 | RBA-02b a Cashier cannot change a selling price (no products.manage) | price after cashier post: 100 kobo | RV-01 | S1 |
+| F-003 | RBA-02c a Cashier cannot delete a product | failed | RV-01 | S1 |
+| F-004 | RBA-02d a Cashier cannot adjust stock (no inventory.manage) | on hand 100 -> 50 | RV-01 | S1 |
+| F-005 | RBA-02e a Cashier cannot record an expense (no expenses.manage) | expenses now 2 | RV-01 | S1 |
+| F-006 | RBA-02f a Cashier cannot create a category | categories now 6 | RV-01 | S1 |
+| F-007 | RBA-02g a Cashier cannot open financial.php (no financials.view) | status 200, financial content shown | RV-01 | S1 |
+| F-008 | RBA-02g a Cashier cannot open analytics.php (no financials.view) | status 200, financial content shown | RV-01 | S1 |
+| F-009 | RBA-02g a Cashier cannot open product_lifecycle.php (no financials.view) | status 200, financial content shown | RV-01 | S1 |
+| F-010 | RBA-03 a Cashier dashboard shows no profit figures | status 200 | RV-01 | S1 |
+| F-011 | RBA-01a an Accountant cannot record a sale (no sales.record) | sales now 4 | RV-01 | S1 |
+| F-012 | RBA-02h refused attempts appear in the audit log | 0 denial(s) logged | RV-01 | S1 |
+| F-013 | ACC-07 /login.php form carries a CSRF token | failed | RV-20 | S3 |
+| F-014 | ACC-07 /forgot_password.php form carries a CSRF token | failed | RV-20 | S3 |
+| F-015 | SAL-05 a VAT-inclusive price option exists (shelf N1,075 = till N1,075) | no setting for VAT-inclusive prices; VAT is always added on top | RV-07 | S2 |
+| F-016 | SAL-06a selling far below cost (N0.01 against cost N100) needs approval or a warning | sale #1767 recorded silently at 1 kobo | RV-12 | S2 |
+| F-017 | SAL-06b a 100% line discount needs a permission or approval | recorded with revenue 0 | RV-12 | S2 |
+| F-018 | SAL-07 a sale records how it was paid (cash, POS, transfer) | payment_method is NULL; the sale form has no payment method | RV-04 | S1 |
+| F-019 | CSH-01 expected cash = float N10,000 + cash N50,000 - refund N2,000 - drawer expense N5,000 = N53,000 | system expects N98,000.00 | RV-04, RV-05 | S1 |
+| F-020 | FIN-02 P&L revenue is reduced by the N2,000 return (N98,000) | P&L revenue N100,000.00 | RV-06 | S1 |
+| F-021 | FIN-03 P&L revenue equals the financial ledger | P&L 10000000 vs ledger 9800000 | RV-06 | S1 |
+| F-022 | FIN-03b P&L and VAT report agree on net sales | VAT report net 9800000 vs P&L 10000000 | RV-06 | S1 |
+| F-023 | CUS-01 a credit sale of N5,000 over a N1,000 credit limit is refused or needs approval | credit sale recorded, invoice #303 | RV-13 | S2 |
+| F-024 | RET-01 three returns of one item refund exactly the line (60 kobo) and its tax (5 kobo) | refunded net 60, tax 6 | RV-16 | S3 |
+| F-025 | RET-02 a damaged return can be written off instead of going back on the shelf | no option; on hand went back to 10 | RV-14 | S2 |
+| F-026 | UOM-02a selling 1 g of rice kept in kg leaves 9.999 kg | on hand 10 kg | RV-03 | S2 |
+| F-027 | UOM-02b selling 250 g more leaves 9.749 kg | on hand 9.75 kg | RV-03 | S2 |
+| F-028 | DAY-05 a day opened at 18:00 yesterday still allows sales after midnight | sales allowed: false | RV-11 | S2 |
+| F-029 | DAY-06 reopening a closed day is controlled and recorded | closed=true, reopened=true, day audit entries=0 | RV-25 | S3 |
+| F-030 | PLN-03 one payment extends the plan once, even when webhook and callback race (15 trials) | 12 of 15 trials gave two years | RV-08 | S2 |
+| F-031 | PLN-04 a charge of N1.00 against a N550,000 payment does not grant Pro | plan is now pro | RV-09 | S2 |
+| F-032 | PLN-05 calls to Paystack have a connect and total timeout | no CURLOPT_TIMEOUT / CURLOPT_CONNECTTIMEOUT in Paystack::request | RV-10 | S3 |
+| F-033 | PLN-06 after expiry the owner can still read or export their own records | export 302 http://ims.bizlq.test/upgrade.php; products 302 http://ims.bizlq.test/upgrade.php | RV-19 | S2 |
+| F-034 | CAT-03 stock bought at N300 keeps its cost after the cost price is raised to N800 | COGS of the next sale is N800.00 | RV-17 | S2 |
+| F-035 | RET-03 a small shop can record a refund on a later day | returns page: status 302 to http://ims.bizlq.test/index.php | RV-15 | S2 |
+| F-036 | DAY-04 the day-close count is typed by the person counting, not pre-filled | physical count arrives pre-filled: name="physical_qty[1751]" step="0.01" min="0" required                      value="6.00"                      class="variance-input w-28 px-2 py-1 border border-slate-300 rounded text-sm text-right"                      data-expected="6.00"> | RV-23 | S2 |
+| F-037 | OPS-04 the app pins the database to Lagos time, so dates agree on a UTC server | Database.php sets no time_zone; with a server clock of +13:00 the database says 2026-10-11 while the app says 2026-10-10 | RV-18 | S2 |
+| F-038 | STK-05 no business has stock that differs from its ledger | #1 Default Business: 5 product(s); #878 E2E Stores: 3 product(s) | RV-22 | S3 |
+| F-039 | STK-05b no ledger row shows a negative balance | 12 row(s) | RV-22 | S3 |
+| F-040 | INT-05 an acknowledgement cannot link a sale of a business that has Customer sync off | crm_customer_id is now 999999 | RV-21 | S3 |
+
+New issues not already in the pre-test review: **none**. Two refinements of existing ones:
+- RV-01 also lets an **Accountant record sales** (F-011), and refused attempts never reach the audit log because no check runs.
+- RV-16 is worse than a kobo of rounding: three one-item returns refunded **6 kobo of VAT on 5 kobo charged**, so refunds can exceed the tax collected.
+
+Not reproduced: the 2026-10-09 missing Customer sync pointer (INT-06 passed). RV-02 code fix holds (DAY-02 passed).
