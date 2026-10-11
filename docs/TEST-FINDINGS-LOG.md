@@ -336,4 +336,15 @@ New issues not already in the pre-test review: **none**. Two refinements of exis
 | F-041 | OPS-03 scheduler against shared data | The CRM pull scheduled every 3 minutes reads the same dev IMS database the test suites write to. During the 2026-10-10 runs it pulled and acknowledged test businesses' sales (IMS cursor moved to 206 at 15:38), which the suites then deleted. The IMS feed is now empty (0 rows, next id 213), so the CRM recorded head 0 with cursor 206 (CRM-006). | CRM-006 | S2 |
 | F-042 | Test isolation | Test runs removed feed rows of a real business: McRelish (#923) pointers 139 and 140 no longer exist. The integration gate's purge and watermark checks act on the whole feed, not only on its own test businesses. Live data must never be touched by a test. | INT, RV-22 | S2 |
 
+### Found while mapping the code for the revamp plan (2026-10-11)
+
+| ID | Case | What happened | Links | Sev. (prov.) |
+|---|---|---|---|---|
+| F-043 | RBA (code review) | `upgrade_enterprise.php` has no owner or permission check: any signed-in user of an eligible business, a Cashier included, can commit the Enterprise upgrade or downgrade an Enterprise business. | RV-01 | S1 |
+| F-044 | RBA (code review) | `upgrade.php` and `payments/initiate.php` let any user start a plan payment; expected: Owner or `settings.manage`. | RV-01 | S2 |
+| F-045 | RBA (code review) | `customer_lookup.php` checks sign-in only (deliberately skips the paywall); it has no `sales.record` or `crm.view` check, so any user can look up customers by phone. | RV-01 | S3 |
+| F-046 | API (code review) | `api/v1.php` records the request in the audit log but does not check the token's scopes per resource. | API-01 | S2 |
+| F-047 | RBA (code review) | `Permission::require()` sets 403 then redirects, so the response is a 302; clients and tests never see the refusal status. | RV-01 | S3 |
+| F-048 | ACC (code review) | `CSRF::verify()` reads `$_POST['csrf_token']` without a string check; posting `csrf_token[]=x` makes `hash_equals` throw a TypeError (500) instead of a clean refusal. The core `Csrf` already has the guard. | RV-20 | S3 |
+
 Not reproduced: the 2026-10-09 missing Customer sync pointer (INT-06 passed). RV-02 code fix holds (DAY-02 passed).
