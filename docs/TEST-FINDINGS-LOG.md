@@ -28,6 +28,34 @@ Decision needed, Fixed, Verified.
 - Decision / fix (after inspection): ...
 ```
 
+## Owner decisions (2026-10-11)
+
+**Every variable rule becomes a business setting.** The admin of the main business (the tenant Owner) sets them on a new
+**Settings** page. Defaults keep today's behaviour unless the decision says otherwise. Settings that follow from the decisions:
+
+| Setting | Default | Resolves |
+|---|---|---|
+| Prices include VAT (for service providers) | off | RV-07 |
+| Business day: on / off; a day stays open past midnight until closed | on (daily) | RV-11, RV-25 |
+| Price override and discount: who may, and up to what limit (permissions in the one RBAC) | Owner and Manager; limit set by the Owner | RV-12 |
+| Refunds on a later day for small shops | on | RV-15 |
+| Costing: product cost price (simple) or FIFO / weighted average | product cost price | RV-17 |
+| Day-close counts: optional, blank means "not counted" | optional | RV-23 |
+| Mode after upgrading to Enterprise: daily or continuous | asked at upgrade | RV-26 |
+| Enforce customer credit limits | on | RV-13 |
+| Damaged returns: back to stock or written off, chosen per return | ask | RV-14 |
+| Payment methods taken (cash, POS, transfer, USSD) and opening float | cash, POS, transfer | RV-04, RV-05 |
+
+Items with no decision needed (plain defects to fix): RV-01, RV-03, RV-04, RV-05, RV-06, RV-08, RV-09, RV-10, RV-13, RV-14,
+RV-16, RV-18, RV-20, RV-21, RV-22, RV-24, RV-25, RV-28. Upcoming feature: RV-27.
+
+**How tightly day mode is tied to the app (owner's question on RV-11).** Loosely. The day is a gate, not part of stock or
+money: it is checked in three places through `ReconPolicy::salesAllowed()` (new sale, return, order confirm) and once through
+`ReconPolicy::isLocked()` (void), plus the open and close pages, a menu entry and a reminder banner. Stock and every figure come
+from the ledger, not from the day. Continuous mode already turns the gate off for Enterprise. So switching day mode off for any
+business is a small change: offer the existing continuous mode as a setting to everyone, and hide the day pages and banner when
+it is off. Opening and closing counts then become ordinary cycle counts.
+
 ---
 
 ## Pre-test review (code review, 2026-10-10)
@@ -88,8 +116,9 @@ case named in "Verify with".
 - Severity: **S2**   Module: SAL, TAX   Profiles: VAT-registered P2 to P4
 - Where: `SaleModel::create` computes tax on top of the entered price; there is no VAT-inclusive price option.
 - Expected: shops display the price the customer pays (FCCPC: shelf price must match the till). A VAT-inclusive mode is needed.
-- Verify with: SAL-05.   Status: Recorded (Decision needed)
+- Verify with: SAL-05.   Status: Decision made
 - Run 1: reproduced by SAL-05.
+- Decision (owner, 2026-10-11): Add a VAT-inclusive price mode as a business setting, off by default. In Nigeria it is used by service providers only; product sellers keep VAT added on top.
 
 ### RV-08  A payment can extend the plan twice
 - Severity: **S2**   Module: PLN
@@ -118,15 +147,17 @@ case named in "Verify with".
 - Where: `BusinessDayModel::today()` and `isOpen()` use the calendar date; `SaleModel::create` refuses any date other than today.
 - Expected: a day opened at 18:00 can trade past midnight (bars, lounges, 24-hour pharmacies).
 - Actual (by reading): at 00:00 the open day no longer counts and sales are refused until a new day is opened.
-- Verify with: DAY-05.   Status: Recorded (Decision needed)
+- Verify with: DAY-05.   Status: Decision made
 - Run 1: reproduced by DAY-05.
+- Decision (owner, 2026-10-11): Go with the expected: an open day keeps trading past midnight until it is closed. Day mode is to be a setting that can be switched off on its own later (see the coupling note in "Owner decisions").
 
 ### RV-12  No control on price changes and discounts at the till
 - Severity: **S2**   Module: SAL, RBA
 - Where: `sales.php` accepts any `unit_price` and line discount from the form; `SaleModel::create` caps a discount at the line, nothing more. No permission, limit, approval, or audit flag; selling below cost or at N0 is silent.
 - Expected: price override and discounts above a limit need a permission or approval, and are flagged in the audit log.
-- Verify with: SAL-06, CAT-02.   Status: Recorded (Decision needed)
+- Verify with: SAL-06, CAT-02.   Status: Decision made
 - Run 1: reproduced by SAL-06a, SAL-06b.
+- Decision (owner, 2026-10-11): Go with the expected, through one central control: price override and discounts are permissions (with limits) in the single RBAC that every feature uses, not rules built into each feature.
 
 ### RV-13  Customer credit limit is never enforced
 - Severity: **S2**   Module: CUS   Profiles: P4
@@ -145,8 +176,9 @@ case named in "Verify with".
 - Severity: **S2**   Module: RET   Profiles: P1
 - Where: returns are an Enterprise feature; SMB has same-day void only.
 - Expected: a small shop can record a refund on a later day so money and stock stay right.
-- Verify with: RET-03.   Status: Recorded (Decision needed)
+- Verify with: RET-03.   Status: Decision made
 - Run 1: reproduced by RET-03.
+- Decision (owner, 2026-10-11): Go with the expected: a small shop can record a refund on a later day.
 
 ### RV-16  Partial returns may not add up to the original line
 - Severity: **S3**   Module: RET
@@ -159,8 +191,9 @@ case named in "Verify with".
 - Severity: **S2**   Module: CAT, FIN   Profiles: P1
 - Where: SMB COGS uses `products.cost_price` at the time of sale; editing the cost price revalues all stock on hand.
 - Expected: a stated costing method (weighted average or FIFO) for stock bought at different prices.
-- Verify with: CAT-03.   Status: Recorded (Decision needed)
+- Verify with: CAT-03.   Status: Decision made
 - Run 1: reproduced by CAT-03.
+- Decision (owner, 2026-10-11): Cost stays simple by default: the cost price entered on the product is used, and editing it updates that one figure. Add an optional costing method (FIFO or weighted average) that a business can switch on in settings. (The owner answered this under "RV-16"; RV-16 itself is the return-rounding bug and needs no decision.)
 
 ### RV-18  Database time zone is not set by the app
 - Severity: **S2**   Module: OPS, DAY, FIN
@@ -174,8 +207,9 @@ case named in "Verify with".
 - Severity: **S2**   Module: PLN   (NDPA access and portability)
 - Where: `Auth::require` hard paywall allows only the payment pages.
 - Expected: read-only access or an export of the business's own records.
-- Verify with: PLN-06.   Status: Recorded (Decision needed)
+- Verify with: PLN-06.   Status: Decision made
 - Run 1: reproduced by PLN-06.
+- Decision (owner, 2026-10-11): Go with the expected: after a plan ends the owner keeps read-only access and can export their own records.
 
 ### RV-20  Sign-in, forgot-password and reset forms have no CSRF token
 - Severity: **S3**   Module: ACC
@@ -201,8 +235,9 @@ case named in "Verify with".
 - Severity: **S2**   Module: DAY, UI
 - Where: `closing_stock.php` pre-fills each physical count with expected. Saving without counting records zero variance; with a wrong expected (RV-02) it wrote phantom stock.
 - Expected: the count is typed, or the screen makes untouched rows obvious.
-- Verify with: DAY-04.   Status: Recorded (Decision needed)
+- Verify with: DAY-04.   Status: Decision made
 - Run 1: reproduced by DAY-04.
+- Decision (owner, 2026-10-11): Go with the expected, and make every count optional: the physical count is not pre-filled and is not required; a product left blank is recorded as "not counted" with no variance.
 
 ### RV-24  Order page does not hold stock
 - Severity: **S3** (by design, D5 deferred)   Module: ORD
@@ -220,14 +255,16 @@ case named in "Verify with".
 - Severity: **S3**   Module: DAY, Tier
 - Where: `UpgradeModel` commit sets `operating_mode = 'continuous'`, so daily open and close stop.
 - Expected: the owner chooses, or is told clearly.
-- Verify with: DAY-09.   Status: Recorded (Decision needed)
+- Verify with: DAY-09.   Status: Decision made
 - Run 1: not executed (needs a case outside this run).
+- Decision (owner, 2026-10-11): Go with the expected: at upgrade the owner chooses daily or continuous mode, and is told what changes.
 
 ### RV-27  No e-invoicing with the NRS
 - Severity: **S2 for businesses over the threshold**   Module: TAX, CUS
 - Where: invoices are printable PDFs only. Large taxpayers have had to use NRS e-invoicing (Merchant Buyer Solution) since 31 July 2026; medium businesses are being onboarded.
-- Verify with: TAX-05.   Status: Recorded (Decision needed)
+- Verify with: TAX-05.   Status: Decision made
 - Run 1: not executed (needs a case outside this run).
+- Decision (owner, 2026-10-11): Upcoming feature; not part of this release.
 
 ### RV-28  VAT cannot tell zero-rated from exempt, and input tax covers stock purchases only
 - Severity: **S2**   Module: TAX   Profiles: VAT-registered businesses
