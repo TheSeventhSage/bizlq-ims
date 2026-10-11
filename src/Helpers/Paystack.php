@@ -27,6 +27,7 @@ class Paystack
 
     private static function request(string $method, string $path, array $body = []): array
     {
+        if (defined('IMS_TESTING')) throw new RuntimeException('Paystack is not reachable from tests.');
         $ch = curl_init(self::BASE . $path);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,

@@ -1,5 +1,5 @@
 # Runs every gate suite on a fresh MariaDB on each push and pull request.
-# The suites build and remove their own disposable tenants; this database is throwaway.
+# run_all.php rebuilds the test database from the migrations on every run.
 name: gates
 
 on:
@@ -14,7 +14,7 @@ jobs:
         image: mariadb:10.11
         env:
           MARIADB_ROOT_PASSWORD: ci_password
-          MARIADB_DATABASE: ims_ci
+          MARIADB_DATABASE: ims_test
         ports:
           - 3306:3306
         options: >-
@@ -31,32 +31,16 @@ jobs:
           extensions: pdo_mysql, mbstring, curl, openssl
           coverage: none
 
-      - name: Write test config
+      - name: Write config
         run: |
-          sed -e "s/define('DB_HOST', 'localhost')/define('DB_HOST', '127.0.0.1')/" \
-              -e "s/define('DB_NAME', 'ims_db')/define('DB_NAME', 'ims_ci')/" \
-              -e "s/define('DB_PASS', '')/define('DB_PASS', 'ci_password')/" \
-              config/config.example.php > config/config.php
-          grep -E "DB_(HOST|NAME|PASS)" config/config.php
+          sed -e "s/define('DB_HOST', 'localhost')/define('DB_HOST', '127.0.0.1')/" -e "s/define('DB_PASS', '')/define('DB_PASS', 'ci_password')/" config/config.example.php > config/config.php
+          grep -E "DB_(HOST|PASS)" config/config.php
 
-      - name: Migrate
-        run: php database/migrate.php
-
+      # Rebuilds ims_test from the migrations, then runs every gate with the integration off and on.
       - name: Gate suites
-        run: |
-          for f in integrity tier_upgrade rbac billing purchasing location customer returns_tax uom_batch cashup platform reliability money csp twofactor core integration integration_off sso lookup order movements; do
-            echo "=== $f ==="
-            php database/tests/${f}_scenarios.php || { echo "FAILED: $f"; exit 1; }
-          done
-
-      # The same suites again with the customer-sync integration switched ON for the environment (every business
-      # still has its own switch off), to prove that turning it on changes nothing for a business that has not opted in.
-      - name: Gate suites with the integration on
-        run: |
-          for f in integrity tier_upgrade rbac billing purchasing location customer returns_tax uom_batch cashup platform reliability money csp twofactor core; do
-            echo "=== $f (integration on) ==="
-            IMS_TEST_INTEGRATION=1 php -d auto_prepend_file=database/tests/_integration_prepend.php database/tests/${f}_scenarios.php || { echo "FAILED: $f (integration on)"; exit 1; }
-          done
+        env:
+          IMS_TEST_DB: ims_test
+        run: php database/tests/run_all.php
 
   css:
     runs-on: ubuntu-latest

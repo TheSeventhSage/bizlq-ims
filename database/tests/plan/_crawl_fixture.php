@@ -1,7 +1,7 @@
 <?php
 // Builds (or removes) the Enterprise business the browser sweep signs in to.
 define('IMS_NO_TENANT_SESSION', true);
-require __DIR__ . '/../../../src/bootstrap.php';
+require_once __DIR__ . '/../_test_bootstrap.php';
 if (($argv[1] ?? '') === 'remove') {
     foreach (Database::fetchAll("SELECT id FROM tenants WHERE business_name = '__PLAN__ crawl'") as $t) {
         foreach (['return_lines', 'returns', 'customer_payments', 'invoices', 'customers', 'financial_ledger', 'sale_items', 'sales', 'stock_movements', 'opening_stock_records',

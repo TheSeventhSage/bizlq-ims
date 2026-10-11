@@ -10,7 +10,7 @@
  */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit('CLI only'); }
 define('IMS_NO_TENANT_SESSION', true);
-require __DIR__ . '/../../src/bootstrap.php';
+require_once __DIR__ . '/_test_bootstrap.php';
 
 const DEMO_NAME = '__DEMO__ BIZLQ';
 $mode = $argv[1] ?? '';
@@ -71,7 +71,7 @@ if ($mode === 'create') {
     }
 
     fwrite(STDOUT, "\n✅ Demo tenant #{$tid} ready.\n");
-    fwrite(STDOUT, "   URL:      http://localhost/ims/public/login.php\n");
+    fwrite(STDOUT, "   URL:      http://127.0.0.1:8090/login.php (run php database/tests/serve.php first)\n");
     fwrite(STDOUT, "   Username: demo\n");
     fwrite(STDOUT, "   Password: demopass123\n");
     fwrite(STDOUT, "   Plan: Pro · Tier: SMB · Enterprise-eligible: yes\n");

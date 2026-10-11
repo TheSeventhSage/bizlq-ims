@@ -2,7 +2,7 @@
 /** HTTP e2e fixture: create/tear-down a logged-in-capable trialing tenant. */
 if (PHP_SAPI !== 'cli') { exit; }
 define('IMS_NO_TENANT_SESSION', true);
-require __DIR__ . '/../../src/bootstrap.php';
+require_once __DIR__ . '/_test_bootstrap.php';
 
 $mode = $argv[1] ?? '';
 

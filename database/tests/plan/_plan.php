@@ -2,10 +2,10 @@
 // Shared harness for the system test plan run: cases, fixtures, HTTP, results.
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit('CLI only'); }
 define('IMS_NO_TENANT_SESSION', true);
-require_once __DIR__ . '/../../../src/bootstrap.php';
+require_once __DIR__ . '/../_test_bootstrap.php';
 require_once __DIR__ . '/../_test_server.php';
 
-$PLAN = ['results' => [], 'made' => [], 'suite' => basename($_SERVER['argv'][0] ?? 'plan', '.php'), 'run' => getenv('PLAN_RUN') ?: 'run1'];
+$PLAN = ['results' => [], 'made' => [], 'suite' => basename($_SERVER['argv'][0] ?? 'plan', '.php'), 'run' => getenv('PLAN_RUN') ?: 'adhoc'];
 
 /** Record one case: true pass, false fail (a finding), null blocked. */
 function tcase(string $id, string $title, ?bool $ok, string $detail = '', string $rv = ''): void

@@ -5,8 +5,8 @@
 //    (eval itself cannot be probed from here: DevTools evaluation is exempt from the page policy);
 // 3. every Alpine toggle/modal/dropdown on a set of pages can be clicked without a console error.
 const puppeteer = require('puppeteer-core');
-const CFG = process.env.IMS_CONFIGURED_BASE || 'http://localhost/ims/public';
-const BASE = process.env.IMS_BASE || 'http://localhost/BIZLQ-mini/ims/public';
+const CFG = process.env.IMS_CONFIGURED_BASE || process.env.IMS_BASE || 'http://127.0.0.1:8090';
+const BASE = process.env.IMS_BASE || 'http://127.0.0.1:8090';
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const [user, pass] = [process.argv[2], process.argv[3]];
 

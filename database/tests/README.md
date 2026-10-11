@@ -1,8 +1,9 @@
 # Integrity tests (Phase 0.1)
 
 Regression + verification harnesses for the reconciliation-integrity work (FR-RECON-01..09).
-All run against `ims_db` using disposable, self-cleaning test tenants; production tenant data
-is never touched. Run from the project root with the XAMPP PHP CLI.
+All run against the test database `ims_test` (or `IMS_TEST_DB`, which must end in `_test`); they refuse any
+other database. `php database/tests/run_all.php` rebuilds it from the migrations and runs every gate, and fails
+if the dev database `ims_db` changed during the run. Run from the project root with the XAMPP PHP CLI.
 
 | Command | What it checks |
 |---|---|
@@ -20,7 +21,7 @@ is never touched. Run from the project root with the XAMPP PHP CLI.
 | `php database/tests/returns_tax_scenarios.php` | Phase 6 returns/tax/discounts (FR-RET, FR-TAX): tax-class inheritance (category → product override), the net/tax/gross money model (revenue stays NET), line + order discounts landing before tax, a credit sale invoicing the GROSS, returns restocking + reversing the ledger on the current day (even against a closed-day sale), over-return blocked, credit notes offsetting a customer balance with no double-counted revenue, the VAT report, and SMB computing exactly as before. Exit 0 = all green. |
 | `php database/tests/ledger_probe.php [tenantId]` | Ongoing monitor: on-hand == Σ(stock movements) per product. Flags any NEW divergence (pre-fix history is a frozen baseline). |
 | Concurrency race | See the orchestrator in `_concurrency_worker.php`'s header - launches N parallel buyers to prove the `FOR UPDATE` oversell guard. |
-| HTTP end-to-end | `_http_e2e.php` sets up a trialing tenant; drive login + page POSTs over `http://localhost/ims/public`. |
+| HTTP end-to-end | `_http_e2e.php` sets up a trialing tenant; drive login + page POSTs against the test server (`php database/tests/serve.php`, `http://127.0.0.1:8090`). |
 
 Migrations are applied with `php database/migrate.php` (status: `--status`). New schema changes must
 go through a numbered file in `database/migrations/` so the runner tracks them in `schema_migrations`.

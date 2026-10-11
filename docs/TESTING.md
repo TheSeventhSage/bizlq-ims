@@ -3,12 +3,15 @@
 How to test this system: the layers, the flow you run them in, and how everything
 depends on everything else. Pair this with `database/tests/README.md` (the per-gate detail).
 
-Two rules hold everywhere:
-- **Production is never touched.** Every automated test builds disposable, self-cleaning
-  tenants. The real tenants (id 1 Default Business, id 30 demo, id 38) are left alone.
-- **Never run live side effects while testing.** `run_jobs.php --reconcile` calls the live
-  Paystack API for all tenants and can grant plans; `--notify` and the queue drain send real
-  email. Reliability logic is proven through `reliability_scenarios.php` (pure DB) instead.
+Three rules hold everywhere (since the revamp's Phase 0, 2026-10-11):
+- **Tests run only on a test database.** Every test entry point boots through
+  `database/tests/_test_bootstrap.php` (or `_test_env.php` for the test web server), which refuses any
+  database whose name does not end in `_test`. The default is `ims_test`; set `IMS_TEST_DB` to use another.
+- **The dev database is guarded.** `run_all.php` fingerprints every table of `ims_db` before and after a run
+  and fails the run if anything changed (it skips `integration_nonces`, `integration_state` and `rate_limits`,
+  which the Customers app's scheduled pull writes).
+- **No outside services from tests.** Under test, email goes to `logs/test-mail.log`, Paystack calls throw,
+  and the Customers app is a stub or unreachable (`127.0.0.1:9`). `run_jobs.php` is never run by a test.
 
 ---
 
@@ -36,22 +39,27 @@ flowchart TD
 
 ---
 
-## 2. Setup (do this once per test session)
+## 2. Running the tests
 
 ```mermaid
 flowchart LR
-  A["Start XAMPP<br/>Apache + MySQL"] --> B["php database/migrate.php<br/>--status to check"]
-  B --> C["php database/tests/_demo_tenant.php<br/>builds tenant 30"]
-  C --> D["Log in at /ims/public<br/>demo / demopass123"]
+  A["Start MySQL"] --> B["php database/tests/run_all.php<br/>rebuilds ims_test, runs every gate"]
+  B --> C["php database/tests/serve.php<br/>test web server on :8090"]
+  C --> D["php database/tests/_demo_tenant.php<br/>demo business in ims_test"]
+  D --> E["browser tools with IMS_BASE=http://127.0.0.1:8090"]
 ```
 
-- **Migrations:** `php database/migrate.php` applies any pending numbered migration and records it
-  in `schema_migrations`. Check with `--status` (every row should read `[applied]`).
-- **Demo tenant:** `php database/tests/_demo_tenant.php` creates or refreshes `__DEMO__ BIZLQ`
-  (Pro plan + Enterprise tier) with sample data.
-- **Login:** username **`demo`**, password **`demopass123`** (it is the username, not the email).
-  If you see "Invalid credentials", the account drifted or was cleaned: just re-run
-  `php database/tests/_demo_tenant.php` to reset the password and sign in again.
+- **All gates:** `php database/tests/run_all.php` drops and rebuilds `ims_test` from the migrations, then runs the
+  22 gates with the integration off and 16 of them again with it on (the same list CI runs). Options:
+  `--only=money,rbac`, `--no-reset`, `--plan` (also runs the system-test-plan suites, record only).
+- **One gate:** `php database/tests/money_scenarios.php` (on the existing `ims_test`).
+- **Plan suites:** `PLAN_RUN=<name> IMS_TEST_INTEGRATION=1 php database/tests/plan/plan_money.php` writes
+  `plan/results/<name>.jsonl`. `plan_race.php` forces two people to clash on one row (a held lock) and checks the
+  safe outcome.
+- **Browser tools:** start `php database/tests/serve.php` (port 8090; the `/o/<slug>` route works through
+  `_router.php`), create the demo business with `php database/tests/_demo_tenant.php`, then run e.g.
+  `node database/tools/browser/smoke.js demo demopass123`. The tools default to `http://127.0.0.1:8090`.
+- **Login on the test server:** username **`demo`**, password **`demopass123`**.
 
 ---
 

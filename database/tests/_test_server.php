@@ -7,7 +7,7 @@ function startTestServer(array $env = []): array
 {
     $port = random_int(20000, 40000);
     $proc = proc_open(
-        [PHP_BINARY, '-d', 'auto_prepend_file=' . __DIR__ . '/_integration_prepend.php', '-S', "127.0.0.1:{$port}", '-t', realpath(__DIR__ . '/../../public')],
+        [PHP_BINARY, '-d', 'auto_prepend_file=' . __DIR__ . '/_integration_prepend.php', '-S', "127.0.0.1:{$port}", '-t', realpath(__DIR__ . '/../../public'), __DIR__ . '/_router.php'],
         [0 => ['pipe', 'r'], 1 => ['file', sys_get_temp_dir() . '/ims-test-server.out', 'w'], 2 => ['file', sys_get_temp_dir() . '/ims-test-server.err', 'w']],
         $pipes, null, array_merge($_ENV, getenv() ?: [], $env)
     );

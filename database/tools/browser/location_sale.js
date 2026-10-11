@@ -2,8 +2,8 @@
 //   node database/tools/browser/location_sale.js USER PASS "<location name>" "<product name>" <qty>
 // The tenant must be Enterprise with at least two locations and the product stocked at that location.
 const puppeteer = require('puppeteer-core');
-const CFG = process.env.IMS_CONFIGURED_BASE || 'http://localhost/ims/public';
-const BASE = process.env.IMS_BASE || 'http://localhost/BIZLQ-mini/ims/public';
+const CFG = process.env.IMS_CONFIGURED_BASE || process.env.IMS_BASE || 'http://127.0.0.1:8090';
+const BASE = process.env.IMS_BASE || 'http://127.0.0.1:8090';
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const [user, pass, locName, product, qty] = process.argv.slice(2);
 

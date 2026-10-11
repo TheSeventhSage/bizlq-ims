@@ -7,7 +7,7 @@
  */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit('CLI only'); }
 define('IMS_NO_TENANT_SESSION', true);
-require_once __DIR__ . '/../../src/bootstrap.php';
+require_once __DIR__ . '/_test_bootstrap.php';
 
 $results = [];
 function check(string $name, bool $ok, string $detail = ''): void {

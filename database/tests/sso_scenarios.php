@@ -14,7 +14,7 @@ define('IMS_NO_TENANT_SESSION', true);
 putenv('IMS_TEST_INTEGRATION=1');
 putenv('IMS_TEST_CRM_URL=http://crm.bizlq.test');
 require_once __DIR__ . '/_integration_prepend.php';
-require_once __DIR__ . '/../../src/bootstrap.php';
+require_once __DIR__ . '/_test_bootstrap.php';
 require_once __DIR__ . '/_test_server.php';
 
 use Bizlq\Core\Integration as Sig;

@@ -10,7 +10,7 @@
 // ─── DATABASE ─────────────────────────────────────────────────────────────────
 define('DB_HOST', 'localhost');
 define('DB_PORT', 3306);
-define('DB_NAME', 'ims_db');
+defined('DB_NAME') || define('DB_NAME', 'ims_db'); // test scripts define their own _test database before this
 define('DB_USER', 'root');
 define('DB_PASS', '');
 define('DB_CHARSET', 'utf8mb4');

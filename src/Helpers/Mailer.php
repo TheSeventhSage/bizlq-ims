@@ -104,6 +104,11 @@ class Mailer
     /** Shared SMTP send. Returns true on success (failures are logged). */
     private static function send(string $toEmail, string $toName, string $subject, string $html, string $text): bool
     {
+        // Tests never send real email; they append to a log file.
+        if (defined('IMS_TESTING')) {
+            @file_put_contents(LOG_PATH . '/test-mail.log', date('c') . " to={$toEmail} subject={$subject}\n", FILE_APPEND);
+            return true;
+        }
         try {
             $mail = new PHPMailer(true);
             $mail->isSMTP();

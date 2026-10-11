@@ -1,8 +1,8 @@
 // Drives the real sale builder in headless Chrome and checks the preview totals equal what the server records.
 const puppeteer = require('puppeteer-core');
 // BASE is where the app really lives; CFG is the BASE_URL in config.php (redirects use it).
-const CFG = process.env.IMS_CONFIGURED_BASE || 'http://localhost/ims/public';
-const BASE = process.env.IMS_BASE || 'http://localhost/BIZLQ-mini/ims/public';
+const CFG = process.env.IMS_CONFIGURED_BASE || process.env.IMS_BASE || 'http://127.0.0.1:8090';
+const BASE = process.env.IMS_BASE || 'http://127.0.0.1:8090';
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const [user, pass] = [process.argv[2], process.argv[3]];
 const num = t => Number(String(t).replace(/[^0-9.\-−]/g, '').replace('−', '-'));

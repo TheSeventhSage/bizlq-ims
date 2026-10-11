@@ -13,7 +13,7 @@
  */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit('CLI only'); }
 define('IMS_NO_TENANT_SESSION', true);
-require __DIR__ . '/../../src/bootstrap.php';
+require_once __DIR__ . '/_test_bootstrap.php';
 
 $tenantFilter = isset($argv[1]) ? (int)$argv[1] : null;
 $params = [];
