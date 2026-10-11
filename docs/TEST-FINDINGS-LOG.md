@@ -359,4 +359,20 @@ New issues not already in the pre-test review: **none**. Two refinements of exis
 | F-059 | DAY (code review) | A sale checks "day open" and commits without locking the day row, so a sale can commit just after the day was closed. | RV-11 | S3 |
 | F-060 | UOM (design review) | Four decimals do not remove all residue: a factor of 0.0833 (one piece of a 12-piece carton) times 12 pieces is 0.9996 carton, leaving a phantom 0.0004 in stock. | RV-03 | S3 |
 
+### Reproduced by the concurrency demonstration (2026-10-11)
+
+Run on a throwaway copy of the schema (`ims_race_test`, deleted afterwards; `ims_db` untouched), calling the same model methods the pages call, one process per person. A third connection held a row lock so both actions reached the clash point every run, then released it. Nothing fixed.
+
+| ID | What was done | Result on today's code |
+|---|---|---|
+| F-051 | Sale of 5; two cashiers each return 4 at the same moment | Both accepted: 8 returned of 5 sold, stock 13 from a true 10, N4,000 refunded on a N2,500 sale |
+| F-059 | Cashier passes the "day open" check (as `sales.php:8`); manager closes the day; the sale finishes | Sale saved after the day was closed; the closed day's count no longer matches stock |
+| F-061 | Two Owners deactivate each other at the same moment | Both accepted; 0 active Owners left, so nobody can run the business. `UserModel::setActive` checks `ownerCount()` without a lock. |
+| F-050 | Sale of 10 from 20; return 4; void the sale | Void allowed: stock 24 from a true 20, revenue N-2,000 from a true N0 |
+| F-052 | Two credit sales to one customer at the same moment | Second sale fails with a duplicate `INV-000001` key error, so a real sale is refused |
+
+| ID | Case | What happened | Links | Sev. (prov.) |
+|---|---|---|---|---|
+| F-061 | USR (concurrency demo) | Two Owners deactivating each other at the same moment both pass the "not the last Owner" check, leaving no active Owner. | | S2 |
+
 Not reproduced: the 2026-10-09 missing Customer sync pointer (INT-06 passed). RV-02 code fix holds (DAY-02 passed).

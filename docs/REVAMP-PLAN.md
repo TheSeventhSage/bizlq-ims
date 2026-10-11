@@ -358,7 +358,7 @@ Every one of the 65 tables gets exactly one owning module, listed in that module
 | Invoice, credit note | Applying payments and credit |
 | Purchase order | Over-receipt |
 | Cash-up | Count and approval |
-| User rows of the Owners | Demoting or removing an Owner never leaves zero Owners |
+| User rows of the Owners | Deactivating or removing an Owner never leaves zero active Owners (F-061) |
 | Payment | Plan grant (RV-08) |
 | Sequence | Document numbers, taken last in the transaction |
 
