@@ -329,4 +329,11 @@ New issues not already in the pre-test review: **none**. Two refinements of exis
 - RV-01 also lets an **Accountant record sales** (F-011), and refused attempts never reach the audit log because no check runs.
 - RV-16 is worse than a kobo of rounding: three one-item returns refunded **6 kobo of VAT on 5 kobo charged**, so refunds can exceed the tax collected.
 
+### Found after run 1 (2026-10-11, while inspecting CRM-006)
+
+| ID | Case | What happened | Links | Sev. (prov.) |
+|---|---|---|---|---|
+| F-041 | OPS-03 scheduler against shared data | The CRM pull scheduled every 3 minutes reads the same dev IMS database the test suites write to. During the 2026-10-10 runs it pulled and acknowledged test businesses' sales (IMS cursor moved to 206 at 15:38), which the suites then deleted. The IMS feed is now empty (0 rows, next id 213), so the CRM recorded head 0 with cursor 206 (CRM-006). | CRM-006 | S2 |
+| F-042 | Test isolation | Test runs removed feed rows of a real business: McRelish (#923) pointers 139 and 140 no longer exist. The integration gate's purge and watermark checks act on the whole feed, not only on its own test businesses. Live data must never be touched by a test. | INT, RV-22 | S2 |
+
 Not reproduced: the 2026-10-09 missing Customer sync pointer (INT-06 passed). RV-02 code fix holds (DAY-02 passed).
