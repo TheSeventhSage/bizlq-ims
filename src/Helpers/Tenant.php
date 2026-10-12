@@ -19,6 +19,9 @@ class Tenant
      */
     public static function id(): int
     {
+        // Routed requests and jobs carry the business in their Context.
+        $ctx = CurrentContext::get();
+        if ($ctx !== null && $ctx->businessId !== null) return $ctx->businessId;
         if (empty($_SESSION['tenant_id'])) {
             throw new RuntimeException('No tenant context in session.');
         }

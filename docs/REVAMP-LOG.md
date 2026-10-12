@@ -141,3 +141,54 @@ One entry per phase or wave of [REVAMP-PLAN.md](REVAMP-PLAN.md): what was built,
 ### Review agents
 
 _(running)_
+
+---
+
+## Phase 2: bridge (2026-10-12, branch `revamp/phase-2`)
+
+### What was built
+
+- **Bootstrap split.** `src/load.php` loads config, the core and its aliases, `helpers.php`, the class-map autoloader and the error handlers, and sends nothing. `src/bootstrap.php` (the old pages) is load plus the same headers, CSP and tenant session as before.
+- **Autoloader instead of glob.** The glob that required all 38 models and every helper on each request is gone. A generated `src/classmap.php` (`database/tools/build_classmap.php`) maps 55 classes, including the files whose names differ from their classes (`ExpenseModel` in `FinancialModel.php`, the opening and closing stock models in `StockModel.php`, `ProductLifecycleModel` in `LifecycleModel.php`, the two integration stores). An `Ims\` namespace loader serves new code. The architecture gate fails when the map is stale.
+- **One `Database`.** The IMS copy is deleted. `Database` is now an alias of the core class, like `Money` and `Phone`. All 9 methods the old code uses exist with the same signatures. New: the `+01:00` session time zone, `afterCommit`, opt-in retry and query stats.
+- **Front controller.**
+  - `public/app.php` runs `Bizlq\Core\Kernel\Kernel` with `Ims\Kernel\ImsApp`.
+  - `public/.htaccess` sends only paths with no real file or folder to it, so every old page is still served directly. The test router does the same.
+  - `ImsApp` uses today's rules: user active and verified in their own business, 2FA enrolment gate, paywall to `upgrade.php`, abilities from `Permission`, features from the tier, refusals audited through `Permission::recordDenial`, slow requests logged.
+  - Its only route is `/_kernel/ping`. Real routes arrive module by module from Wave A.
+- **Shim.** `Tenant::id()` reads the routed request's `Context` first (`CurrentContext`), then the session as before.
+- **Architecture gate** (12 checks): the class map is current; `Database` is the core class; no model glob; the bootstrap goes through `load.php`; exactly one CSP header on an old page, a routed page, a kernel 404 and the order route; routed pages have no `unsafe-inline` styles; unknown paths get the kernel's 404.
+- **`database/tools/data_health.php`**: a read-only report of orphans, legacy rows, drift and setup gaps.
+
+### Evidence
+
+| Check | Result |
+|---|---|
+| `run_all --plan` before and after the bootstrap split and Database swap | 1,530 of 1,530 both times; nothing moved |
+| Final `run_all --plan` | 1,542 of 1,542 (architecture gate added). The dev database's data and schema fingerprint is identical. |
+| Plan suites | 61 cases: **19 pass, 42 fail**. **OPS-04 (RV-18) now passes:** the session time zone is `+01:00`, and the database date equals the app date. The case checked for a string in the deleted IMS `Database.php`; it now checks the behaviour itself. |
+| Real dev site `http://ims.bizlq.test` through Apache | `/_kernel/ping` answers from the kernel with 1 CSP header; `login.php` still 200 with 1 CSP header; an unknown path 404 |
+| Stale class map | adding a stray class makes `build_classmap.php --check` exit 1 |
+| Large data set (`gen_large.php`, full size) | 110,000 sales, 220,019 lines, 232,124 movements, 11,000 products in 232 s; stock drift 0, last balance mismatch 0, ledger revenue minus lines 0 |
+
+### Deviations from the plan, with reason
+
+- **`Tier` and `Plan` stay uncached on the old pages.** Code paths and tests change the tier or plan within one request and then read it back (upgrade, payment grants, tests). A static cache would serve stale answers there, a behaviour change. The saving was only worth having on pages Wave A rewrites anyway. Routed pages read features and access from the `Context`, built once.
+- **The old-key mapping in `Permission` moves to Wave A**, where the ability catalogue actually changes. Until then the keys are unchanged, so there is nothing to map.
+
+### Owner decision needed: dev data clean-up
+
+`php database/tools/data_health.php --db=ims_db` (read-only) found 82 rows. They block only the foreign-key and NOT NULL migrations (S12, S14) in later waves, not Wave A.
+
+| Rows | What | Proposed action |
+|---|---|---|
+| 28 cost lots in businesses #596 to #1252 | Their product no longer exists. These are leftovers of deleted test businesses: the old test clean-up lists missed `cost_lots`. | Delete them; they belong to no real business. |
+| 2 ledger rows, business #445 | Reference a sale that no longer exists | Inspect, then delete or re-link |
+| 16 legacy snapshot movements, 12 negative balances, business #1 | RV-22 legacy rows | Tag as `legacy` (S15) and correct after a physical count (Phase 6) |
+| 12 products whose stock differs from the ledger (business #1: 5, #445: 4, #878: 3) | Drift (RV-22) | Correct after a physical count (Phase 6) |
+| 7 businesses with no Main location | Today SMB businesses have none | Created automatically by the Locations module (S11); no decision needed |
+| 5 users on the legacy role only | `users.role_id` is NULL | Given the Owner role by the Identity migration; no decision needed |
+
+### Review agents
+
+_(running)_

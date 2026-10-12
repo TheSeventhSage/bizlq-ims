@@ -1,0 +1,49 @@
+<?php
+// Gate: structural rules of the revamp (class map, one CSP, kernel reachable).
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit('CLI only'); }
+define('IMS_NO_TENANT_SESSION', true);
+require_once __DIR__ . '/_test_bootstrap.php';
+require_once __DIR__ . '/_test_server.php';
+
+$results = [];
+function check(string $name, bool $ok, string $detail = ''): void {
+    global $results; $results[] = compact('name', 'ok', 'detail');
+    printf("  [%s] %s%s\n", $ok ? 'PASS' : 'FAIL', $name, $detail !== '' ? "  - {$detail}" : '');
+}
+function head(int $port, string $path): array
+{
+    $ch = curl_init("http://127.0.0.1:{$port}{$path}");
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => 20]);
+    $raw = (string)curl_exec($ch);
+    $hs = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+    $st = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    unset($ch);
+    return [$st, substr($raw, 0, $hs), substr($raw, $hs)];
+}
+
+echo "\n=== A1: loading ===\n";
+$p = proc_open([PHP_BINARY, __DIR__ . '/../tools/build_classmap.php', '--check'], [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
+$out = stream_get_contents($pipes[1]); $rc = proc_close($p);
+check('src/classmap.php matches the classes on disk', $rc === 0, trim(preg_replace('/^.*openssl.*$/m', '', $out)));
+check('the old IMS Database class is gone; Database is the core class', (new ReflectionClass('Database'))->getName() === 'Bizlq\Core\Database');
+check('models load on demand (no glob of every model)', !str_contains((string)file_get_contents(__DIR__ . '/../../src/load.php'), "glob("));
+check('bootstrap sends nothing before load.php finishes', str_contains((string)file_get_contents(__DIR__ . '/../../src/bootstrap.php'), "require_once __DIR__ . '/load.php'"));
+
+echo "\n=== A2: one security policy per response ===\n";
+[$proc, $port] = startTestServer();
+check('test server started', $port > 0);
+foreach (['/login.php' => 'old page', '/_kernel/ping' => 'routed page', '/no-such-page' => 'kernel 404', '/o/no-such-shop' => 'order route'] as $path => $label) {
+    [$st, $h] = head($port, $path);
+    $n = preg_match_all('/^content-security-policy:/mi', $h);
+    check("{$label} {$path} sends exactly one CSP header", $n === 1, "status {$st}, {$n} header(s)");
+}
+[$st, $h, $body] = head($port, '/_kernel/ping');
+check('the kernel answers through the front controller', $st === 200 && str_contains($body, '"kernel":"ims"'));
+check('a routed page has no unsafe-inline styles', (bool)preg_match("/^content-security-policy:.*style-src 'self';/mi", $h));
+[$st] = head($port, '/no-such-page');
+check('an unknown path is a 404 from the kernel', $st === 404);
+stopTestServer($proc);
+
+$passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);
+printf("\n%s  %d/%d checks passed.\n", $passed === $total ? 'ALL GREEN' : 'FAILURES', $passed, $total);
+exit($passed === $total ? 0 : 1);

@@ -30,12 +30,11 @@ tcase('DAY-04', 'the day-close count is typed by the person counting, not pre-fi
 stopTestServer($proc);
 
 echo "\n=== OPS-04: database clock ===\n";
-$src = file_get_contents(__DIR__ . '/../../../src/Helpers/Database.php');
-$pinned = (bool)preg_match('/time_zone/i', $src);
-Database::query("SET time_zone = '+13:00'");
-$dbDate = Database::fetchValue('SELECT CURDATE()');
-Database::query("SET time_zone = SYSTEM");
-tcase('OPS-04', 'the app pins the database to Lagos time, so dates agree on a UTC server', $pinned, 'Database.php sets no time_zone; with a server clock of +13:00 the database says ' . $dbDate . ' while the app says ' . $today, 'RV-18');
+// The connection itself must say +01:00, whatever the server's own zone is.
+$sessionTz = (string)Database::fetchValue('SELECT @@session.time_zone');
+$appMatchesDb = Database::fetchValue('SELECT CURDATE()') === $today;
+tcase('OPS-04', 'the app pins the database to Lagos time, so dates agree on a UTC server', $sessionTz === '+01:00' && $appMatchesDb,
+      "session time_zone {$sessionTz}; database date " . Database::fetchValue('SELECT CURDATE()') . ", app date {$today}", 'RV-18');
 
 echo "\n=== STK-05: drift on businesses that are not test businesses ===\n";
 $rows = Database::fetchAll("SELECT i.tenant_id, t.business_name, COUNT(*) n FROM inventory i JOIN tenants t ON t.id = i.tenant_id

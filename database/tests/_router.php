@@ -10,10 +10,10 @@ if (preg_match('#^/o/([a-z0-9-]{3,40})/?$#', $path, $m)) {
     require $public . '/order.php';
     return true;
 }
-// Apache answers 404 here; php -S would fall back to index.php.
+// Same as Apache: unknown paths go to the kernel front controller.
 if ($path !== '/' && !is_file($public . $path) && !is_dir($public . $path)) {
-    http_response_code(404);
-    echo 'Not found';
+    chdir($public);
+    require $public . '/app.php';
     return true;
 }
 return false;

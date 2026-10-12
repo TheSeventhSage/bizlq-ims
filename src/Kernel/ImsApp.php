@@ -1,0 +1,90 @@
+<?php
+declare(strict_types=1);
+
+namespace Ims\Kernel;
+
+use Bizlq\Core\Kernel\{Abilities, App, Clock, Context, Forbidden, Request, Response, Route, Router, Session, Settings};
+
+// The IMS hooks for the shared kernel.
+final class ImsApp extends App
+{
+    public function routes(Router $r): void
+    {
+        $r->get('/_kernel/ping', fn(Request $q, Context $c) => Response::json(['ok' => true, 'kernel' => 'ims']), 'public')->name('kernel.ping');
+    }
+
+    public function basePath(): string { return rtrim((string)parse_url(BASE_URL, PHP_URL_PATH), '/'); }
+
+    public function sessionName(): string { return 'IMS_SESSION'; }
+
+    public function idleSeconds(): int { return defined('SESSION_TIMEOUT') ? (int)SESSION_TIMEOUT : 3600; }
+
+    /** @return list<string> */
+    public function trustedProxies(): array { return defined('TRUSTED_PROXIES') ? (array)TRUSTED_PROXIES : []; }
+
+    public function forceHttps(): bool { return APP_ENV === 'production'; }
+
+    public function loginUrl(): string { return rtrim(BASE_URL, '/') . '/login.php'; }
+
+    // Same rules as Auth::require: active and verified, in its own business.
+    public function identify(Request $req, Session $s): ?array
+    {
+        $uid = (int)$s->get('user_id', 0);
+        $tid = (int)$s->get('tenant_id', 0);
+        if ($uid <= 0 || $tid <= 0) return null;
+        $u = \Database::fetchOne('SELECT id, tenant_id, username, role, role_id, is_active, email_verified FROM users WHERE id = ? AND tenant_id = ?', [$uid, $tid]);
+        if (!$u || !(int)$u['is_active'] || !(int)$u['email_verified']) return null;
+        return $u;
+    }
+
+    public function context(Request $req, ?array $user, Clock $clock, string $nonce, string $requestId): Context
+    {
+        \CurrentContext::set(null);
+        if ($user === null) {
+            $ctx = new Context(null, null, Abilities::none(), Settings::empty(), $clock, 'active', [], [], [], $requestId, $nonce);
+            \CurrentContext::set($ctx);
+            return $ctx;
+        }
+        $tid = (int)$user['tenant_id'];
+        $business = \Database::fetchOne('SELECT * FROM tenants WHERE id = ?', [$tid]) ?? [];
+        $owner = \Permission::isOwner();
+        $abilities = new Abilities($owner ? [] : \Permission::keys(), [], $owner);
+        $enterprise = ($business['tier'] ?? 'smb') === 'enterprise';
+        $features = array_fill_keys(\Tier::FEATURES, $enterprise);
+        $access = \Plan::hasAccess() ? (\Plan::inTrial() ? 'trial' : 'active') : 'expired';
+        $ctx = new Context($tid, (int)$user['id'], $abilities, Settings::empty(), $clock, $access, $business, $user, $features, $requestId, $nonce);
+        \CurrentContext::set($ctx);
+        return $ctx;
+    }
+
+    public function gate(Request $req, Context $ctx, Route $route): ?Response
+    {
+        if (!$route->has('skip2fa') && \Auth::mustEnrollTwoFactor()) return Response::redirect(rtrim(BASE_URL, '/') . '/security.php');
+        return null;
+    }
+
+    // Matches today's paywall: an expired business is sent to the plan page.
+    public function access(Request $req, Context $ctx, Route $route): ?Response
+    {
+        if ($ctx->access === 'expired' && !$route->has('skipPaywall')) return Response::redirect(rtrim(BASE_URL, '/') . '/upgrade.php');
+        return parent::access($req, $ctx, $route);
+    }
+
+    public function csp(Route $route, string $nonce): string
+    {
+        return $route->csp ?? "default-src 'self'; script-src 'self' 'nonce-{$nonce}'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
+            . "form-action 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
+    }
+
+    public function denied(Context $ctx, Request $req, Forbidden $e): void
+    {
+        \Permission::recordDenial((string)$e->ability);
+    }
+
+    public function log(Request $req, Response $res, float $seconds, array $db): void
+    {
+        if ($seconds > 1.0 || $db['queries'] > 40) {
+            \Logger::warning(sprintf('slow %s %s: %d in %.3fs, %d queries', $req->method, $req->path, $res->status, $seconds, $db['queries']));
+        }
+    }
+}
