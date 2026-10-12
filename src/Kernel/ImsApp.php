@@ -13,6 +13,12 @@ final class ImsApp extends App
         $r->get('/_kernel/ping', fn(Request $q, Context $c) => Response::json(['ok' => true, 'kernel' => 'ims']), 'public')->name('kernel.ping');
         $r->get('/settings', [\Ims\Modules\Settings\Http\SettingsHandler::class, 'show'])->ability('settings.manage')->name('settings.show');
         $r->post('/settings', [\Ims\Modules\Settings\Http\SettingsHandler::class, 'save'])->ability('settings.manage')->name('settings.save');
+        $tax = \Ims\Modules\Tax\Http\TaxClassHandler::class;
+        $r->get('/tax-classes', [$tax, 'show'])->ability('tax.manage')->feature('tax')->name('tax.classes');
+        $r->post('/tax-classes', [$tax, 'create'])->ability('tax.manage')->feature('tax');
+        $r->post('/tax-classes/categories', [$tax, 'assign'])->ability('tax.manage')->feature('tax');
+        $r->post('/tax-classes/{id}', [$tax, 'update'])->ability('tax.manage')->feature('tax');
+        $r->post('/tax-classes/{id}/delete', [$tax, 'delete'])->ability('tax.manage')->feature('tax');
     }
 
     public function basePath(): string { return rtrim((string)parse_url(BASE_URL, PHP_URL_PATH), '/'); }

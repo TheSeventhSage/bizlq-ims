@@ -116,7 +116,7 @@ $notifTones = [
     if (class_exists('Tier') && Auth::check() && (Tier::feature('returns') || Tier::feature('tax'))) {
         $taxItems = [];
         if (Tier::feature('returns') && Permission::can('sales.void'))      $taxItems[] = ['href'=>'returns.php',     'icon'=>'refresh', 'label'=>'Returns'];
-        if (Tier::feature('tax') && Permission::can('settings.manage'))     $taxItems[] = ['href'=>'tax_classes.php', 'icon'=>'percent', 'label'=>'Tax Classes'];
+        if (Tier::feature('tax') && Permission::can('tax.manage'))          $taxItems[] = ['href'=>'tax-classes', 'icon'=>'percent', 'label'=>'Tax Classes'];
         if (Tier::feature('tax') && Permission::can('financials.view'))     $taxItems[] = ['href'=>'vat_report.php',  'icon'=>'receipt', 'label'=>'VAT Report'];
         if ($taxItems) $navSections[] = ['label' => 'Returns & Tax', 'items' => $taxItems];
     }

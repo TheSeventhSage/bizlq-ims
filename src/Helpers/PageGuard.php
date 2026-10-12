@@ -35,7 +35,6 @@ final class PageGuard
         'suppliers.php'         => ['get' => ['suppliers.manage', 'purchasing.manage'], 'post' => ['*' => ['suppliers.manage']]],
         'purchase_orders.php'   => ['get' => ['purchasing.manage'], 'post' => ['*' => ['purchasing.manage']]],
         'reorder.php'           => ['get' => ['purchasing.manage'], 'post' => ['*' => ['purchasing.manage']]],
-        'tax_classes.php'       => ['get' => ['tax.manage'], 'post' => ['*' => ['tax.manage']]],
         'orders.php'            => ['get' => ['orders.manage', 'orders.settings'], 'post' => ['settings' => ['orders.settings'], '*' => ['orders.manage']]],
         'customer_sync.php'     => ['get' => ['crm.manage'], 'post' => ['*' => ['crm.manage']]],
         'users.php'             => ['get' => ['users.manage'], 'post' => ['*' => ['users.manage']]],
