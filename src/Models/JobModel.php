@@ -71,17 +71,8 @@ class JobModel
     public static function run(array $job): bool
     {
         $payload = $job['payload'] ? json_decode($job['payload'], true) : [];
-        switch ($job['type']) {
-            case 'email':
-                return Mailer::sendRaw(
-                    (string)($payload['to'] ?? ''), (string)($payload['to_name'] ?? ''),
-                    (string)($payload['subject'] ?? ''), (string)($payload['html'] ?? ''),
-                    (string)($payload['text'] ?? '')
-                );
-            default:
-                Logger::error('Unknown job type: ' . $job['type']);
-                return false;
-        }
+        // Job types now live in the Platform registry; modules add their own.
+        return \Ims\Modules\Platform\Jobs::run((string)$job['type'], (array)$payload);
     }
 
     public static function pendingCount(): int

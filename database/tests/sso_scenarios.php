@@ -223,22 +223,42 @@ check('revalidation needs a valid signature', (function () use ($base, $sid1) {
     curl_exec($ch); $st = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_close($ch); return $st === 401; })());
 
 echo "\n=== D: sign-out ===\n";
+// Sign-out is two steps: the confirmation page (GET), then its button (POST).
+function signOut(int $port, string $query, string $jar): array
+{
+    $page = browse($port, '/logout.php' . $query, null, $jar);
+    if ($page['status'] !== 200) return $page;
+    preg_match('/name="csrf_token" value="([^"]+)"/', $page['body'], $t);
+    preg_match('/name="return" value="([^"]+)"/', $page['body'], $rt);
+    $post = ['csrf_token' => $t[1] ?? ''];
+    if (isset($rt[1])) $post['return'] = html_entity_decode($rt[1], ENT_QUOTES);
+    return browse($port, '/logout.php', $post, $jar);
+}
 $bystander = SsoModel::exchange(SsoModel::issueCode('crm', $uCash, $TE, $cb), 'crm');   // another user's session
 $allowed = 'http://crm.invalid/login.php?signed_out=1';
-$r = browse($port, '/logout.php?' . http_build_query(['return' => $allowed]), null, $j);
-check('signing out of the IMS with an allowlisted return address sends the browser there', $r['status'] === 302 && $r['location'] === $allowed, (string)$r['location']);
+$page = browse($port, '/logout.php?' . http_build_query(['return' => $allowed]), null, $j);
+check('a sign-out link from the Customers app shows a one-button page, no automatic sign-out',
+      $page['status'] === 200 && str_contains($page['body'], 'Sign out of both apps?') && str_contains($page['body'], 'already signed out of the Customers app') && str_contains($page['body'], 'method="POST"'));
+$still = $api->post("{$base}/api/internal/v1/session.php", ['sid' => $sid1])['json'] ?? [];
+check('...and the GET alone did not sign anyone out', ($still['ok'] ?? false) === true && !isset($still['reason']), json_encode($still));
+$r = signOut($port, '?' . http_build_query(['return' => $allowed]), $j);
+check('pressing the button signs out and sends the browser to the allowlisted return address', $r['status'] === 303 && $r['location'] === $allowed, (string)$r['location']);
 $r = $api->post("{$base}/api/internal/v1/session.php", ['sid' => $sid1]);
 check('...and the CRM session is now valid:false, reason signed_out', ($r['json']['valid'] ?? true) === false && ($r['json']['reason'] ?? '') === 'signed_out');
 check('...only that user is signed out: another user CRM session is untouched', ($api->post("{$base}/api/internal/v1/session.php", ['sid' => $bystander['sid']])['json']['ok'] ?? false) === true
     && !isset($api->post("{$base}/api/internal/v1/session.php", ['sid' => $bystander['sid']])['json']['reason']));
 $j2 = jar(); loginAs($port, 'sso_owner', $j2);
-$r = browse($port, '/logout.php?' . http_build_query(['return' => 'http://evil.example/login.php?signed_out=1']), null, $j2);
-check('a return address that is not on the allowlist is ignored (back to the IMS login)', $r['status'] === 302 && str_contains((string)$r['location'], 'login.php') && !str_contains((string)$r['location'], 'evil'), (string)$r['location']);
+$r = signOut($port, '?' . http_build_query(['return' => 'http://evil.example/login.php?signed_out=1']), $j2);
+check('a return address that is not on the allowlist is ignored (back to the IMS login)', $r['status'] === 303 && str_contains((string)$r['location'], 'login.php') && !str_contains((string)$r['location'], 'evil'), (string)$r['location']);
 $j3 = jar(); loginAs($port, 'sso_owner', $j3);
-$r = browse($port, '/logout.php?' . http_build_query(['return' => 'http://crm.invalid/login.php?signed_out=1&x=1']), null, $j3);
+$r = signOut($port, '?' . http_build_query(['return' => 'http://crm.invalid/login.php?signed_out=1&x=1']), $j3);
 check('the match is exact: the allowed address with anything added is ignored', !str_contains((string)$r['location'], 'crm.invalid'));
-$r = browse($port, '/logout.php', null, $j3);
-check('a plain sign-out still goes to the login page', $r['status'] === 302 && str_contains((string)$r['location'], 'login.php'));
+$j4 = jar(); loginAs($port, 'sso_owner', $j4);
+$r = signOut($port, '', $j4);
+check('a plain sign-out goes to the login page', $r['status'] === 303 && str_contains((string)$r['location'], 'login.php'));
+$j5 = jar(); loginAs($port, 'sso_owner', $j5);
+$r = browse($port, '/logout.php', ['csrf_token' => 'forged'], $j5);
+check('a sign-out post without the right token signs nobody out', $r['status'] === 200 && str_contains($r['body'], 'Sign out?'));
 $r = browse($portOff, '/logout.php?' . http_build_query(['return' => $allowed]), null, jar());
 check('with the integration off logout ignores return entirely', $r['status'] === 302 && !str_contains((string)$r['location'], 'crm.invalid'));
 

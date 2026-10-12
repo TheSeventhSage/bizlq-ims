@@ -291,3 +291,49 @@ No business data was touched; it is the same clean-up the dev scheduler runs. **
 ### Owner decision still pending for Wave A
 
 The ability catalogue and default roles (plan 3.5, section 11 item 1) were not confirmed before the night's work. The Identity part of Wave A, which renames the abilities and enforces them on every routed page, is held until you confirm, or tell me to go ahead with the proposal as written.
+
+### Identity: abilities, roles and the guard (owner approved the proposal on 2026-10-12)
+
+- **Migration `037_abilities.sql`:**
+  - adds the approved catalogue from plan 3.5, 43 abilities with plain labels;
+  - adds `role_permissions.limits`;
+  - relabels the two renamed keys as "Old names".
+- **Migration `037a_role_defaults.php`:** gives the four built-in roles of every business the approved defaults, and translates custom roles key for key, so they keep everything they could do.
+- **Over-limit discounts:** the owner left this open, so the simpler default applies: an over-limit discount is refused, and there is no PIN approval. Manager's default limit is 10% for discounts and price changes; Cashiers have no discount ability.
+- **`Permission`:**
+  - implication map (for example manage implies view);
+  - old names still pass (`inventory.manage` to `stock.adjust`, `day.manage` to `day.open`), whether the role holds the old key or the new one;
+  - `limit()`;
+  - `canAny()`;
+  - a refusal is a real 403 page, not a redirect (F-047).
+- **`PageGuard::MAP`** (bridge): every old page and form action maps to its ability, enforced as gate 3 of `Auth::require`. A refusal is audited. The menu hides links the user cannot open. The architecture gate fails when a protected page is missing from the map, or the map names a page that no longer exists.
+- **The dashboard** hides stock value, gross and net profit, and the profit chart without `financials.view`. The profit series is not sent in the page source either.
+- **Deactivated users are signed out on their next click**; before, they kept working until the session expired.
+- **CSRF tokens (RV-20)** on login, forgot password, reset password and super-admin login. `CSRF::verify()` refuses an array token cleanly (F-048) and accepts the header.
+- **`crm.export`** is sent to the Customers app at sign-in (CRM-005).
+- **Sign-out is a POST** with a token, from a small form in the menu. The Customers app's sign-out link shows a one-button "Sign out of both apps?" page: it says the person is already signed out there and that closing the page keeps the IMS session, as agreed with that app's session. A GET alone signs nobody out, and a forged post signs nobody out.
+
+**Evidence:**
+- The plan permission suite (`plan_rba`) passes **19 of 19, up from 5**: Cashier void, price change, delete, stock adjust, expense, category, the financial pages, dashboard profit, Accountant recording a sale, refusals audited, login and forgot-password tokens.
+- The SSO gate passes 54/54 with the new sign-out flow.
+
+### Platform: events, feed outbox, jobs
+
+- **`Ims\Kernel\Bus`:** the app's one dispatcher.
+- **Feed outbox:** events `SaleRecorded` and `CustomerSaved`; `FeedRecorder` writes the feed pointer in the same transaction as the change.
+- **`Ims\Modules\Platform\Jobs`:** a job-type registry; `JobModel::run` delegates to it, and modules register their own types.
+- **Gate `bus_scenarios.php`, 6/6:**
+  - a committed change writes its pointers, and a rolled-back one leaves none;
+  - a business with sync off gets none;
+  - email runs through the registry, and an unknown type fails cleanly.
+
+### Wave A closed
+
+`run_all --plan` gives 1,592 of 1,592; the dev database is untouched. Plan cases are 33 pass and 28 fail, up from 19 and 42 at Phase 2 (all 19 permission cases now pass).
+
+**Moved to the waves where they belong, with reason:**
+- **Login, 2FA, registration and password pages stay old pages behind the guard;** they move to `AuthShell` with the Public pages (Wave F). They are protected now by tokens and the page map.
+- **The super-admin pages** move in Wave F.
+- **The shared `ui_*` and `AppShell` merge into core** waits until two or more modules render through the shell (Wave B onward).
+
+**Review agents:** _(running)_

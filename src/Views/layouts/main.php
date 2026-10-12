@@ -263,13 +263,16 @@ $notifTones = [
         <p class="text-sm font-medium text-white truncate"><?= e(Auth::user()['username'] ?? '') ?></p>
         <p class="text-xs text-shell-muted"><a href="<?= BASE_URL ?>/security.php" class="hover:text-white">Security</a></p>
       </div>
-      <a href="<?= BASE_URL ?>/logout.php" title="Logout"
+      <form method="POST" action="<?= BASE_URL ?>/logout.php" class="contents">
+      <?= CSRF::field() ?>
+      <button type="submit" title="Logout" aria-label="Sign out"
          class="text-shell-muted hover:text-danger transition-colors">
         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
             d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
         </svg>
-      </a>
+      </button>
+      </form>
     </div>
   </div>
 </aside>
