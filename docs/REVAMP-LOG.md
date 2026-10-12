@@ -192,3 +192,26 @@ _(running)_
 ### Review agents
 
 _(running)_
+
+### Phase 1 review results
+
+**Logic reviewer: SOUND WITH FIXES** ([reviews/phase1-logic.md](reviews/phase1-logic.md)). Every finding was reproduced by the reviewer against MariaDB 10.4. All fixed in core `aa07ae5`, each with a regression test:
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | **A failed savepoint could commit half its work.** On a lock-wait timeout only one statement was undone. After a deadlock, later writes ran in autocommit and the commit "succeeded". | A failed savepoint always rolls back to the savepoint. After a deadlock the transaction is marked dead: further statements and the commit throw, carrying the deadlock, so an opted-in retry runs the unit again cleanly. Tests: "a timed-out savepoint leaves none of its earlier writes", "after a deadlock in a savepoint, later writes are refused and the commit fails", "with retry the whole unit runs again cleanly and commits once". |
+| 2 | **Refusals were audited, and idempotency keys released, before rollback** of an open transaction | Rollback first in every catch. Test: "a refusal is audited after the open transaction is rolled back". |
+| 3 | A 420 KB PNG claiming 12000x12000 pixels caused an out-of-memory error | Refused over 25 megapixels before decoding. Test with a crafted header. |
+| 4 | Idempotency replayed an error redirect as "already saved" | Only a redirect without an error flash is replayed |
+| 5 | Nested layouts lost the inner layout | Fixed, and an unclosed `start()` is refused |
+| 6 | A 20-digit amount gave a 500 | Numbers over 15 digits are refused in forms and settings |
+| 7 | `safeReturn` accepted a tab (browsers strip it into `//`) | Every control byte is refused |
+| 8 | Phone accepted 0700, 0800, 0900 | Refused (vanity, toll-free and premium in the NCC plan). Vectors added; the dev data report is still 18 of 18 valid. |
+| 9 | CSV quoted negative numbers held as text | Plain numbers are left as numbers |
+| 10 | Retrying lock-wait timeouts could hold a request about 150 s | Only deadlocks retry |
+| smaller | 61 s rate window; integer enums refused "7"; unchecked box refused; ability on signed routes; no `Allow` on 405; missing ability found only at request time; query counter gaps; no early session close | All fixed: exact window; enums match text; null is off; `ability()` refuses public and signed routes; `Allow` sent; checked at boot; begins, commits and failures counted; `closeSession` flag |
+| documented | `Settings::set` writes no audit; no test factories in core; `gen_large` has no locations, transfers or days (every movement `location_id NULL`) | `Settings::set` is the low-level call, and the IMS `SettingsService` audits. Factories stay per app (schemas differ). `gen_large` grows locations and transfers with the Stock module (Wave C). |
+
+After the fixes: core 81/81, kernel 108/108, kernel_db 30/30. IMS `run_all --plan`: 1,558 of 1,558 (kernel 138). The dev database is untouched.
+
+**Tester:** _(resumed after the session limit; still running)_

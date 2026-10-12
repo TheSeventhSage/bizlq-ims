@@ -17,7 +17,7 @@ final class Csv
         $out = [];
         foreach (array_values($cells) as $i => $c) {
             if (isset($format[$i])) $c = ($format[$i])($c);
-            if (is_int($c) || is_float($c)) { $out[] = (string)$c; continue; }
+            if (is_int($c) || is_float($c) || (is_string($c) && preg_match('/^-?\d+(\.\d+)?$/', $c))) { $out[] = (string)$c; continue; }
             $s = self::safeCell((string)$c);
             $out[] = preg_match('/[",\r\n]/', $s) || $s !== trim($s) ? '"' . str_replace('"', '""', $s) . '"' : $s;
         }

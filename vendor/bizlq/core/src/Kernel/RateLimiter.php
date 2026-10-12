@@ -20,8 +20,8 @@ final class RateLimiter
         $bucket = substr($bucket, 0, 190);
         Database::query("INSERT INTO `{$this->table}` (bucket, attempts, window_start) VALUES (?, 1, ?)
                          ON DUPLICATE KEY UPDATE
-                           attempts = IF(window_start < ? - INTERVAL ? SECOND, 1, attempts + 1),
-                           window_start = IF(window_start < ? - INTERVAL ? SECOND, VALUES(window_start), window_start)",
+                           attempts = IF(window_start <= ? - INTERVAL ? SECOND, 1, attempts + 1),
+                           window_start = IF(window_start <= ? - INTERVAL ? SECOND, VALUES(window_start), window_start)",
             [$bucket, $now, $now, $seconds, $now, $seconds]);
         return (int)Database::fetchValue("SELECT attempts FROM `{$this->table}` WHERE bucket = ?", [$bucket]) <= $max;
     }

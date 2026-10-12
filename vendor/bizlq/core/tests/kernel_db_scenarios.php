@@ -113,7 +113,60 @@ Database::query("UPDATE {$T}_items SET v = 0");
 [$attempts, $err] = deadlockOnce($T, $childFile, false);
 check('without opt-in the deadlock surfaces (no retry)', $attempts === 1 && $err !== null && Database::isRetryable($err), $err ? substr($err->getMessage(), 0, 80) : 'no error');
 $pe = new PDOException('lock wait'); $pe->errorInfo = ['HY000', 1205, 'Lock wait timeout exceeded'];
-check('a lock wait timeout counts as retryable; a duplicate key does not', Database::isRetryable($pe) && !Database::isRetryable((function () { $e = new PDOException('dup'); $e->errorInfo = ['23000', 1062, 'dup']; return $e; })()));
+check('only a deadlock is retryable: not a lock wait timeout, not a duplicate key', !Database::isRetryable($pe) && !Database::isRetryable((function () { $e = new PDOException('dup'); $e->errorInfo = ['23000', 1062, 'dup']; return $e; })()));
+
+// A lock wait timeout inside a savepoint must undo the whole inner unit.
+Database::query("UPDATE {$T}_items SET v = 0 WHERE id IN (10, 11)");
+$blocker = new PDO('mysql:host=' . DB_HOST . ';port=' . DB_PORT . ';dbname=' . DB_NAME, DB_USER, DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$blocker->beginTransaction(); $blocker->query("SELECT * FROM {$T}_items WHERE id = 11 FOR UPDATE")->fetchAll();
+Database::query('SET SESSION innodb_lock_wait_timeout = 1');
+Database::transaction(function () use ($T) {
+    try {
+        Database::transaction(function () use ($T) {
+            Database::query("UPDATE {$T}_items SET v = 10 WHERE id = 10");
+            Database::query("UPDATE {$T}_items SET v = 11 WHERE id = 11");   // waits, then times out
+        });
+    } catch (PDOException) {}
+});
+$blocker->rollBack();
+Database::query('SET SESSION innodb_lock_wait_timeout = 50');
+check('a timed-out savepoint leaves none of its earlier writes', (int)Database::fetchValue("SELECT v FROM {$T}_items WHERE id = 10") === 0);
+// A deadlock inside a savepoint kills the whole transaction: nothing may run after it.
+function deadlockInSavepoint(string $T, string $childFile, bool $retry): array
+{
+    $proc = proc_open([PHP_BINARY, $childFile, DB_HOST, (string)DB_PORT, DB_USER, DB_PASS, DB_NAME, $T], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+    while (($line = fgets($pipes[1])) !== false && !str_contains($line, 'ready')) {}
+    $attempts = 0; $after = []; $err = null;
+    try {
+        Database::transaction(function () use ($T, &$attempts, &$after, $pipes) {
+            $attempts++;
+            Database::query("UPDATE {$T}_items SET v = v + 100 WHERE id = 1");
+            try {
+                Database::transaction(function () use ($T, $attempts, $pipes) {
+                    if ($attempts === 1) {
+                        fwrite($pipes[0], "go\n"); fflush($pipes[0]);
+                        usleep(400000);
+                        Database::query("UPDATE {$T}_items SET v = v + 100 WHERE id = 2");
+                    }
+                });
+            } catch (PDOException) {}
+            try { Database::query("UPDATE {$T}_items SET v = v + 1000 WHERE id = 3"); $after[] = "write ran on attempt {$attempts}"; }
+            catch (RuntimeException $e) { $after[] = "refused on attempt {$attempts}"; }
+        }, $retry);
+    } catch (Throwable $e) { $err = $e; }
+    stream_get_contents($pipes[1]); proc_close($proc);
+    return [$attempts, $after, $err];
+}
+Database::query("UPDATE {$T}_items SET v = 0");
+[$attempts, $after, $err] = deadlockInSavepoint($T, $childFile, false);
+check('after a deadlock in a savepoint, later writes are refused and the commit fails',
+      // Item 3 holds only the other connection's +1.
+      $after === ['refused on attempt 1'] && $err !== null && (int)Database::fetchValue("SELECT v FROM {$T}_items WHERE id = 3") === 1, json_encode($after) . ' ' . ($err ? get_class($err) : 'no error'));
+Database::query("UPDATE {$T}_items SET v = 0");
+[$attempts, $after, $err] = deadlockInSavepoint($T, $childFile, true);
+check('with retry the whole unit runs again cleanly and commits once',
+      $err === null && $attempts === 2 && (int)Database::fetchValue("SELECT v FROM {$T}_items WHERE id = 1") === 101 && (int)Database::fetchValue("SELECT v FROM {$T}_items WHERE id = 3") === 1001,
+      json_encode($after) . ' id1=' . Database::fetchValue("SELECT v FROM {$T}_items WHERE id = 1") . ' id3=' . Database::fetchValue("SELECT v FROM {$T}_items WHERE id = 3"));
 @unlink($childFile);
 
 echo "\n=== D4: rate limiter ===\n";
@@ -138,6 +191,10 @@ $k2 = Idempotency::scope(Idempotency::newKey(), 'sess1');
 $idem->claim($k2, 7);
 $idem->finish($k2, Response::html('form with errors', 422));
 check('a failed attempt frees the key so the person can retry', $idem->claim($k2, 7)[0] === 'new');
+$k3 = Idempotency::scope(Idempotency::newKey(), 'sess1');
+$idem->claim($k3, 7);
+$idem->finish($k3, Response::redirect('/sales/new', 303)->withFlash('error', 'Price is required.'));
+check('a redirect back with an error is not replayed as saved', $idem->claim($k3, 7)[0] === 'new');
 check('the same raw key in another session is a different key', Idempotency::scope('abc', 's1') !== Idempotency::scope('abc', 's2'));
 
 echo "\n=== D6: kernel double submit ===\n";
@@ -157,6 +214,20 @@ $a = Testing::request($k, 'POST', '/sales', $form);
 $b = Testing::request($k, 'POST', '/sales', $form);
 check('a double-clicked sale runs once and both answers point to it', $app->runs === 1 && $a->headers['Location'] === '/sales/1' && $b->headers['Location'] === '/sales/1');
 check('a form without a key is refused', Testing::request($k, 'POST', '/sales', ['csrf_token' => str_repeat('b', 64)])->status === 400 && $app->runs === 1);
+
+final class TxApp extends App
+{
+    public array $denials = [];
+    public function sessionName(): string { return 'T'; }
+    public function routes(Router $r): void { $r->get('/leaky', function () { Database::beginTransaction(); throw new \Bizlq\Core\Kernel\Forbidden('x.y'); })->ability('a.b'); }
+    public function identify(Request $req, Session $s): ?array { return ['id' => 1]; }
+    public function context(Request $req, ?array $u, Clock $c, string $n, string $r): Context { return new Context(7, 1, new Abilities(['a.b']), Settings::empty(), $c); }
+    public function denied(Context $ctx, Request $req, \Bizlq\Core\Kernel\Forbidden $e): void { $this->denials[] = Database::inTransaction() ? 'inside a transaction' : 'after rollback'; }
+}
+$txApp = new TxApp();
+$_SESSION = [];
+Testing::request(new Kernel($txApp, $clock), 'GET', '/leaky');
+check('a refusal is audited after the open transaction is rolled back', $txApp->denials === ['after rollback'] && !Database::inTransaction(), json_encode($txApp->denials));
 
 echo "\n=== D7: settings store ===\n";
 $store = new DbSettingsStore("{$T}_set", $clock);

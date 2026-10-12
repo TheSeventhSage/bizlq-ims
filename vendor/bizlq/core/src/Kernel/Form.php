@@ -71,7 +71,7 @@ final class Form
             case 'array':
                 return null;
             case 'int':
-                if (!preg_match('/^-?\d+$/', (string)$value)) return "{$label} must be a whole number.";
+                if (!preg_match('/^-?\d{1,15}$/', (string)$value)) return "{$label} must be a whole number.";
                 $value = (int)$value;
                 return null;
             case 'qty':
@@ -79,7 +79,8 @@ final class Form
                 return null;
             case 'money':
                 // Money::parse strips junk silently; check the shape first.
-                if (!preg_match('/^-?(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/', str_replace([' ', '₦'], '', (string)$value))) return "{$label} is not a valid amount.";
+                $plain = str_replace([' ', '₦'], '', (string)$value);
+                if (!preg_match('/^-?(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/', $plain) || strlen(preg_replace('/\D/', '', $plain)) > 15) return "{$label} is not a valid amount.";
                 $value = Money::parse(str_replace(['₦', ','], '', (string)$value));
                 return null;
             case 'min':

@@ -38,6 +38,8 @@ check('legacy alias targets the named route', $alias?->aliasOf === 'c.show' && $
 check('POST needs CSRF by default, GET does not', $r->match('POST', '/customers/1/notes')[0]->needsCsrf() && !$r->match('GET', '/customers')[0]->needsCsrf());
 check('signed routes never need CSRF', !(new Route('POST', '/x', fn() => null, 'signed'))->needsCsrf());
 check('unknown auth kind refused', threw(fn() => new Route('GET', '/x', fn() => null, 'admin')));
+check('an ability cannot be put on a public or signed route', threw(fn() => (new Route('POST', '/x', fn() => null, 'signed'))->ability('a.b'), LogicException::class)
+      && threw(fn() => (new Route('GET', '/x', fn() => null, 'public'))->ability('a.b'), LogicException::class));
 $rp = new Router();
 $rp->get('/p/{a}/{b}', fn() => null);
 check('two parameters', $rp->match('GET', '/p/1/2')[1] === ['a' => '1', 'b' => '2']);
@@ -81,6 +83,10 @@ check('bool refuses junk', $schema->validate('vat_inclusive', 'maybe')[0] === fa
 check('money min enforced', $schema->validate('float', -1)[0] === false && $schema->validate('float', '500000') === [true, 500000]);
 check('money refuses decimals as text', $schema->validate('float', '12.5')[0] === false);
 check('enum allowed only', $schema->validate('costing', 'lifo')[0] === false);
+$intEnum = (new SettingsSchema())->define('days', 'enum', 7, 'S', 'Days', 'a', [7, 14, 30]);
+check('an enum of numbers accepts the submitted text "14"', $intEnum->validate('days', '14') === [true, 14]);
+check('an unchecked box (null) is off, not an error', $schema->validate('vat_inclusive', null) === [true, false]);
+check('a 20-digit number is refused, not a crash', $schema->validate('float', '12345678901234567890')[0] === false);
 check('list cleans and checks members', $schema->validate('tenders', [' cash', 'cash', 'pos', '']) === [true, ['cash', 'pos']] && $schema->validate('tenders', ['bitcoin'])[0] === false);
 check('string max length', $schema->validate('intro', str_repeat('a', 301))[0] === false);
 $mem = new class implements SettingsStore {
@@ -105,6 +111,7 @@ check('system context with no business loads defaults', Settings::load($schema, 
 echo "\n=== K4: CSV, forms, sessions ===\n";
 check('formula cells neutralised', Csv::line(['=SUM(A1)', '+1', '-x', '@a']) === "'=SUM(A1),'+1,'-x,'@a\r\n");
 check('numbers stay numbers, negative included', Csv::line([-500, 12.5, 0]) === "-500,12.5,0\r\n");
+check('a number held as text is not treated as a formula', Csv::line(['-5', '-12.50', '-5+1']) === "-5,-12.50,'-5+1\r\n");
 check('quotes, commas and newlines escaped', Csv::line(['a,b', 'say "hi"', "x\ny"]) === "\"a,b\",\"say \"\"hi\"\"\",\"x\ny\"\r\n");
 check('per-column formatter runs before safety', Csv::line(['08031234567'], [0 => fn($v) => '=' . $v]) === "'=08031234567\r\n");
 $f = Form::check(['qty' => '2.5', 'price' => '1,500.50', 'm' => 'pos', 'when' => '2026-02-30', 'email' => ' A@B.COM ', 'ph' => '+234 0803 123 4567'],
@@ -114,6 +121,8 @@ check('impossible date refused', isset($f->errors['when']));
 check('optional empty field is null', array_key_exists('note', $f->values) && $f->values['note'] === null);
 $g = Form::check(['price' => 'abc', 'qty' => '1.23456', 'n' => ['x'], 'r' => ''], ['price' => 'money', 'qty' => 'qty', 'n' => 'int', 'r' => 'required']);
 check('junk amount refused (not silently zero)', isset($g->errors['price']));
+$h = Form::check(['a' => '12345678901234567890', 'n' => '123456789012345678901'], ['a' => 'money', 'n' => 'int']);
+check('a 20-digit amount or number is refused, not a crash', isset($h->errors['a']) && isset($h->errors['n']));
 check('more than 4 decimals refused', isset($g->errors['qty']));
 check('an array where text is expected refused', isset($g->errors['n']));
 check('required empty refused', isset($g->errors['r']) && !$g->ok());
@@ -123,6 +132,7 @@ foreach (['//evil.com', 'https://evil.com', "/a\r\nSet-Cookie:x", '/a\\b', 'rela
     if (Session::safeReturn($bad) !== null) check('safeReturn refuses ' . json_encode($bad), false);
 }
 check('safeReturn refuses off-site and header tricks', true);
+check('safeReturn refuses a tab that browsers would strip into //', Session::safeReturn("/\t/evil.com") === null && Session::safeReturn("/\x00x") === null);
 
 echo "\n=== K5: views and responses ===\n";
 $dir = sys_get_temp_dir() . '/bizlq_view_' . getmypid();
@@ -130,11 +140,18 @@ $dir = sys_get_temp_dir() . '/bizlq_view_' . getmypid();
 file_put_contents("$dir/layout.php", '<main><?= $v->section("title") ?>|<?= $v->section("content") ?></main>');
 file_put_contents("$dir/page.php", '<?php $v->layout("layout"); $v->start("title"); ?>T:<?= $v->e($name) ?><?php $v->stop(); ?>Hi <?= $v->e($name) ?>');
 file_put_contents("$dir/boom.php", '<?php throw new RuntimeException("x");');
+file_put_contents("$dir/outer.php", '<html><?= $v->section("content") ?></html>');
+file_put_contents("$dir/inner.php", '<?php $v->layout("outer"); ?><nav>N</nav><?= $v->section("content") ?>');
+file_put_contents("$dir/leaf.php", '<?php $v->layout("inner"); ?>PAGE');
+file_put_contents("$dir/unclosed.php", '<?php $v->start("x"); ?>half');
 $view = new View([$dir]);
 check('layout with sections and escaping', $view->render('page', ['name' => '<b>Ada</b>']) === '<main>T:&lt;b&gt;Ada&lt;/b&gt;|Hi &lt;b&gt;Ada&lt;/b&gt;</main>');
 $lvl = ob_get_level();
 check('a failing template throws and leaves no open buffer', threw(fn() => $view->render('boom')) && ob_get_level() === $lvl);
 check('template name with .. refused', threw(fn() => $view->render('../etc/passwd')));
+check('nested layouts keep the inner layout', $view->render('leaf') === '<html><nav>N</nav>PAGE</html>', $view->render('leaf'));
+$lvl = ob_get_level();
+check('start() without stop() is an error and leaks no buffer', threw(fn() => $view->render('unclosed'), LogicException::class) && ob_get_level() === $lvl);
 array_map('unlink', glob("$dir/*.php")); @rmdir($dir);
 $post = new Request('POST', '/logout', '/logout', [], [], [], '', [], [], '127.0.0.1', false, 'ims.local');
 $off = Response::redirect('https://crm.example/login.php?signed_out=1', 303)->forPostOrigin($post);
@@ -144,8 +161,17 @@ check('GET redirect off-origin is untouched', Response::redirect('https://crm.ex
 $csv = Response::csv('sales 2026.csv', ['name', 'total'], (function () { yield ['=bad', 100]; })());
 check('CSV streams with BOM, safe cells, no-store, safe filename', Testing::body($csv) === "\xEF\xBB\xBFname,total\r\n'=bad,100\r\n" && $csv->headers['Cache-Control'] === 'no-store' && str_contains($csv->headers['Content-Disposition'], 'sales_2026.csv'));
 
+if (function_exists('imagecreatetruecolor')) {
+    $img = imagecreatetruecolor(1, 1); ob_start(); imagepng($img); $png = (string)ob_get_clean();
+    $png = substr($png, 0, 16) . pack('NN', 12000, 12000) . substr($png, 24);   // claims 12000 x 12000
+    $tmp = tempnam(sys_get_temp_dir(), 'up'); file_put_contents($tmp, $png);
+    [$name, $why] = \Bizlq\Core\Kernel\Upload::image(['error' => UPLOAD_ERR_OK, 'tmp_name' => $tmp, 'size' => strlen($png)], sys_get_temp_dir() . '/up_' . getmypid());
+    check('a tiny file claiming a giant canvas is refused before decoding', $name === null && str_contains($why, 'megapixels'), $why);
+    @unlink($tmp);
+}
+
 echo "\n=== K6: kernel pipeline (fake app) ===\n";
-final class FakeApp extends App
+class FakeApp extends App
 {
     public array $users = [1 => ['id' => 1, 'abilities' => ['sales.record'], 'access' => 'active'], 2 => ['id' => 2, 'abilities' => ['sales.record'], 'access' => 'read_only'],
                           3 => ['id' => 3, 'abilities' => [], 'access' => 'expired'], 4 => ['id' => 4, 'abilities' => [], 'access' => 'active', 'needs2fa' => true]];
@@ -169,7 +195,6 @@ final class FakeApp extends App
         $r->get('/crash', function () { throw new RuntimeException('boom'); }, 'user');
         $r->post('/billing/pay', fn(Request $q, Context $c) => Response::html('paying'))->ability('sales.record')->flag('readOnlyAllowed');
         $r->post('/api/ack', fn(Request $q, Context $c) => Response::json(['ok' => true]), 'signed');
-        $r->get('/noability', fn() => Response::html('x'));
         $r->alias('GET', '/sales.php', 'login');
     }
     public function identify(Request $req, Session $s): ?array { $id = $s->get('user_id'); return $id ? ($this->users[$id] ?? null) : null; }
@@ -210,7 +235,11 @@ check('flash moved into the session on redirect', ($_SESSION['flash']['msg'] ?? 
 check('feature off gives 404', kreq($k, 'GET', '/reports')->status === 404);
 check('handler not returning a Response gives 500', kreq($k, 'GET', '/bad')->status === 500);
 check('a crash gives 500, not a white page', kreq($k, 'GET', '/crash')->status === 500);
-check('a route without an ability is a 500 config error', kreq($k, 'GET', '/noability')->status === 500);
+check('a route without an ability is refused when the kernel starts', threw(function () {
+    $bad = new class extends FakeApp { public function routes(Router $r): void { $r->get('/x', fn() => Response::html('x')); } };
+    new Kernel($bad, new FixedClock());
+}, LogicException::class));
+check('a 405 lists the allowed methods', ($m405 = kreq($k, 'PUT', '/sales'))->status === 405 && ($m405->headers['Allow'] ?? '') === 'GET, POST');
 check('unknown path 404, wrong method 405', kreq($k, 'GET', '/zzz')->status === 404 && kreq($k, 'PUT', '/sales')->status === 405);
 check('legacy alias answers 308', ($a = kreq($k, 'GET', '/sales.php'))->status === 308 && $a->headers['Location'] === '/login');
 $_SESSION = ['user_id' => 2, 'csrf_token' => str_repeat('a', 64)];

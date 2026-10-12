@@ -31,8 +31,8 @@ final class Phone
         // A trunk 0 kept after +234 is a common slip.
         if (strlen($digits) === 11 && $digits[0] === '0') $digits = substr($digits, 1);
 
-        // 6. Allocated mobile ranges only: 070x, 080x, 081x, 090x, 091x.
-        if (!preg_match('/^(70|80|81|90|91)[0-9]{8}$/', $digits)) return null;
+        // 6. Mobile ranges only: 070x, 080x, 081x, 090x, 091x; 0700, 0800, 0900 are not mobile.
+        if (!preg_match('/^(70[1-9]|80[1-9]|81[0-9]|90[1-9]|91[0-9])[0-9]{7}$/', $digits)) return null;
         return '+234' . $digits;
     }
 

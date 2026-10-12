@@ -74,6 +74,15 @@ final class Router
     /** @return list<Route> */
     public function all(): array { return $this->routes; }
 
+    /** @return list<string> methods that exist for this path, for a 405 Allow header */
+    public function methodsFor(string $path): array
+    {
+        $path = '/' . trim($path, '/');
+        $m = [];
+        foreach ($this->routes as $r) if ($this->matchPath($r->path, $path) !== null) $m[] = $r->method;
+        return array_values(array_unique($m));
+    }
+
     private function index(): void
     {
         foreach ($this->routes as $r) {

@@ -44,7 +44,8 @@ final class Idempotency
     // A redirect is the result to replay; anything else frees the key.
     public function finish(string $scoped, Response $res): void
     {
-        if ($res->isRedirect() && $res->status < 400) {
+        $failed = array_filter($res->flash, fn($f) => $f[0] === 'error');
+        if ($res->isRedirect() && !$failed) {
             Database::query("UPDATE `{$this->table}` SET status = ?, location = ? WHERE `key` = ?", [$res->status, $res->headers['Location'], $scoped]);
         } else {
             $this->release($scoped);

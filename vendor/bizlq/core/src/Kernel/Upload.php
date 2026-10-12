@@ -19,6 +19,8 @@ final class Upload
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($tmp);
         $info = @getimagesize($tmp);
         if (!isset(self::TYPES[$mime]) || $info === false) return [null, 'Only JPG, PNG or WebP images are accepted.'];
+        // Decoding costs width x height x 4 bytes; refuse giant canvases first.
+        if ((int)$info[0] * (int)$info[1] > 25_000_000) return [null, 'The image is too large (over 25 megapixels).'];
         if (!is_dir($dir) && !mkdir($dir, 0775, true)) return [null, 'The image could not be stored.'];
         $name = bin2hex(random_bytes(12)) . '.' . self::TYPES[$mime];
         $dest = rtrim($dir, '/\\') . '/' . $name;

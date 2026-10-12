@@ -22,10 +22,14 @@ final class View
         while ($this->layout !== null) {
             $layout = $this->layout;
             $this->layout = null;
-            $this->sections['content'] ??= $content;
+            $this->sections['content'] = $content;
             $content = $this->capture($layout, $data);
         }
         $this->sections = [];
+        if ($this->open) {
+            while ($this->open) { array_pop($this->open); ob_end_clean(); }
+            throw new \LogicException('A template called start() without stop().');
+        }
         return $content;
     }
 

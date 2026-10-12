@@ -29,7 +29,12 @@ final class Route
     }
 
     public function name(string $name): self { $this->name = $name; return $this; }
-    public function ability(string $ability): self { $this->ability = $ability; $this->auth = 'ability'; return $this; }
+    public function ability(string $ability): self
+    {
+        if ($this->auth === 'signed' || $this->auth === 'public') throw new \LogicException("A {$this->auth} route cannot require an ability.");
+        $this->ability = $ability; $this->auth = 'ability';
+        return $this;
+    }
     public function feature(string $feature): self { $this->feature = $feature; return $this; }
     public function csrf(bool $on): self { $this->csrf = $on; return $this; }
     public function flag(string ...$flags): self { foreach ($flags as $f) $this->flags[$f] = true; return $this; }

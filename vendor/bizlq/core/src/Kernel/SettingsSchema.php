@@ -41,11 +41,12 @@ final class SettingsSchema
         switch ($d['type']) {
             case 'bool':
                 if (is_bool($value)) return [true, $value];
+                if ($value === null) return [true, false];
                 if (in_array($value, [1, 0, '1', '0', 'on', 'off', 'true', 'false', ''], true)) return [true, in_array($value, [1, '1', 'on', 'true'], true)];
                 return [false, 'must be on or off'];
             case 'int':
             case 'money':
-                if (is_string($value) && preg_match('/^-?\d+$/', trim($value))) $value = (int)$value;
+                if (is_string($value) && preg_match('/^-?\d{1,15}$/', trim($value))) $value = (int)$value;
                 if (!is_int($value)) return [false, 'must be a whole number'];
                 if ($d['min'] !== null && $value < $d['min']) return [false, "must be at least {$d['min']}"];
                 if ($d['max'] !== null && $value > $d['max']) return [false, "must be at most {$d['max']}"];
@@ -56,7 +57,8 @@ final class SettingsSchema
                 if ($d['max'] !== null && mb_strlen($value) > $d['max']) return [false, "must be at most {$d['max']} characters"];
                 return [true, $value];
             case 'enum':
-                return in_array($value, $d['allowed'], true) ? [true, $value] : [false, 'is not one of the allowed choices'];
+                foreach ($d['allowed'] as $a) if ((string)$a === (is_scalar($value) ? (string)$value : null)) return [true, $a];
+                return [false, 'is not one of the allowed choices'];
             case 'list':
                 if (!is_array($value) || array_filter($value, fn($v) => !is_string($v))) return [false, 'must be a list of text'];
                 $value = array_values(array_unique(array_filter(array_map('trim', $value), fn($v) => $v !== '')));

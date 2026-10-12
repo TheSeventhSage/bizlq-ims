@@ -76,7 +76,8 @@ final class Session
     // Local paths only: no scheme, no protocol-relative, no backslash or newline.
     public static function safeReturn(string $path): ?string
     {
-        if ($path === '' || $path[0] !== '/' || str_starts_with($path, '//') || strpbrk($path, "\\\r\n") !== false) return null;
+        // Browsers strip tabs and newlines, so any control byte could hide '//'.
+        if ($path === '' || $path[0] !== '/' || str_starts_with($path, '//') || strpbrk($path, '\\') !== false || preg_match('/[\x00-\x1F\x7F]/', $path)) return null;
         return $path;
     }
 

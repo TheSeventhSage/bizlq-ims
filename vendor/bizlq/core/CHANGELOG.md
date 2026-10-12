@@ -5,7 +5,7 @@
 ### Breaking
 
 - **`Database` sets the session time zone to `+01:00` on every connection** (override with a `DB_TIME_ZONE` constant). Nigeria has no daylight saving, so SQL `NOW()` and `CURDATE()` now agree with PHP's Africa/Lagos clock on any server. `TIMESTAMP` columns now display in Lagos time.
-- **`Phone::normalize` has new rules.** A trunk 0 kept after +234 is accepted (`+234 0803 123 4567` and `23408031234567` become `+2348031234567`; CRM-011). Only allocated mobile ranges are valid: after the leading 0 the next two digits must be 70, 80, 81, 90 or 91, so `0713...` is now refused (CRM-017). The vector `["+23408031234567", null]` changed to `"+2348031234567"`, and 10 vectors were added. `Phone::stillValid()` lets each app report stored numbers the new rule refuses.
+- **`Phone::normalize` has new rules.** A trunk 0 kept after +234 is accepted (`+234 0803 123 4567` and `23408031234567` become `+2348031234567`; CRM-011). Only allocated mobile ranges are valid: after the leading 0 the next two digits must be 70, 80, 81, 90 or 91, so `0713...` is now refused (CRM-017). The vector `["+23408031234567", null]` changed to `"+2348031234567"`, and 15 vectors were added. `Phone::stillValid()` lets each app report stored numbers the new rule refuses.
 
 ### Added: the kernel (`Bizlq\Core\Kernel`)
 
@@ -17,9 +17,17 @@ A small front-controller kernel in plain PHP, no container. Pieces: `Kernel` (on
 - `Csv`: formula-safe lines; numbers stay numbers; per-column formatters.
 - `Csrf::verify()` also accepts the `X-CSRF-Token` header and refuses an empty token.
 
+### Fixes from the independent logic review (before release)
+
+- `Database`: a failed savepoint always rolls back to the savepoint. After a deadlock, which kills the whole transaction, later statements and the commit throw instead of running outside any transaction. Only deadlocks retry; a lock wait timeout surfaces at once. The query counter also counts begins, commits and failed statements.
+- `Kernel`: an open transaction is rolled back before a refusal is audited or an idempotency key is released. Routes missing an ability are refused when the kernel starts. A 405 sends `Allow`. Routes flagged `closeSession` release the session lock before the handler runs.
+- `Route::ability()` refuses public and signed routes. `Idempotency` replays only a redirect without an error flash. `View` keeps nested layouts and refuses an unclosed `start()`. `Session::safeReturn` refuses any control byte. `Upload` refuses images over 25 megapixels before decoding. `Form` and `SettingsSchema` refuse numbers over 15 digits. Enum settings match numbers sent as text; an unchecked box is off. `RateLimiter` windows are exact. `Csv` leaves plain numbers held as text unquoted.
+- `Phone`: 0700, 0800 and 0900 are refused (vanity, toll-free and premium in the NCC plan, not mobile).
+- By design and documented: `Settings::set` is the low-level store call; apps audit and send events in their own service (the IMS `SettingsService` does both). Test factories stay in each app, because the schemas differ.
+
 ### Gates
 
-`tests/kernel_scenarios.php` (97 checks, no database) and `tests/kernel_db_scenarios.php` (25 checks, needs a database whose name ends in `_test`, including a forced real deadlock). `tests/core_scenarios.php` still passes with the new phone vectors.
+`tests/kernel_scenarios.php` (108 checks, no database) and `tests/kernel_db_scenarios.php` (30 checks, needs a database whose name ends in `_test`, including a forced real deadlock). `tests/core_scenarios.php` still passes with the new phone vectors.
 
 ### Unchanged
 

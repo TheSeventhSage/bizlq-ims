@@ -10,7 +10,7 @@ use Throwable;
 // PDO singleton built from the app's DB_* constants.
 class Database
 {
-    private const RETRY_CODES = [1213, 1205];   // deadlock, lock wait timeout
+    private const DEADLOCK = 1213;
     private const MAX_RETRIES = 2;
 
     private static ?PDO $instance = null;
@@ -18,6 +18,8 @@ class Database
     /** @var array<int, list<callable>> after-commit callbacks by savepoint depth */
     private static array $after = [];
     private static int $queries = 0;
+    // Set when the server killed the transaction; later statements must not run.
+    private static ?Throwable $doomedBy = null;
     private static float $queryTime = 0.0;
 
     public static function getInstance(): PDO
@@ -47,11 +49,18 @@ class Database
 
     public static function query(string $sql, array $params = []): PDOStatement
     {
+        self::refuseIfDoomed();
         $t = microtime(true);
-        $stmt = self::getInstance()->prepare($sql);
-        $stmt->execute($params);
         self::$queries++;
-        self::$queryTime += microtime(true) - $t;
+        try {
+            $stmt = self::getInstance()->prepare($sql);
+            $stmt->execute($params);
+        } catch (PDOException $e) {
+            if (self::isDeadlock($e) && self::inTransaction()) self::$doomedBy = $e;
+            throw $e;
+        } finally {
+            self::$queryTime += microtime(true) - $t;
+        }
         return $stmt;
     }
 
@@ -79,12 +88,16 @@ class Database
     public static function beginTransaction(): void
     {
         self::getInstance()->beginTransaction();
+        self::$queries++;
         self::$after = [0 => []];
+        self::$doomedBy = null;
     }
 
     public static function commit(): void
     {
+        self::refuseIfDoomed();
         self::getInstance()->commit();
+        self::$queries++;
         self::flushAfterCommit();
     }
 
@@ -92,6 +105,7 @@ class Database
     {
         if (self::inTransaction()) self::$instance->rollBack();
         self::$after = [];
+        self::$doomedBy = null;
     }
 
     // Never opens a connection just to answer.
@@ -128,7 +142,9 @@ class Database
             self::beginTransaction();
             try {
                 $result = $fn();
+                self::refuseIfDoomed();
                 self::getInstance()->commit();
+                self::$queries++;
             } catch (Throwable $e) {
                 self::rollback();
                 if ($retry && $attempt < self::MAX_RETRIES && self::isRetryable($e)) {
@@ -142,12 +158,25 @@ class Database
         }
     }
 
+    // Only deadlocks retry; a lock wait timeout surfaces at once.
     public static function isRetryable(Throwable $e): bool
     {
         for (; $e !== null; $e = $e->getPrevious()) {
-            if ($e instanceof PDOException && in_array((int)($e->errorInfo[1] ?? 0), self::RETRY_CODES, true)) return true;
+            if (self::isDeadlock($e)) return true;
         }
         return false;
+    }
+
+    private static function isDeadlock(Throwable $e): bool
+    {
+        return $e instanceof PDOException && (int)($e->errorInfo[1] ?? 0) === self::DEADLOCK;
+    }
+
+    private static function refuseIfDoomed(): void
+    {
+        if (self::$doomedBy !== null && self::inTransaction()) {
+            throw new \RuntimeException('The database rolled this transaction back (deadlock); its work was not saved.', 0, self::$doomedBy);
+        }
     }
 
     private static function savepoint(callable $fn): mixed
@@ -161,9 +190,12 @@ class Database
             self::$after[self::$depth - 1] = array_merge(self::$after[self::$depth - 1] ?? [], self::$after[self::$depth]);
             return $result;
         } catch (Throwable $e) {
-            // After a deadlock InnoDB already rolled everything back; keep the real error.
-            if (!self::isRetryable($e) && self::getInstance()->inTransaction()) {
-                try { self::getInstance()->exec("ROLLBACK TO SAVEPOINT {$sp}"); } catch (Throwable) {}
+            // A deadlock already killed the whole transaction; otherwise undo this unit.
+            if (self::$doomedBy === null && !self::isRetryable($e)) {
+                try { self::getInstance()->exec("ROLLBACK TO SAVEPOINT {$sp}"); }
+                catch (Throwable $rb) { self::$doomedBy = $rb; }
+            } elseif (self::$doomedBy === null) {
+                self::$doomedBy = $e;
             }
             throw $e;
         } finally {

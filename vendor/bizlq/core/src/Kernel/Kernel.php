@@ -18,6 +18,9 @@ final class Kernel
     {
         $this->router = new Router($app->basePath());
         $app->routes($this->router);
+        foreach ($this->router->all() as $r) {
+            if ($r->auth === 'ability' && $r->ability === null && $r->aliasOf === null) throw new \LogicException("Route {$r->method} {$r->path} needs an ability.");
+        }
     }
 
     public function router(): Router { return $this->router; }
@@ -43,7 +46,11 @@ final class Kernel
                 return $this->finish($req, Response::redirect('https://' . $req->host . $req->rawUri, 301), null, null, '', $t0, $db0);
             }
             [$route, $params, $status] = $this->router->match($req->method, $req->path);
-            if ($route === null) return $this->finish($req, $this->app->error($status, $req, null), null, null, '', $t0, $db0);
+            if ($route === null) {
+                $res = $this->app->error($status, $req, null);
+                if ($status === 405) $res->headers['Allow'] = implode(', ', $this->router->methodsFor($req->path));
+                return $this->finish($req, $res, null, null, '', $t0, $db0);
+            }
             $req->params = $params;
             if ($route->aliasOf !== null) {
                 return $this->finish($req, Response::redirect($this->router->aliasTarget($route, $req), 308), $route, null, '', $t0, $db0);
@@ -88,6 +95,8 @@ final class Kernel
                 return $this->finish($req, $r, $route, $ctx, $nonce, $t0, $db0, $session);
             }
 
+            if ($session !== null && $route->has('closeSession')) $session->close();
+
             $scoped = null;
             if ($route->has('idempotent') && $req->isUnsafe() && $this->idempotency !== null) {
                 $key = $req->str(Idempotency::FIELD);
@@ -102,15 +111,19 @@ final class Kernel
             try {
                 $res = $this->call($route, $req, $ctx);
             } catch (Throwable $e) {
+                if (Database::inTransaction()) Database::rollback();
                 if ($scoped !== null) $this->idempotency->release($scoped);
                 throw $e;
             }
             if ($scoped !== null) $this->idempotency->finish($scoped, $res);
             return $this->finish($req, $res, $route, $ctx, $nonce, $t0, $db0, $session);
         } catch (Forbidden $e) {
+            // Roll back first, so the audit row is not lost with it.
+            if (Database::inTransaction()) Database::rollback();
             if ($ctx !== null) $this->app->denied($ctx, $req, $e);
             return $this->finish($req, $this->app->error(403, $req, $ctx, $e->getMessage()), $route, $ctx, $nonce, $t0, $db0, $session);
         } catch (HttpError $e) {
+            if (Database::inTransaction()) Database::rollback();
             return $this->finish($req, $this->app->error($e->status, $req, $ctx, $e->getMessage()), $route, $ctx, $nonce, $t0, $db0, $session);
         } catch (Throwable $e) {
             Logger::error('Unhandled ' . get_class($e) . ': ' . $e->getMessage() . ' at ' . $e->getFile() . ':' . $e->getLine());
