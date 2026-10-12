@@ -157,6 +157,9 @@ $post = new Request('POST', '/logout', '/logout', [], [], [], '', [], [], '127.0
 $off = Response::redirect('https://crm.example/login.php?signed_out=1', 303)->forPostOrigin($post);
 check('POST redirect to another origin becomes a 200 refresh page', $off->status === 200 && str_contains($off->body, 'http-equiv="refresh"') && !isset($off->headers['Location']));
 check('POST redirect on the same origin is untouched', Response::redirect('/sales', 303)->forPostOrigin($post)->status === 303);
+check('POST redirect to the same host on another port is treated as another origin', Response::redirect('http://ims.local:8080/x', 303)->forPostOrigin($post)->status === 200);
+check('POST redirect from https down to http is treated as another origin', Response::redirect('http://ims.local/x', 303)->forPostOrigin(new Request('POST', '/', '/', [], [], [], '', [], [], '', true, 'ims.local'))->status === 200);
+check('POST redirect to the same full origin is untouched', Response::redirect('http://IMS.local:80/sales', 303)->forPostOrigin($post)->status === 303);
 check('GET redirect off-origin is untouched', Response::redirect('https://crm.example/')->forPostOrigin(new Request('GET', '/', '/', [], [], [], '', [], [], '', false, 'ims.local'))->status === 302);
 $csv = Response::csv('sales 2026.csv', ['name', 'total'], (function () { yield ['=bad', 100]; })());
 check('CSV streams with BOM, safe cells, no-store, safe filename', Testing::body($csv) === "\xEF\xBB\xBFname,total\r\n'=bad,100\r\n" && $csv->headers['Cache-Control'] === 'no-store' && str_contains($csv->headers['Content-Disposition'], 'sales_2026.csv'));

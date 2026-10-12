@@ -4,7 +4,7 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit('CLI only'); }
 require __DIR__ . '/_test_env.php';
 require __DIR__ . '/../../config/config.php';
 
-const GATES = ['guard', 'golden', 'architecture', 'integrity', 'tier_upgrade', 'rbac', 'billing', 'purchasing', 'location', 'customer', 'returns_tax', 'uom_batch', 'cashup',
+const GATES = ['guard', 'golden', 'architecture', 'settings', 'integrity', 'tier_upgrade', 'rbac', 'billing', 'purchasing', 'location', 'customer', 'returns_tax', 'uom_batch', 'cashup',
                'platform', 'reliability', 'money', 'csp', 'twofactor', 'core', 'kernel', 'integration', 'integration_off', 'sso', 'lookup', 'order', 'movements'];
 const GATES_ON = ['integrity', 'tier_upgrade', 'rbac', 'billing', 'purchasing', 'location', 'customer', 'returns_tax', 'uom_batch', 'cashup',
                   'platform', 'reliability', 'money', 'twofactor'];
@@ -28,12 +28,12 @@ function devFingerprint(): ?string
     $pdo = new PDO('mysql:host=' . DB_HOST . ';port=' . DB_PORT . ';charset=utf8mb4', DB_USER, DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     $q = $pdo->quote($guard);
     $tables = $pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema = {$q} AND table_type = 'BASE TABLE'
-                           AND table_name NOT IN ('integration_nonces', 'integration_state', 'rate_limits') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
+                           AND table_name NOT IN ('integration_nonces', 'integration_state', 'rate_limits', 'sso_codes', 'sso_sessions') ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN);
     if (!$tables) return null;
     $rows = $pdo->query('CHECKSUM TABLE ' . implode(',', array_map(fn($t) => "`{$guard}`.`{$t}`", $tables)))->fetchAll(PDO::FETCH_NUM);
     $schema = [];
     foreach ([
-        "SELECT table_name, table_type, auto_increment FROM information_schema.tables WHERE table_schema = {$q} AND table_name NOT IN ('integration_nonces', 'integration_state', 'rate_limits') ORDER BY 1",
+        "SELECT table_name, table_type, auto_increment FROM information_schema.tables WHERE table_schema = {$q} AND table_name NOT IN ('integration_nonces', 'integration_state', 'rate_limits', 'sso_codes', 'sso_sessions') ORDER BY 1",
         "SELECT table_name, column_name, column_type, is_nullable, column_default, extra FROM information_schema.columns WHERE table_schema = {$q} ORDER BY 1, ordinal_position",
         "SELECT table_name, index_name, seq_in_index, column_name, non_unique FROM information_schema.statistics WHERE table_schema = {$q} ORDER BY 1, 2, 3",
         "SELECT trigger_name, action_statement FROM information_schema.triggers WHERE trigger_schema = {$q} ORDER BY 1",

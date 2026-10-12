@@ -23,19 +23,20 @@ $checks = [
         'customer payments whose invoice is missing'  => 'SELECT cp.tenant_id, cp.id FROM customer_payments cp LEFT JOIN invoices v ON v.id = cp.invoice_id WHERE cp.invoice_id IS NOT NULL AND v.id IS NULL',
         "ledger rows for a missing sale"              => "SELECT f.tenant_id, f.id FROM financial_ledger f LEFT JOIN sales s ON s.id = f.reference_id WHERE f.reference_type = 'sale' AND s.id IS NULL",
         'cost lots whose product is missing'          => 'SELECT c.tenant_id, c.id FROM cost_lots c LEFT JOIN products p ON p.id = c.product_id WHERE p.id IS NULL',
-        'order lines whose order is missing'          => 'SELECT ol.id, ol.order_id FROM order_lines ol LEFT JOIN orders o ON o.id = ol.order_id WHERE o.id IS NULL',
+        'order lines whose order is missing'          => "SELECT 'unknown', ol.id FROM order_lines ol LEFT JOIN orders o ON o.id = ol.order_id WHERE o.id IS NULL",
         'user locations pointing nowhere'             => 'SELECT ul.tenant_id, ul.user_id FROM user_locations ul LEFT JOIN users u ON u.id = ul.user_id LEFT JOIN locations l ON l.id = ul.location_id WHERE u.id IS NULL OR l.id IS NULL',
         'role permissions whose role is missing'      => 'SELECT rp.tenant_id, rp.role_id FROM role_permissions rp LEFT JOIN roles r ON r.id = rp.role_id WHERE r.id IS NULL',
-        'rows of a business that no longer exists'    => "SELECT x.tenant_id, x.n FROM (SELECT tenant_id, COUNT(*) n FROM products GROUP BY tenant_id UNION ALL SELECT tenant_id, COUNT(*) FROM sales GROUP BY tenant_id
-                                                          UNION ALL SELECT tenant_id, COUNT(*) FROM stock_movements GROUP BY tenant_id UNION ALL SELECT tenant_id, COUNT(*) FROM users GROUP BY tenant_id) x
-                                                          LEFT JOIN tenants t ON t.id = x.tenant_id WHERE t.id IS NULL",
+        'rows of a business that no longer exists'    => '__GONE__',
     ],
     'Ledger' => [
         "legacy 'opening'/'closing' snapshot movements" => "SELECT tenant_id, id FROM stock_movements WHERE movement_type IN ('opening','closing')",
         'movements with a negative running balance'   => 'SELECT tenant_id, id FROM stock_movements WHERE balance_after < 0',
-        'stock that differs from its ledger'          => 'SELECT i.tenant_id, i.product_id FROM inventory i WHERE ABS(i.quantity - (SELECT COALESCE(SUM(m.quantity),0) FROM stock_movements m WHERE m.product_id = i.product_id)) > 0.0001',
+        'stock that differs from its ledger'          => 'SELECT i.tenant_id, i.product_id FROM inventory i LEFT JOIN (SELECT product_id, SUM(quantity) q FROM stock_movements GROUP BY product_id) m
+                                                          ON m.product_id = i.product_id WHERE ABS(i.quantity - COALESCE(m.q, 0)) > 0.0001',
         'movements with no reference type'            => "SELECT tenant_id, id FROM stock_movements WHERE reference_type IS NULL AND reference_id IS NOT NULL",
-        'ledger revenue not matching sale totals'     => "SELECT s.tenant_id, s.id FROM sales s WHERE s.status = 'completed' AND s.revenue <> (SELECT COALESCE(SUM(f.amount),0) FROM financial_ledger f WHERE f.reference_type = 'sale' AND f.reference_id = s.id AND f.type = 'revenue' AND f.amount > 0)",
+        'ledger revenue not matching sale totals'     => "SELECT s.tenant_id, s.id FROM sales s LEFT JOIN (SELECT reference_id, SUM(amount) amt FROM financial_ledger
+                                                          WHERE reference_type = 'sale' AND type = 'revenue' AND amount > 0 GROUP BY reference_id) f ON f.reference_id = s.id
+                                                          WHERE s.status = 'completed' AND s.revenue <> COALESCE(f.amt, 0)",
     ],
     'Setup' => [
         'businesses with no Main location'            => 'SELECT t.id, t.business_name FROM tenants t LEFT JOIN locations l ON l.tenant_id = t.id AND l.is_main = 1 WHERE l.id IS NULL',
@@ -43,6 +44,9 @@ $checks = [
         'cash-ups with no location'                   => 'SELECT tenant_id, id FROM cash_ups WHERE location_id IS NULL',
     ],
 ];
+
+$tables = $pdo->query("SELECT table_name FROM information_schema.columns WHERE table_schema = " . $pdo->quote($dbName) . " AND column_name = 'tenant_id' AND table_name <> 'tenants'")->fetchAll(PDO::FETCH_COLUMN);
+$checks['Orphans']['rows of a business that no longer exists'] = 'SELECT x.tenant_id, x.t FROM (' . implode(' UNION ALL ', array_map(fn($t) => "SELECT tenant_id, '{$t}' t FROM `{$t}`", $tables)) . ') x LEFT JOIN tenants b ON b.id = x.tenant_id WHERE x.tenant_id IS NOT NULL AND b.id IS NULL';
 
 $issues = 0;
 echo "Data health of {$dbName} (read-only)\n";

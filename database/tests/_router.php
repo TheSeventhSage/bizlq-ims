@@ -10,7 +10,11 @@ if (preg_match('#^/o/([a-z0-9-]{3,40})/?$#', $path, $m)) {
     require $public . '/order.php';
     return true;
 }
-// Same as Apache: unknown paths go to the kernel front controller.
+// Same as Apache: missing assets 404; other unknown paths go to the kernel.
+if ($path !== '/' && !is_file($public . $path) && !is_dir($public . $path) && preg_match('/\.(css|js|map|png|jpe?g|gif|svg|webp|ico|woff2?|ttf)$/i', $path)) {
+    http_response_code(404);
+    return true;
+}
 if ($path !== '/' && !is_file($public . $path) && !is_dir($public . $path)) {
     chdir($public);
     require $public . '/app.php';

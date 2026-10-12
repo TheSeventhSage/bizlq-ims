@@ -8,8 +8,8 @@ Three rules hold everywhere (since the revamp's Phase 0, 2026-10-11):
   `database/tests/_test_bootstrap.php` (or `_test_env.php` for the test web server), which refuses any
   database whose name does not end in `_test`. The default is `ims_test`; set `IMS_TEST_DB` to use another.
 - **The dev database is guarded.** `run_all.php` fingerprints every table of `ims_db` before and after a run
-  and fails the run if anything changed (it skips `integration_nonces`, `integration_state` and `rate_limits`,
-  which the Customers app's scheduled pull writes).
+  and fails the run if anything changed (it skips `integration_nonces`, `integration_state`, `rate_limits`, `sso_codes` and `sso_sessions`,
+  which the Customers app's scheduled pull and its sign-in write on the dev site).
 - **No outside services from tests.** Under test, email goes to `logs/test-mail.log`, Paystack calls throw,
   and the Customers app is a stub or unreachable (`127.0.0.1:9`). `run_jobs.php` is never run by a test.
 - **The guard is itself a gate.** `guard_scenarios.php` (first in `run_all.php`) proves the refusals: dev database
@@ -56,7 +56,8 @@ flowchart LR
 ```
 
 - **All gates:** `php database/tests/run_all.php` drops and rebuilds `ims_test` from the migrations, then runs the
-  22 gates with the integration off and 16 of them again with it on (the same list CI runs). Options:
+  gates with the integration off (`guard`, `golden`, `architecture`, `settings`, `kernel` and the 22 feature gates) and 14 of
+  them again with it on (the same list CI runs). Options:
   `--only=money,rbac`, `--no-reset`, `--plan` (also runs the system-test-plan suites, record only).
 - **One gate:** `php database/tests/money_scenarios.php` (on the existing `ims_test`).
 - **Plan suites:** `PLAN_RUN=<name> IMS_TEST_INTEGRATION=1 php database/tests/plan/plan_money.php` writes

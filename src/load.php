@@ -1,5 +1,10 @@
 <?php
 // Load step: config, classes and error handling; sends nothing.
+// A script started for tests but without the test guard would hit dev data.
+if (getenv('IMS_TEST_DB') && !defined('IMS_TESTING')) {
+    fwrite(STDERR, "Refusing to run: IMS_TEST_DB is set but this script does not load the test environment.\n");
+    exit(2);
+}
 require_once __DIR__ . '/../config/config.php';
 
 if (is_file(__DIR__ . '/../vendor/autoload.php')) require_once __DIR__ . '/../vendor/autoload.php';
@@ -19,6 +24,10 @@ spl_autoload_register(static function (string $class): void {
     if (is_file($file)) require_once $file;
 });
 
+// Per-request caches are cleared whenever a new request context starts.
+Bizlq\Core\Kernel\Reset::register('permission', static fn() => Permission::flush());
+Bizlq\Core\Kernel\Reset::register('crm', static fn() => Crm::flush());
+
 // One place that logs every error, exception and fatal (NFR-MAINT-02).
 if (!is_dir(LOG_PATH)) { @mkdir(LOG_PATH, 0775, true); }
 ini_set('log_errors', '1');
@@ -35,7 +44,9 @@ set_error_handler(function (int $severity, string $message, string $file, int $l
 
 set_exception_handler(function (Throwable $e): void {
     Logger::error(sprintf('Uncaught %s: %s in %s:%d', get_class($e), $e->getMessage(), $e->getFile(), $e->getLine()));
-    if (PHP_SAPI !== 'cli' && !headers_sent()) {
+    // Cron and deploy steps must see a failure, not exit 0.
+    if (PHP_SAPI === 'cli') { fwrite(STDERR, get_class($e) . ': ' . $e->getMessage() . "\n"); exit(255); }
+    if (!headers_sent()) {
         http_response_code(500);
         if (defined('APP_ENV') && APP_ENV !== 'development') echo 'An unexpected error occurred. Please try again.';
     }

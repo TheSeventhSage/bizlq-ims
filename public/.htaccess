@@ -3,6 +3,8 @@
     RewriteEngine On
     RewriteRule ^o/([a-z0-9-]{3,40})/?$ order.php?b=$1 [L,QSA]
     # Anything that is not a real file or folder goes to the kernel.
+    # Missing images, scripts and fonts get a plain 404, not a PHP request.
+    RewriteCond %{REQUEST_URI} !\.(css|js|map|png|jpe?g|gif|svg|webp|ico|woff2?|ttf)$ [NC]
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^ app.php [L,QSA]

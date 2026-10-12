@@ -22,12 +22,13 @@ A small front-controller kernel in plain PHP, no container. Pieces: `Kernel` (on
 - `Database`: a failed savepoint always rolls back to the savepoint. After a deadlock, which kills the whole transaction, later statements and the commit throw instead of running outside any transaction. Only deadlocks retry; a lock wait timeout surfaces at once. The query counter also counts begins, commits and failed statements.
 - `Kernel`: an open transaction is rolled back before a refusal is audited or an idempotency key is released. Routes missing an ability are refused when the kernel starts. A 405 sends `Allow`. Routes flagged `closeSession` release the session lock before the handler runs.
 - `Route::ability()` refuses public and signed routes. `Idempotency` replays only a redirect without an error flash. `View` keeps nested layouts and refuses an unclosed `start()`. `Session::safeReturn` refuses any control byte. `Upload` refuses images over 25 megapixels before decoding. `Form` and `SettingsSchema` refuse numbers over 15 digits. Enum settings match numbers sent as text; an unchecked box is off. `RateLimiter` windows are exact. `Csv` leaves plain numbers held as text unquoted.
+- `Response::forPostOrigin` compares the full origin (scheme, host and port), so a redirect to another port or from https to http after a POST also becomes the refresh page (from the independent tester).
 - `Phone`: 0700, 0800 and 0900 are refused (vanity, toll-free and premium in the NCC plan, not mobile).
 - By design and documented: `Settings::set` is the low-level store call; apps audit and send events in their own service (the IMS `SettingsService` does both). Test factories stay in each app, because the schemas differ.
 
 ### Gates
 
-`tests/kernel_scenarios.php` (108 checks, no database) and `tests/kernel_db_scenarios.php` (30 checks, needs a database whose name ends in `_test`, including a forced real deadlock). `tests/core_scenarios.php` still passes with the new phone vectors.
+`tests/kernel_scenarios.php` (111 checks, no database) and `tests/kernel_db_scenarios.php` (30 checks, needs a database whose name ends in `_test`, including a forced real deadlock). `tests/core_scenarios.php` still passes with the new phone vectors.
 
 ### Unchanged
 

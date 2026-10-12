@@ -20,6 +20,8 @@ define('APP_NAME', 'IMS');
 define('APP_ENV', 'development'); // 'production' | 'development'
 define('APP_KEY', '');             // 32+ random characters; encrypts two-factor secrets. Set before anyone enables 2FA, and never change it afterwards
 defined('BASE_URL') || define('BASE_URL', 'http://localhost/ims/public'); // No trailing slash
+// Behind a proxy that ends TLS, list its address, or routed pages loop on HTTPS.
+defined('TRUSTED_PROXIES') || define('TRUSTED_PROXIES', []);
 
 // ─── PATHS ────────────────────────────────────────────────────────────────────
 define('ROOT_PATH',    dirname(__DIR__));

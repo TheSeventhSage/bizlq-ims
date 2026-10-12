@@ -350,6 +350,9 @@ function jsonResponse(array $data, int $code = 200): never
  */
 function csp_nonce(): string
 {
+    // Routed pages must print the nonce the kernel sent in its CSP.
+    $ctx = class_exists('CurrentContext') ? CurrentContext::get() : null;
+    if ($ctx !== null && $ctx->cspNonce !== '') return $ctx->cspNonce;
     static $nonce = null;
     return $nonce ??= rtrim(strtr(base64_encode(random_bytes(16)), '+/', '-_'), '=');
 }

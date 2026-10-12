@@ -215,3 +215,57 @@ _(running)_
 After the fixes: core 81/81, kernel 108/108, kernel_db 30/30. IMS `run_all --plan`: 1,558 of 1,558 (kernel 138). The dev database is untouched.
 
 **Tester:** _(resumed after the session limit; still running)_
+
+### Phase 2 review results
+
+**Logic reviewer: not ready until findings 1 to 4 were fixed** ([reviews/phase2-logic.md](reviews/phase2-logic.md)). All fixed on `revamp/wave-a`:
+
+| # | Finding | Fix and evidence |
+|---|---|---|
+| 1 | CLI scripts exited 0 when the database was down (cron and deploy would report success) | The `load.php` exception handler prints to stderr and exits 255 in the CLI |
+| 2 | State leaked between kernel requests in one process: `Tenant::id()` stuck on the previous business; a clerk could inherit the owner flag | `Permission` and `Crm` caches register `Reset` hooks. `ImsApp` resets at the start of each request and clears `CurrentContext` at the end. **Proved:** with the reset disabled the test fails ("200 then 200"); with it, an Owner request then a Cashier request gives 200 then 403. |
+| 3 | No test of ImsApp's signed-in path | The Settings gate covers: signed out; unverified or deactivated (now signed out, as `Auth::require` does); expired plan to `upgrade.php`; 2FA enrolment on routed pages; Owner versus Cashier |
+| 4 | Redirect loop behind a TLS proxy (`TRUSTED_PROXIES` undefined) | `TRUSTED_PROXIES` is in `config.example.php` with the reason. **Deploy note:** behind a proxy, list its address. |
+| 5 | `data_health.php`: a ledger query took 60 s for 300 sales; the orphan check looked at only 4 tables; order lines mislabelled | Grouped queries (the whole report takes 0.4 s on dev and 23 s on the 232,000-movement set). The orphan check now covers every table with `tenant_id`. **It now finds 928 rows of deleted test businesses** (audit and other leftovers), 1,010 rows to decide in all. |
+| 6 | The class map generator missed readonly classes, enums, attributes and nested classes | It uses PHP's tokenizer. Proved with a probe file: all three tricky declarations found; anonymous classes and `::class` ignored. |
+| 7 | Missing assets ran PHP (about 45 ms each) | `.htaccess` and the test router give missing css, js, images and fonts a plain 404 (14 ms on Apache) |
+| 8 | 2FA redirect on public routes; a rejected user's session not destroyed | The gate runs only on `user` and `ability` routes; rejected sessions are destroyed. (The unused saved return address is harmless.) |
+| 9 | 5 extra plan queries per routed request | `Plan::accessOf($business, clock)` on the row already loaded |
+| 10 | The Phase 2 exit was not fully met | The browser sweep was re-run on Phase 0's fixed tools. The orphan decisions are listed for the owner (now 1,010 rows). |
+
+**Isolation incident, reported by the reviewer.** It ran `database/run_jobs.php`, `migrate.php` and `backup.php` with `IMS_TEST_DB` set. Those dev scripts do not load the test guard, so they connected to `ims_db`:
+- `migrate.php` applied nothing;
+- `backup.php` only read;
+- `run_jobs.php` ran its routine housekeeping, deleting expired SSO codes, old SSO sessions and perhaps expired integration nonces.
+
+No business data was touched; it is the same clean-up the dev scheduler runs. **Closed:** `load.php` now refuses to run any app script when `IMS_TEST_DB` is set without the test environment.
+
+**Tester:** the session limit, then a network error, interrupted it; resumed.
+
+**Note:** in one full run, the lookup gate's "breaker open answers instantly" took 613 ms while a browser test ran on the same machine. Three reruns gave 24 to 35 ms. It is a timing check that can trip under heavy load, not a regression.
+
+---
+
+## Wave A (in progress, branch `revamp/wave-a`)
+
+### Settings module (first routed module)
+
+- **Migration `036_settings_idempotency.sql`:** `tenant_settings`, `idempotency_keys`.
+- **`Ims\Modules\Platform\Audit`:** audit rows for every plan, written in the caller's transaction, with the time from the context clock. Refusals on routed pages are audited through it (today's `AuditModel` audits Enterprise only).
+- **`Ims\Modules\Settings`:**
+  - **Registry:** only settings that something reads today. "Require two-step sign-in" and "cash difference that needs approval" are both still read by old pages.
+  - **Service:** checks the ability; validates; writes the new table and the old `tenants` column together during the bridge; one audit row per change with before, after and who; unchanged values write nothing.
+  - **Handler and view:** Tailwind tokens and `ui_*` components inside the app shell; money typed in naira, stored in kobo.
+- **Routes:** `GET` and `POST /settings`, ability `settings.manage`. The front controller has the double-submit guard (`idempotency_keys`).
+- **Bridge rules:** `csp_nonce()` returns the routed request's nonce, so the old layout's scripts run under the kernel's CSP. Routed pages pass their menu entry (`$activeNav`). Links on routed pages are path-only (`Urls::to`), so they work on any host.
+- **Gate `settings_scenarios.php`: 19/19.**
+
+**Found and fixed while building:**
+- absolute `BASE_URL` redirects made the kernel treat a same-site POST as off-origin, on the test server;
+- a template key typo (`ui_empty` takes `body`);
+- a shell edit that turned `\U`/`\L` into case changes;
+- the first version of the test turned on required 2FA and then wondered why the page redirected. The gate now checks that redirect deliberately.
+
+### Owner decision still pending for Wave A
+
+The ability catalogue and default roles (plan 3.5, section 11 item 1) were not confirmed before the night's work. The Identity part of Wave A, which renames the abilities and enforces them on every routed page, is held until you confirm, or tell me to go ahead with the proposal as written.

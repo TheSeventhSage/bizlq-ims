@@ -4,14 +4,32 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit('CLI only'); }
 $src = realpath(__DIR__ . '/../../src');
 $eager = ['helpers.php', 'core_aliases.php'];   // functions and aliases load at boot
 
+// PHP's own tokenizer: readonly, enums, attributes, nested blocks all count.
+function ims_declared(string $code): array
+{
+    $t = token_get_all($code);
+    $out = [];
+    for ($i = 0, $n = count($t); $i < $n; $i++) {
+        if (!is_array($t[$i]) || !in_array($t[$i][0], [T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM], true)) continue;
+        $prev = $i - 1;
+        while ($prev >= 0 && is_array($t[$prev]) && in_array($t[$prev][0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) $prev--;
+        if ($prev >= 0 && (($t[$prev][0] ?? null) === T_DOUBLE_COLON || ($t[$prev][0] ?? null) === T_NEW)) continue;   // Foo::class, new class
+        for ($j = $i + 1; $j < $n; $j++) {
+            if (is_array($t[$j]) && $t[$j][0] === T_WHITESPACE) continue;
+            if (is_array($t[$j]) && $t[$j][0] === T_STRING) $out[] = $t[$j][1];
+            break;
+        }
+    }
+    return $out;
+}
+
 function ims_classmap(string $src, array $eager): array
 {
     $map = [];
     foreach (['Helpers', 'Models'] as $dir) {
         foreach (glob("{$src}/{$dir}/*.php") as $file) {
             if (in_array(basename($file), $eager, true)) continue;
-            preg_match_all('/^(?:final\s+|abstract\s+)?(?:class|interface|trait)\s+(\w+)/m', (string)file_get_contents($file), $m);
-            foreach ($m[1] as $class) {
+            foreach (ims_declared((string)file_get_contents($file)) as $class) {
                 if (isset($map[$class])) throw new RuntimeException("Class {$class} is declared twice.");
                 $map[$class] = $dir . '/' . basename($file);
             }

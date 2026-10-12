@@ -100,8 +100,15 @@ final class Response
     {
         if (!$this->isRedirect() || $req->method !== 'POST') return $this;
         $to = $this->headers['Location'];
-        $host = parse_url($to, PHP_URL_HOST);
-        if ($host === null || $host === false || strcasecmp((string)$host, explode(':', $req->host)[0]) === 0) return $this;
+        $u = parse_url($to);
+        if ($u === false || !isset($u['host'])) return $this;
+        // Same origin means same scheme, host and port.
+        $scheme = strtolower($u['scheme'] ?? ($req->secure ? 'https' : 'http'));
+        $port = (int)($u['port'] ?? ($scheme === 'https' ? 443 : 80));
+        [$rh, $rp] = array_pad(explode(':', $req->host, 2), 2, null);
+        $reqScheme = $req->secure ? 'https' : 'http';
+        $reqPort = (int)($rp ?? ($req->secure ? 443 : 80));
+        if ($scheme === $reqScheme && strcasecmp($u['host'], (string)$rh) === 0 && $port === $reqPort) return $this;
         $safe = htmlspecialchars($to, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $page = self::html('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=' . $safe . '">'
             . '<title>Continuing</title><p><a href="' . $safe . '">Continue</a></p>');
