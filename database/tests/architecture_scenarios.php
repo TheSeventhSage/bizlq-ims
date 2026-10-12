@@ -29,6 +29,17 @@ check('the old IMS Database class is gone; Database is the core class', (new Ref
 check('models load on demand (no glob of every model)', !str_contains((string)file_get_contents(__DIR__ . '/../../src/load.php'), "glob("));
 check('bootstrap sends nothing before load.php finishes', str_contains((string)file_get_contents(__DIR__ . '/../../src/bootstrap.php'), "require_once __DIR__ . '/load.php'"));
 
+// New code returns Responses; the old exit-based helpers are banned there.
+$banned = [];
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../../src/Modules', FilesystemIterator::SKIP_DOTS)) as $f) {
+    if ($f->getExtension() !== 'php') continue;
+    $code = (string)file_get_contents($f->getPathname());
+    foreach (['/(?<![\w>:])redirect\(/', '/jsonResponse\(/', '/CSRF::require\(/', '/Permission::require\(/', '/\bexit\b/', '/\bdie\(/', '/\$_SESSION/', '/Tenant::id\(/', '/\bdate\(/', '/\btime\(\)/'] as $re) {
+        if (preg_match($re, $code)) $banned[] = basename($f->getPathname()) . ' ' . trim($re, '/');
+    }
+}
+check('new modules use no exits, session globals, Tenant::id or PHP clocks', !$banned, implode('; ', $banned));
+
 echo "\n=== A2: one security policy per response ===\n";
 [$proc, $port] = startTestServer();
 check('test server started', $port > 0);

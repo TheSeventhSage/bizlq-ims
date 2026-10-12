@@ -240,7 +240,29 @@ After the fixes: core 81/81, kernel 108/108, kernel_db 30/30. IMS `run_all --pla
 
 No business data was touched; it is the same clean-up the dev scheduler runs. **Closed:** `load.php` now refuses to run any app script when `IMS_TEST_DB` is set without the test environment.
 
-**Tester:** the session limit, then a network error, interrupted it; resumed.
+**Tester: tested 24e3182, before the fixes above** ([reviews/phase2-tests.md](reviews/phase2-tests.md)).
+
+**What held:**
+- 1,542 of 1,542, twice.
+- Only OPS-04 changed in the plan cases.
+- smoke.js and csp_check.js identical before and after the bridge.
+- The full HTML of 13 real pages identical after normalising (only the 404 page changed, as intended).
+- The session, CSRF, flash and idle timeout shared between old and routed pages.
+- `data_health` read-only.
+
+| Finding | Status |
+|---|---|
+| P2-T01 (S2) CLI exits 0 with the database down | Fixed (logic finding 1). Re-checked on the current code: exit 255 with the error printed. |
+| P2-T04 caches not reset; P2-T05 `csp_nonce()` differs from the kernel's; P2-T08 audit rows of deleted businesses missed; P2-T10 missing assets ran PHP | Fixed in `72b0e8e`, with tests (reset leak test, nonce bridge check, all-table orphan check, asset 404) |
+| P2-T06 no check that new code avoids the old exit helpers | Fixed. The architecture gate refuses exits, `redirect()`, `CSRF::require`, `Permission::require`, `$_SESSION`, `Tenant::id()` and PHP clocks in `src/Modules`; proved with a probe file that calls `exit`. 13/13. |
+| P2-T02 `/o/<slug>` not yet a kernel route | Planned with the Orders module (Wave E). The route keeps working through `.htaccess` until then. |
+| P2-T03 only `Tenant::id()` reads the Context; `Auth` and `Permission` do not | Stated deviation. Routed requests share the same session, so `Auth` and `Permission` already give the same answers there. The shims become necessary only for jobs and the API, which move in Waves E and F. |
+| P2-T07 orphan clean-up not done | Owner decision (1,010 rows, see above); it blocks only S12/S14 |
+| P2-T09 business #30 is an empty Enterprise demo leftover | Added to the owner clean-up list |
+| P2-T11 `/index.php/extra` differs between the test router and Apache; P2-T12 routed pages refuse an unknown session id (strict mode) where old pages accept it | Recorded; the second is the intended hardening |
+| P2-T13 TESTING.md counts | Updated |
+| P2-T14 the class map check ignores a functions-only helper | By design: functions-only files load at boot (`helpers.php`) |
+| P2-T15 OPS-04 rewritten in the commit that makes it pass | Noted. The old version checked for a string in a file that no longer exists; the new one checks the behaviour itself (session time zone and dates). |
 
 **Note:** in one full run, the lookup gate's "breaker open answers instantly" took 613 ms while a browser test ran on the same machine. Three reruns gave 24 to 35 ms. It is a timing check that can trip under heavy load, not a regression.
 
