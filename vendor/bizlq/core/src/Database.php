@@ -6,25 +6,30 @@ use PDO;
 use PDOException;
 use PDOStatement;
 use Throwable;
-/**
- * Database - PDO singleton wrapper. Reads DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASS and DB_CHARSET from the app's config.php.
- */
+
+// PDO singleton built from the app's DB_* constants.
 class Database
 {
+    private const RETRY_CODES = [1213, 1205];   // deadlock, lock wait timeout
+    private const MAX_RETRIES = 2;
+
     private static ?PDO $instance = null;
     private static int $depth = 0;
+    /** @var array<int, list<callable>> after-commit callbacks by savepoint depth */
+    private static array $after = [];
+    private static int $queries = 0;
+    private static float $queryTime = 0.0;
 
     public static function getInstance(): PDO
     {
         if (self::$instance === null) {
-            $dsn = sprintf(
-                'mysql:host=%s;port=%d;dbname=%s;charset=%s',
-                DB_HOST, DB_PORT, DB_NAME, DB_CHARSET
-            );
+            $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=%s', DB_HOST, DB_PORT, DB_NAME, DB_CHARSET);
+            $tz = defined('DB_TIME_ZONE') ? DB_TIME_ZONE : '+01:00';
             $options = [
                 PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES   => false,
+                PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '" . preg_replace('/[^0-9:+\-]/', '', $tz) . "'",
             ];
             try {
                 self::$instance = new PDO($dsn, DB_USER, DB_PASS, $options);
@@ -40,11 +45,13 @@ class Database
         return self::$instance;
     }
 
-    /** Execute a query with params; return PDOStatement. */
     public static function query(string $sql, array $params = []): PDOStatement
     {
+        $t = microtime(true);
         $stmt = self::getInstance()->prepare($sql);
         $stmt->execute($params);
+        self::$queries++;
+        self::$queryTime += microtime(true) - $t;
         return $stmt;
     }
 
@@ -69,52 +76,108 @@ class Database
         return self::getInstance()->lastInsertId();
     }
 
-    public static function beginTransaction(): void { self::getInstance()->beginTransaction(); }
-    public static function commit(): void           { self::getInstance()->commit(); }
+    public static function beginTransaction(): void
+    {
+        self::getInstance()->beginTransaction();
+        self::$after = [0 => []];
+    }
+
+    public static function commit(): void
+    {
+        self::getInstance()->commit();
+        self::flushAfterCommit();
+    }
 
     public static function rollback(): void
     {
-        if (self::getInstance()->inTransaction()) {
-            self::getInstance()->rollBack();
-        }
+        if (self::inTransaction()) self::$instance->rollBack();
+        self::$after = [];
     }
 
+    // Never opens a connection just to answer.
     public static function inTransaction(): bool
     {
-        return self::getInstance()->inTransaction();
+        return self::$instance !== null && self::$instance->inTransaction();
     }
 
-    /**
-     * Run $fn inside one transaction: commit on return, roll back and rethrow on any
-     * Throwable. Every multi-table write goes through here.
-     */
-    public static function transaction(callable $fn): mixed
+    // Runs now outside a transaction; otherwise after the outermost commit.
+    public static function afterCommit(callable $fn): void
     {
-        // Already inside a transaction (for example a backfill dry run): use a savepoint so the
-        // inner unit can fail alone and the outer one stays in charge of commit or rollback.
-        if (self::inTransaction()) {
-            $sp = 'sp_' . (++self::$depth);
-            self::getInstance()->exec("SAVEPOINT {$sp}");
+        if (!self::inTransaction()) { $fn(); return; }
+        self::$after[self::$depth][] = $fn;
+    }
+
+    /** @return array{queries:int, seconds:float} */
+    public static function stats(): array
+    {
+        return ['queries' => self::$queries, 'seconds' => self::$queryTime];
+    }
+
+    public static function resetStats(): void
+    {
+        self::$queries = 0;
+        self::$queryTime = 0.0;
+    }
+
+    // One unit of work; nested calls become savepoints; retry is opt-in.
+    public static function transaction(callable $fn, bool $retry = false): mixed
+    {
+        if (self::inTransaction()) return self::savepoint($fn);
+
+        for ($attempt = 0; ; $attempt++) {
+            self::beginTransaction();
             try {
                 $result = $fn();
-                self::getInstance()->exec("RELEASE SAVEPOINT {$sp}");
-                return $result;
+                self::getInstance()->commit();
             } catch (Throwable $e) {
-                self::getInstance()->exec("ROLLBACK TO SAVEPOINT {$sp}");
+                self::rollback();
+                if ($retry && $attempt < self::MAX_RETRIES && self::isRetryable($e)) {
+                    usleep(random_int(10000, 50000) * ($attempt + 1));
+                    continue;
+                }
                 throw $e;
-            } finally {
-                self::$depth--;
             }
+            self::flushAfterCommit();
+            return $result;
         }
+    }
 
-        self::beginTransaction();
+    public static function isRetryable(Throwable $e): bool
+    {
+        for (; $e !== null; $e = $e->getPrevious()) {
+            if ($e instanceof PDOException && in_array((int)($e->errorInfo[1] ?? 0), self::RETRY_CODES, true)) return true;
+        }
+        return false;
+    }
+
+    private static function savepoint(callable $fn): mixed
+    {
+        $sp = 'sp_' . (++self::$depth);
+        self::$after[self::$depth] = [];
+        self::getInstance()->exec("SAVEPOINT {$sp}");
         try {
             $result = $fn();
-            self::commit();
+            self::getInstance()->exec("RELEASE SAVEPOINT {$sp}");
+            self::$after[self::$depth - 1] = array_merge(self::$after[self::$depth - 1] ?? [], self::$after[self::$depth]);
             return $result;
         } catch (Throwable $e) {
-            self::rollback();
+            // After a deadlock InnoDB already rolled everything back; keep the real error.
+            if (!self::isRetryable($e) && self::getInstance()->inTransaction()) {
+                try { self::getInstance()->exec("ROLLBACK TO SAVEPOINT {$sp}"); } catch (Throwable) {}
+            }
             throw $e;
+        } finally {
+            unset(self::$after[self::$depth]);
+            self::$depth--;
+        }
+    }
+
+    private static function flushAfterCommit(): void
+    {
+        $queue = self::$after[0] ?? [];
+        self::$after = [];
+        foreach ($queue as $fn) {
+            try { $fn(); } catch (Throwable $e) { Logger::error('after-commit callback failed: ' . $e->getMessage()); }
         }
     }
 }

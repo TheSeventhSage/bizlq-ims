@@ -57,7 +57,18 @@ and `core.lock` there. Never edit `vendor/bizlq/core` in an app: edit it here.
 - A `NonceStore` on its own database (unique key on `(client, nonce)`, purged after ten minutes) and a `CircuitStore`.
 - Its own CSS build: `presets: [require('./vendor/bizlq/core/design/tailwind.preset.js')]`.
 
+## The kernel (2.0)
+
+`Bizlq\Core\Kernel` is the shared front controller: each app writes one `App` subclass (routes, session name,
+how to find the signed-in user, how to build a `Context`, and optional hooks for revalidation, 2FA, paywall, signed
+requests, rate limits, CSP, audit of refusals and error pages) and calls `(new Kernel($app))->run()` from its front
+controller. Handlers take `(Request, Context)` and return a `Response`; nothing exits. See `CHANGELOG.md` 2.0.0 and
+`ims/docs/REVAMP-PLAN.md` section 3 for the design, and `tests/kernel_scenarios.php` for worked examples.
+
+**Transition:** during the revamp the IMS moves to 2.0 first and the Customers app stays on 1.1.1 until its own
+adoption (plan Phase 4), so `bin/check-lock.php` reports different majors on purpose until then.
+
 ## Not here yet
 
-The migration runner and the backup script (Sec. 4.6 of the plan) move in when the second app needs them; the IMS
-keeps its own `Auth`, `Permission` and security headers because they are tied to its tenants and roles.
+The migration runner and the backup script move in when both apps adopt the kernel (plan Phase 5). Per-app
+`Auth` and `Permission` helpers stay until each app has moved its pages onto the kernel.

@@ -163,7 +163,7 @@ check('the logger writes to LOG_PATH', is_file($logDir . '/app.log') && strpos((
 echo "\n=== H: a signed client talks to a verifying peer (real HTTP, stub server) ===\n";
 $port = random_int(20000, 40000);
 $php = PHP_BINARY;
-$proc = proc_open([$php, '-S', "127.0.0.1:{$port}", __DIR__ . '/stub_peer.php'], [0 => ['pipe', 'r'], 1 => ['file', sys_get_temp_dir() . '/bizlq-stub.out', 'w'], 2 => ['file', sys_get_temp_dir() . '/bizlq-stub.err', 'w']], $pipes);
+$proc = proc_open([$php, '-S', "127.0.0.1:{$port}", __DIR__ . '/stub_peer.php'], [0 => ['pipe', 'r'], 1 => ['file', sys_get_temp_dir() . "/bizlq-stub-{$port}.out", 'w'], 2 => ['file', sys_get_temp_dir() . "/bizlq-stub-{$port}.err", 'w']], $pipes);
 $up = false;
 for ($i = 0; $i < 40 && !$up; $i++) { $fp = @fsockopen('127.0.0.1', $port, $en, $es, 0.2); if ($fp) { fclose($fp); $up = true; } else usleep(100000); }
 check('the stub peer started', $up);

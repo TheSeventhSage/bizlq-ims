@@ -22,8 +22,8 @@ class Csrf
 
     public static function verify(): bool
     {
-        $token = $_POST['csrf_token'] ?? '';
-        return is_string($token) && hash_equals(self::token(), $token);
+        $token = $_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+        return is_string($token) && $token !== '' && hash_equals(self::token(), $token);
     }
 
     public static function require(): void

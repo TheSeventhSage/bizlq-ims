@@ -92,3 +92,52 @@ One entry per phase or wave of [REVAMP-PLAN.md](REVAMP-PLAN.md): what was built,
 | P0-T12 plan result files pile up | `plan/results/.gitignore` keeps only `run1.jsonl` and `phase0.jsonl` |
 
 **Phase 0 closed.** `run_all --plan` gives 1,408 of 1,408 checks: 24 gates including `guard` (16) and `golden` (14), plus 14 with the integration on. The plan suites are unchanged (61 cases: 18 pass, 43 fail). The dev database's data and schema fingerprint is identical. **One open owner task:** to enable the scoped MySQL test user, the XAMPP `mysql.db` index needs `mysqlcheck -uroot --repair mysql db` first.
+
+---
+
+## Phase 1: core 2.0 kernel (2026-10-12; core branch `v2-kernel`, IMS branch `revamp/phase-1`)
+
+### What was built
+
+- **`bizlq/core` 2.0.0** (core commits `feac1e4`, `9e7e720`): the kernel in `Bizlq\Core\Kernel`.
+  - **Pipeline and routing:** `Kernel` (one fixed pipeline), `App` (the hooks each app fills in), `Router` and `Route` (auth kinds public, user, ability and signed; flags; named URLs; legacy aliases answering 308).
+  - **Requests and responses:** `Request` (raw URI and body kept for signatures; one trusted-proxy list), `Response` (no exits; streamed CSV; an off-origin redirect after a POST becomes a 200 refresh page).
+  - **Who and what:** `Context` (with system contexts for jobs, and a null business for cross-business jobs), `Abilities` (implication map and limits), `Forbidden` and `HttpError`, `Clock` with `SystemClock` and `FixedClock`.
+  - **State:** `Session` (strict mode, idle timeout, login rotates the CSRF token, safe return path), `Settings`, `SettingsSchema`, `SettingsStore` and `DbSettingsStore`, `Events`, `RateLimiter`, `Idempotency`.
+  - **Helpers:** `Form`, `Upload`, `View`, `Testing`, `Reset`.
+  - **`Database`:** `afterCommit()` runs on the outermost commit and is dropped on rollback; deadlock retry is opt-in and outermost only; a query counter and timer; the `+01:00` session time zone; `inTransaction()` no longer connects.
+  - **Also:** `Csv` (formula-safe; numbers stay numbers); `Csrf` takes the `X-CSRF-Token` header; `Phone` gets the CRM-011 and CRM-017 rules, 10 new vectors, and `Phone::stillValid()`.
+  - **Docs:** CHANGELOG with a "Breaking" heading (time zone, Phone), as the Customers app asked; README section and transition note.
+- **API agreed with the Customers app session** before and during the build. Its 14 review points were all accepted, including: opt-in retry, verifier hooks for signed routes, the revalidate hook returning a Response, the return path, CSRF rotation on login, POST-to-other-origin, null-business system contexts, legacy aliases, CSV options and the trusted-proxy setting. It stays on 1.1.1 until its Phase 4.
+- **IMS:**
+  - core 2.0 vendored (`core.lock` 2.0.0, tree `2630c0e2886f`);
+  - new `kernel` gate runs the vendored kernel suites, the database half on `ims_test`;
+  - `database/tools/phone_report.php` (read-only);
+  - `database/tools/gen_large.php`, the large data set: one heavy business plus noise businesses in `ims_perf_test`, deterministic, refuses non-test databases, and ends by checking stock drift, last balance and ledger revenue against the lines.
+
+### Evidence
+
+| Check | Result |
+|---|---|
+| `core/tests/kernel_scenarios.php` (no database) | 97/97, including every request logged exactly once |
+| `core/tests/kernel_db_scenarios.php` | 25/25. Includes a forced real deadlock: the victim retries once and commits (value 101 proves the failed attempt left nothing), and without opt-in the deadlock surfaces. |
+| `core/tests/core_scenarios.php` with the new phone vectors | 81/81; 6 parallel runs, 6 of 6 green |
+| IMS `run_all --plan` on core 2.0 | 1,530 of 1,530 checks (25 gates, `kernel` 122/122). The plan suites are unchanged (61 cases: 18 pass, 43 fail). The dev database's data and schema fingerprint is identical. |
+| Phone report on the dev data (read-only) | All 18 stored numbers pass the new rule |
+| `gen_large.php` at small scale (500 products, 3,000 sales) | stock drift 0, last balance mismatch 0, ledger revenue minus lines 0 |
+
+### Found while building
+
+- **`Money::parse` never returns null.** It strips junk silently, so `"abc"` would become ₦0. `Form`'s money rule checks the shape first.
+- **The kernel's crash handler opened a database connection** just to ask "in a transaction?". `Database::inTransaction()` now answers without connecting.
+- **The IMS `rate_limits` column is `attempts`, not `hits`.** The core `RateLimiter` matches the real schema.
+- **Generator bugs caught by its own checks:** `array_rand` returns a scalar for one item; child rows flushed before their parents broke foreign keys. Fixed by flushing parents first and adding the sale row before its lines.
+
+### Deferred, with reason
+
+- **Merging the two apps' `ui_*` components and `AppShell` into core moves to Wave A** (Platform), where the shell is built against real pages. Designing them before a page uses them would be guesswork.
+- **The shared migration runner** stays deferred to Phase 5, as the plan says.
+
+### Review agents
+
+_(running)_

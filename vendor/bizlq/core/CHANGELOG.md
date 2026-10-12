@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.0.0 - 2026-10-12
+
+### Breaking
+
+- **`Database` sets the session time zone to `+01:00` on every connection** (override with a `DB_TIME_ZONE` constant). Nigeria has no daylight saving, so SQL `NOW()` and `CURDATE()` now agree with PHP's Africa/Lagos clock on any server. `TIMESTAMP` columns now display in Lagos time.
+- **`Phone::normalize` has new rules.** A trunk 0 kept after +234 is accepted (`+234 0803 123 4567` and `23408031234567` become `+2348031234567`; CRM-011). Only allocated mobile ranges are valid: after the leading 0 the next two digits must be 70, 80, 81, 90 or 91, so `0713...` is now refused (CRM-017). The vector `["+23408031234567", null]` changed to `"+2348031234567"`, and 10 vectors were added. `Phone::stillValid()` lets each app report stored numbers the new rule refuses.
+
+### Added: the kernel (`Bizlq\Core\Kernel`)
+
+A small front-controller kernel in plain PHP, no container. Pieces: `Kernel` (one fixed pipeline), `App` (the hooks each app fills in), `Router` and `Route` (routes as data, auth kinds public, user, ability and signed; flags; named URLs; legacy aliases answering 308), `Request` (raw URI and body kept for signatures; one trusted-proxy list drives the client IP and HTTPS), `Response` (html, text, json, redirect, streamed CSV and files, status pages; an off-origin redirect after a POST becomes a 200 refresh page), `Context` (business, user, abilities, settings, clock, access state; `Context::system()` for jobs, with no business for cross-business jobs), `Abilities` (implication map and limits), `Forbidden` and `HttpError`, `Clock` with `SystemClock` and `FixedClock`, `Session` (strict mode, idle timeout, regenerate also rotates the CSRF token, safe return path), `Settings`, `SettingsSchema`, `SettingsStore` and `DbSettingsStore`, `Events`, `RateLimiter` and `Idempotency` (database tables, names per app), `Form`, `Upload`, `View`, `Testing` (test database guard, in-process requests) and `Reset`.
+
+### Added elsewhere
+
+- `Database`: `afterCommit()` runs side effects after the outermost commit and drops them when their savepoint or transaction rolls back; `transaction($fn, retry: true)` retries a deadlock or lock timeout up to twice at the outermost level only; a query counter and timer (`stats()`); `inTransaction()` no longer opens a connection.
+- `Csv`: formula-safe lines; numbers stay numbers; per-column formatters.
+- `Csrf::verify()` also accepts the `X-CSRF-Token` header and refuses an empty token.
+
+### Gates
+
+`tests/kernel_scenarios.php` (97 checks, no database) and `tests/kernel_db_scenarios.php` (25 checks, needs a database whose name ends in `_test`, including a forced real deadlock). `tests/core_scenarios.php` still passes with the new phone vectors.
+
+### Unchanged
+
+Every 1.x class name and the `compat/globals.php` names are kept. Apps pinned to 1.1.1 by `core.lock` are untouched until they re-vendor.
+
 ## 1.1.1 - 2026-10-07
 
 Fix: `bin/update-core.php` did not copy `functions.php`, `compat/`, `views/` or `CHANGELOG.md`, so a vendored app could not load what `docs/ADOPTING.md` tells it to. They are copied now, and the core gate checks that those files are present in the vendored tree.

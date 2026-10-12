@@ -5,7 +5,7 @@ require __DIR__ . '/_test_env.php';
 require __DIR__ . '/../../config/config.php';
 
 const GATES = ['guard', 'golden', 'integrity', 'tier_upgrade', 'rbac', 'billing', 'purchasing', 'location', 'customer', 'returns_tax', 'uom_batch', 'cashup',
-               'platform', 'reliability', 'money', 'csp', 'twofactor', 'core', 'integration', 'integration_off', 'sso', 'lookup', 'order', 'movements'];
+               'platform', 'reliability', 'money', 'csp', 'twofactor', 'core', 'kernel', 'integration', 'integration_off', 'sso', 'lookup', 'order', 'movements'];
 const GATES_ON = ['integrity', 'tier_upgrade', 'rbac', 'billing', 'purchasing', 'location', 'customer', 'returns_tax', 'uom_batch', 'cashup',
                   'platform', 'reliability', 'money', 'twofactor'];
 $opts = getopt('', ['only:', 'plan', 'no-reset'], $rest);

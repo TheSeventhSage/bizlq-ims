@@ -9,7 +9,7 @@ require_once dirname(__DIR__) . '/autoload.php';
 use Bizlq\Core\{Integration, NonceStore};
 
 $secret = str_repeat('ab', 32);
-$nonceFile = sys_get_temp_dir() . '/bizlq-core-stub-nonces.json';
+$nonceFile = sys_get_temp_dir() . '/bizlq-core-stub-nonces-' . (int)($_SERVER['SERVER_PORT'] ?? 0) . '.json';   // one file per run
 
 $nonces = new class($nonceFile) implements NonceStore {
     public function __construct(private string $file) {}

@@ -19,8 +19,8 @@ final class Phone
 
         if (str_starts_with($s, '+234')) {                           // 2.
             $digits = substr($s, 4);
-        } elseif (str_starts_with($s, '234') && strlen($s) === 13) { // 3.
-            $digits = substr($s, -10);
+        } elseif (str_starts_with($s, '234') && (strlen($s) === 13 || strlen($s) === 14)) { // 3.
+            $digits = substr($s, 3);
         } elseif (str_starts_with($s, '0') && strlen($s) === 11) {   // 4.
             $digits = substr($s, -10);
         } elseif (strlen($s) === 10) {                               // 5.
@@ -28,10 +28,18 @@ final class Phone
         } else {
             return null;
         }
+        // A trunk 0 kept after +234 is a common slip.
+        if (strlen($digits) === 11 && $digits[0] === '0') $digits = substr($digits, 1);
 
-        // 6. Exactly 10 digits, starting with 7, 8 or 9.
-        if (!preg_match('/^[789][0-9]{9}$/', $digits)) return null;
+        // 6. Allocated mobile ranges only: 070x, 080x, 081x, 090x, 091x.
+        if (!preg_match('/^(70|80|81|90|91)[0-9]{8}$/', $digits)) return null;
         return '+234' . $digits;
+    }
+
+    // A stored +234 number that today's rule still accepts.
+    public static function stillValid(string $stored): bool
+    {
+        return self::normalize($stored) === $stored;
     }
 
     /** Local display format: 0803 123 4567. Returns the input unchanged if it is not normalised. */
