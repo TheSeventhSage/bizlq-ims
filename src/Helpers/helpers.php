@@ -69,8 +69,13 @@ class Auth
             exit;
         }
 
-        // Gate 1 - email must be verified.
-        $user = Database::fetchOne('SELECT email_verified FROM users WHERE id = ?', [$_SESSION['user_id']]);
+        // Gate 1 - email verified and still active (a deactivated user is signed out).
+        $user = Database::fetchOne('SELECT email_verified, is_active FROM users WHERE id = ?', [$_SESSION['user_id']]);
+        if ($user && (int)$user['is_active'] !== 1) {
+            self::logout();
+            header('Location: ' . BASE_URL . '/login.php');
+            exit;
+        }
         if (!$user || (int)$user['email_verified'] !== 1) {
             self::logout();
             header('Location: ' . BASE_URL . '/login.php?error=unverified');
@@ -95,6 +100,9 @@ class Auth
             header('Location: ' . BASE_URL . '/upgrade.php');
             exit;
         }
+
+        // Gate 3 - the page and action need an ability (PageGuard::MAP).
+        PageGuard::enforce();
     }
 
     /** True when the business requires two-factor and this user has not set it up yet. */
@@ -255,8 +263,8 @@ class CSRF
 
     public static function verify(): bool
     {
-        $token = $_POST['csrf_token'] ?? '';
-        return hash_equals(self::token(), $token);
+        $token = $_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+        return is_string($token) && $token !== '' && !empty($_SESSION['csrf_token']) && hash_equals((string)$_SESSION['csrf_token'], $token);
     }
 
     public static function require(): void

@@ -23,7 +23,9 @@ $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $reset) {
     $pw  = (string)($_POST['password'] ?? '');
     $pw2 = (string)($_POST['password_confirm'] ?? '');
-    if (strlen($pw) < 8) {
+    if (!CSRF::verify()) {
+        $error = 'This page has expired. Refresh it and try again.';
+    } elseif (strlen($pw) < 8) {
         $error = 'Password must be at least 8 characters.';
     } elseif ($pw !== $pw2) {
         $error = 'Passwords do not match.';
@@ -54,6 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $reset) {
     <?php else: ?>
     <?php if ($error): ?><div class="mb-4 px-4 py-3 bg-red-900/50 border border-red-700 rounded-lg text-red-300 text-sm"><?= e($error) ?></div><?php endif; ?>
     <form method="POST" class="bg-slate-800 rounded-2xl p-8 space-y-5">
+      <?= CSRF::field() ?>
       <input type="hidden" name="token" value="<?= e($raw) ?>">
       <div>
         <label class="block text-sm font-medium text-slate-300 mb-1.5">New password</label>

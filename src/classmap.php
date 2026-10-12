@@ -31,6 +31,7 @@ return [
     'NotificationModel' => 'Models/NotificationModel.php',
     'OpeningStockModel' => 'Models/StockModel.php',
     'OrderModel' => 'Models/OrderModel.php',
+    'PageGuard' => 'Helpers/PageGuard.php',
     'PaymentModel' => 'Models/PaymentModel.php',
     'Paystack' => 'Helpers/Paystack.php',
     'Permission' => 'Helpers/Permission.php',

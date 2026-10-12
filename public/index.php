@@ -29,7 +29,9 @@ $expenseByDate = array_column($expenseTrend, 'amount',   'date');
 
 $chartLabels  = json_encode(array_map(fn($d) => date('d M', strtotime($d)), $dateRange));
 $chartSales   = json_encode(array_map(fn($d) => ((int)($salesByDate[$d]   ?? 0)) / 100, $dateRange));  // chart axes are naira
-$chartProfit  = json_encode(array_map(fn($d) => ((int)($profitByDate[$d]  ?? 0)) / 100, $dateRange));
+// Profit, cost and stock value need financials.view (RV-01); not even in the page source.
+$canMoney     = Permission::can('financials.view');
+$chartProfit  = $canMoney ? json_encode(array_map(fn($d) => ((int)($profitByDate[$d]  ?? 0)) / 100, $dateRange)) : '[]';
 $chartExpense = json_encode(array_map(fn($d) => ((int)($expenseByDate[$d] ?? 0)) / 100, $dateRange));
 
 $hour  = (int)date('G');
@@ -59,6 +61,7 @@ ob_start(); ?>
       'sub' => $todayNetProfit >= 0 ? 'In profit today' : 'Below break-even'
     ],
   ];
+  if (!$canMoney) $kpis = array_values(array_filter($kpis, fn($k) => !in_array($k['label'], ['Inventory value', 'Gross profit', 'Net profit'], true)));
   foreach ($kpis as $kpi) {
     echo ui_stat($kpi);
   }
@@ -70,9 +73,11 @@ ob_start(); ?>
   <?= ui_panel_open(['title' => 'Sales and expenses', 'eyebrow' => 'Last 30 days', 'class' => 'lg:col-span-2']) ?>
   <div class="relative h-64 sm:h-72"><canvas id="chartMain"></canvas></div>
   <?= ui_panel_close() ?>
+  <?php if ($canMoney): ?>
   <?= ui_panel_open(['title' => 'Gross profit', 'eyebrow' => 'Last 30 days']) ?>
   <div class="relative h-64 sm:h-72"><canvas id="chartProfit"></canvas></div>
   <?= ui_panel_close() ?>
+  <?php endif; ?>
 </div>
 
 <!-- Low stock -->
@@ -151,7 +156,8 @@ ob_start(); ?>
     options: common
   });
 
-  new Chart(document.getElementById('chartProfit'), {
+<?php if ($canMoney): ?>
+  if (document.getElementById('chartProfit')) new Chart(document.getElementById('chartProfit'), {
     type: 'line',
     data: {
       labels,
@@ -167,6 +173,7 @@ ob_start(); ?>
     },
     options: common
   });
+<?php endif; ?>
 </script>
 
 <?php

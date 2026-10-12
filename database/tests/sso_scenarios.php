@@ -94,7 +94,7 @@ function authPath(string $cb, string $state, string $client = 'crm'): string {
     return '/sso/authorize.php?' . http_build_query(['client_id' => $client, 'state' => $state, 'redirect_uri' => $cb]);
 }
 function loginAs(int $port, string $user, string $jar): array {
-    return browse($port, '/login.php', ['username' => $user, 'password' => 'pw-123456'], $jar);
+    return browse($port, '/login.php', ['username' => $user, 'password' => 'pw-123456', 'csrf_token' => ims_login_token($port, $jar)], $jar);
 }
 function codeFrom(?string $location): ?string {
     if (!$location) return null;
@@ -151,7 +151,7 @@ $r = $api->post("{$base}/api/internal/v1/sso_exchange.php", ['code' => $code1]);
 $id1 = $r['json'];
 check('a signed exchange returns the identity', $r['status'] === 200 && ($id1['ok'] ?? false) === true, "status {$r['status']}");
 check('the identity satisfies the contract', Schema::validate('identity', $id1) === [], implode('; ', Schema::validate('identity', $id1)));
-check('the original single admin is the Owner with both CRM permissions', $id1['role']['name'] === 'Owner' && $id1['permissions'] === ['crm.view', 'crm.manage']);
+check('the original single admin is the Owner with all CRM permissions', $id1['role']['name'] === 'Owner' && $id1['permissions'] === ['crm.view', 'crm.manage', 'crm.export']);
 check('user and tenant are the right ones', $id1['user']['id'] === $uAdmin && $id1['user']['username'] === 'sso_owner' && $id1['tenant']['id'] === $T
     && $id1['tenant']['tier'] === 'smb' && $id1['tenant']['plan'] === 'pro' && $id1['tenant']['access'] === 'active');
 $sid1 = $id1['sid'];
@@ -185,7 +185,7 @@ check('an unknown session id is valid:false, reason unknown', ($api->post("{$bas
     && ($api->post("{$base}/api/internal/v1/session.php", ['sid' => str_repeat('a', 64)])['json']['valid'] ?? true) === false);
 // role change shows at the next revalidation
 $mgrId = SsoModel::exchange(SsoModel::issueCode('crm', $uMgr, $TE, $cb), 'crm');
-check('Manager: both permissions', $mgrId['role']['name'] === 'Manager' && $mgrId['permissions'] === ['crm.manage', 'crm.view'] || $mgrId['permissions'] === ['crm.view', 'crm.manage'] || (count($mgrId['permissions']) === 2 && $mgrId['role']['name'] === 'Manager'));
+check('Manager: both permissions', $mgrId['role']['name'] === 'Manager' && $mgrId['permissions'] === ['crm.manage', 'crm.view'] || $mgrId['permissions'] === ['crm.view', 'crm.manage'] || (count($mgrId['permissions']) === 3 && $mgrId['role']['name'] === 'Manager'));
 Database::query('UPDATE users SET role_id = ? WHERE id = ?', [$roles['Cashier'], $uMgr]);
 $r = $api->post("{$base}/api/internal/v1/session.php", ['sid' => $mgrId['sid']]);
 check('a role change shows at the next revalidation (Manager became Cashier: crm.view only)', ($r['json']['role']['name'] ?? '') === 'Cashier' && ($r['json']['permissions'] ?? []) === ['crm.view'], json_encode($r['json']['permissions'] ?? null));
@@ -194,7 +194,7 @@ $r = $api->post("{$base}/api/internal/v1/session.php", ['sid' => $mgrId['sid']])
 check('and with no CRM permission left the session is still valid but carries none (the CRM refuses the user)', ($r['json']['permissions'] ?? null) === []);
 // the Owner role row
 $ownId = SsoModel::exchange(SsoModel::issueCode('crm', $uOwnR, $TE, $cb), 'crm');
-check('a user holding the system Owner role is reported as Owner with both permissions', $ownId['role']['name'] === 'Owner' && $ownId['permissions'] === ['crm.view', 'crm.manage']);
+check('a user holding the system Owner role is reported as Owner with all CRM permissions', $ownId['role']['name'] === 'Owner' && $ownId['permissions'] === ['crm.view', 'crm.manage', 'crm.export']);
 // deactivated
 $memberSid = SsoModel::exchange(SsoModel::issueCode('crm', $uMember, $T, $cb), 'crm');
 check('a plain member with no role holds no CRM permission', $memberSid !== null && $memberSid['role']['name'] === 'Member' && $memberSid['permissions'] === []);

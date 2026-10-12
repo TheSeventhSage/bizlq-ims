@@ -211,7 +211,7 @@ $jarS = tempnam(sys_get_temp_dir(), 'orjar');
 check('the Orders screen needs a sign-in', in_array(http($port, 'GET', '/orders.php', tempnam(sys_get_temp_dir(), 'orjar'))['status'], [301, 302, 303], true));
 function loginAs(int $port, string $user, string $jar): void {
     $ch = curl_init("http://127.0.0.1:{$port}/login.php");
-    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query(['username' => $user, 'password' => 'pw-123456']), CURLOPT_COOKIEJAR => $jar, CURLOPT_COOKIEFILE => $jar]);
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query(['username' => $user, 'password' => 'pw-123456', 'csrf_token' => ims_login_token($port, $jar)]), CURLOPT_COOKIEJAR => $jar, CURLOPT_COOKIEFILE => $jar]);
     curl_exec($ch);
     unset($ch);   // PHP 8: the cookie jar is written when the handle is freed, not by curl_close
 }

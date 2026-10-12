@@ -40,6 +40,27 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . 
 }
 check('new modules use no exits, session globals, Tenant::id or PHP clocks', !$banned, implode('; ', $banned));
 
+// A real call to Auth::require() (not SuperAdminAuth, not a comment).
+function calls_auth_require(string $code): bool
+{
+    $t = token_get_all($code);
+    for ($i = 0, $n = count($t); $i < $n - 2; $i++) {
+        if (is_array($t[$i]) && $t[$i][0] === T_STRING && $t[$i][1] === 'Auth' && is_array($t[$i + 1]) && $t[$i + 1][0] === T_DOUBLE_COLON
+            && is_array($t[$i + 2]) && strcasecmp($t[$i + 2][1], 'require') === 0) return true;
+    }
+    return false;
+}
+$public = realpath(__DIR__ . '/../../public');
+$unmapped = [];
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($public, FilesystemIterator::SKIP_DOTS)) as $f) {
+    if ($f->getExtension() !== 'php' || !calls_auth_require((string)file_get_contents($f->getPathname()))) continue;
+    $key = str_replace('\\', '/', substr($f->getPathname(), strlen($public) + 1));
+    if (!isset(PageGuard::MAP[$key])) $unmapped[] = $key;
+}
+check('every page that calls Auth::require is in PageGuard::MAP', !$unmapped, implode(', ', $unmapped));
+$stale = array_values(array_filter(array_keys(PageGuard::MAP), fn($k) => !is_file($public . '/' . $k)));
+check('every PageGuard::MAP entry is a real page', !$stale, implode(', ', $stale));
+
 echo "\n=== A2: one security policy per response ===\n";
 [$proc, $port] = startTestServer();
 check('test server started', $port > 0);

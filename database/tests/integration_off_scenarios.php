@@ -131,8 +131,8 @@ function http(int $port, string $path, ?array $post, string $jar): array {
     return ['status' => $st, 'body' => (string)$b];
 }
 $jOff = tempnam(sys_get_temp_dir(), 'offjar'); $jOn = tempnam(sys_get_temp_dir(), 'offjar');
-http($portOff, '/login.php', ['username' => 'off_user', 'password' => 'pw-123456'], $jOff);
-http($portOn, '/login.php', ['username' => 'off_user', 'password' => 'pw-123456'], $jOn);
+http($portOff, '/login.php', ['username' => 'off_user', 'password' => 'pw-123456', 'csrf_token' => ims_login_token($portOff, $jOff)], $jOff);
+http($portOn, '/login.php', ['username' => 'off_user', 'password' => 'pw-123456', 'csrf_token' => ims_login_token($portOn, $jOn)], $jOn);
 $sale = http($portOff, '/sales.php?action=new', null, $jOff);
 check('the sale page renders', $sale['status'] === 200 && str_contains($sale['body'], 'sale-form'), (string)$sale['status']);
 check('...with no phone field, no name field, no lookup script', !str_contains($sale['body'], 'customer_phone') && !str_contains($sale['body'], 'customer-name') && !str_contains($sale['body'], 'crm_lookup.js'));

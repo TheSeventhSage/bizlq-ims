@@ -22,3 +22,13 @@ function stopTestServer($proc): void
 {
     if (is_resource($proc)) { proc_terminate($proc); proc_close($proc); }
 }
+
+// The sign-in form token, fetched with the same cookie jar.
+function ims_login_token(int $port, string $jar): string
+{
+    $ch = curl_init("http://127.0.0.1:{$port}/login.php");
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_COOKIEJAR => $jar, CURLOPT_COOKIEFILE => $jar]);
+    $html = (string)curl_exec($ch);
+    unset($ch);
+    return preg_match('/name="csrf_token" value="([^"]+)"/', $html, $m) ? $m[1] : '';
+}

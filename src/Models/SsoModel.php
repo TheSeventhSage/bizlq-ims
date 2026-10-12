@@ -15,7 +15,7 @@ class SsoModel
 {
     public const CODE_TTL_SECONDS = 60;
     public const SESSION_MAX_AGE  = 43200;   // 12 hours, then the CRM must sign in again
-    public const PERMISSIONS      = ['crm.view', 'crm.manage'];
+    public const PERMISSIONS      = ['crm.view', 'crm.manage', 'crm.export'];
 
     // ── codes ─────────────────────────────────────────────────────────────────
 

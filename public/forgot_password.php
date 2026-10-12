@@ -8,7 +8,9 @@ if (Auth::check()) redirect('index.php');
 
 $done = false; $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!RateLimiter::check('pwreset:' . RateLimiter::clientIp(), 5, 600)) {
+    if (!CSRF::verify()) {
+        $error = 'This page has expired. Refresh it and try again.';
+    } elseif (!RateLimiter::check('pwreset:' . RateLimiter::clientIp(), 5, 600)) {
         $error = 'Too many requests. Please wait a few minutes and try again.';
     } else {
         $email = Sanitize::string($_POST['email'] ?? '', 200);
@@ -49,6 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?php else: ?>
     <?php if ($error): ?><div class="mb-4 px-4 py-3 bg-red-900/50 border border-red-700 rounded-lg text-red-300 text-sm"><?= e($error) ?></div><?php endif; ?>
     <form method="POST" class="bg-slate-800 rounded-2xl p-8 space-y-5">
+      <?= CSRF::field() ?>
       <div>
         <label class="block text-sm font-medium text-slate-300 mb-1.5">Email address</label>
         <input type="email" name="email" required autocomplete="email" value="<?= e($_POST['email'] ?? '') ?>"

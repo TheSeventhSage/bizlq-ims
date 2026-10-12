@@ -110,7 +110,7 @@ function get(int $port, string $path, string $jar): array {
 }
 function login(int $port, string $user, string $jar): void {
     $ch = curl_init("http://127.0.0.1:{$port}/login.php");
-    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query(['username' => $user, 'password' => 'pw-123456']), CURLOPT_COOKIEJAR => $jar, CURLOPT_COOKIEFILE => $jar]);
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query(['username' => $user, 'password' => 'pw-123456', 'csrf_token' => ims_login_token($port, $jar)]), CURLOPT_COOKIEJAR => $jar, CURLOPT_COOKIEFILE => $jar]);
     curl_exec($ch); curl_close($ch);
 }
 $jar = tempnam(sys_get_temp_dir(), 'lkjar'); $jarOff = tempnam(sys_get_temp_dir(), 'lkjar'); $jarAnon = tempnam(sys_get_temp_dir(), 'lkjar');

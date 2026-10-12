@@ -9,7 +9,9 @@ if (SuperAdminAuth::check()) {
 
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!RateLimiter::check('sa_login:' . RateLimiter::clientIp(), 10, 300)) {
+    if (!CSRF::verify()) {
+        $error = 'This page has expired. Refresh it and try again.';
+    } elseif (!RateLimiter::check('sa_login:' . RateLimiter::clientIp(), 10, 300)) {
         $error = 'Too many attempts. Please wait a few minutes and try again.';
     } else {
         $username = Sanitize::string($_POST['username'] ?? '');
@@ -45,6 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?php endif; ?>
 
     <form method="POST" class="bg-slate-800 rounded-2xl p-8 space-y-5">
+      <?= CSRF::field() ?>
       <div>
         <label class="block text-sm font-medium text-slate-300 mb-1.5">Username</label>
         <input type="text" name="username" required autocomplete="username"

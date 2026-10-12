@@ -11,17 +11,31 @@ class RoleModel
     /** name => [description, permission keys | '*' for all]. */
     public const SYSTEM_ROLES = [
         'Owner'      => ['Full, unrestricted access to the whole business.', '*'],
-        'Manager'    => ['Day-to-day operations and approvals.', [
-            'products.manage','inventory.manage','day.manage','sales.record','sales.void',
-            'expenses.manage','financials.view','purchasing.manage','locations.manage','customers.manage',
-            'cash.approve','audit.view','crm.view','crm.manage',
+        'Manager'    => ['Runs the business day to day; no billing, users, settings or API keys.', [
+            'products.view','products.manage','prices.manage',
+            'stock.view','stock.adjust','stock.count','stock.receive','transfers.manage',
+            'day.open','day.close',
+            'sales.record','sales.view_all','sales.void','sales.discount','sales.price_override','sales.below_cost',
+            'returns.create','returns.writeoff',
+            'customers.view','customers.create','customers.manage','payments.record','credit.sell','credit.override',
+            'orders.manage','orders.settings',
+            'cash.count','cash.approve','expenses.record','expenses.manage','financials.view','reports.view',
+            'purchasing.manage','suppliers.manage','tax.manage','audit.view','locations.manage',
+            'crm.view','crm.manage','crm.export',
         ]],
-        'Cashier'    => ['Records sales and daily opening/closing counts.', [
-            'sales.record','day.manage','crm.view',
+        'Cashier'    => ['Sells at the till, opens and closes the day, counts their drawer.', [
+            'sales.record','customers.view','customers.create','credit.sell','cash.count',
+            'day.open','day.close','stock.view','products.view','crm.view',
         ]],
-        'Accountant' => ['Financials, expenses and invoicing (read-mostly).', [
-            'financials.view','expenses.manage','customers.manage',
+        'Accountant' => ['Money, reports, expenses and customer payments; does not sell.', [
+            'financials.view','reports.view','expenses.manage','customers.manage','payments.record',
+            'cash.approve','sales.view_all','stock.view',
         ]],
+    ];
+
+    // Default limits; the Owner can change them per role.
+    public const SYSTEM_LIMITS = [
+        'Manager' => ['sales.discount' => ['max_pct' => 10], 'sales.price_override' => ['max_pct' => 10]],
     ];
 
     /** Create/refresh the built-in roles for a tenant. Idempotent. Returns name => role_id. */
@@ -43,14 +57,15 @@ class RoleModel
                 );
                 $roleId = (int)Database::lastInsertId();
             }
-            self::setPermissions($roleId, $keys === '*' ? $allKeys : $keys, $tenantId);
+            self::setPermissions($roleId, $keys === '*' ? $allKeys : $keys, $tenantId, self::SYSTEM_LIMITS[$name] ?? []);
+            Database::query('UPDATE roles SET description = ? WHERE id = ?', [$desc, $roleId]);
             $ids[$name] = $roleId;
         }
         return $ids;
     }
 
-    /** Replace a role's permission grants with $keys. */
-    public static function setPermissions(int $roleId, array $keys, ?int $tenantId = null): void
+    /** Replace a role's permission grants with $keys; $limits is key => limit array. */
+    public static function setPermissions(int $roleId, array $keys, ?int $tenantId = null, array $limits = []): void
     {
         $tenantId ??= Tenant::id();
         Database::query('DELETE FROM role_permissions WHERE role_id = ? AND tenant_id = ?', [$roleId, $tenantId]);
@@ -60,8 +75,8 @@ class RoleModel
         foreach (array_unique($keys) as $k) {
             if (isset($byKey[$k])) {
                 Database::query(
-                    'INSERT IGNORE INTO role_permissions (tenant_id, role_id, permission_id) VALUES (?, ?, ?)',
-                    [$tenantId, $roleId, $byKey[$k]]
+                    'INSERT IGNORE INTO role_permissions (tenant_id, role_id, permission_id, limits) VALUES (?, ?, ?, ?)',
+                    [$tenantId, $roleId, $byKey[$k], isset($limits[$k]) ? json_encode($limits[$k]) : null]
                 );
             }
         }

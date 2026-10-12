@@ -12,7 +12,27 @@
  */
 class Permission
 {
+    // Having the left ability includes those on the right (plan 3.5).
+    public const IMPLIES = [
+        'products.manage'  => ['products.view'],
+        'stock.adjust'     => ['stock.view'],
+        'stock.count'      => ['stock.view'],
+        'stock.receive'    => ['stock.view'],
+        'transfers.manage' => ['stock.view'],
+        'customers.manage' => ['customers.view', 'customers.create'],
+        'customers.create' => ['customers.view'],
+        'expenses.manage'  => ['expenses.record'],
+        'cash.approve'     => ['cash.count'],
+        'financials.view'  => ['reports.view'],
+        'crm.manage'       => ['crm.view'],
+        'credit.override'  => ['credit.sell'],
+    ];
+
+    // Old key names still checked by old pages, mapped to the new abilities.
+    public const ALIASES = ['inventory.manage' => 'stock.adjust', 'day.manage' => 'day.open'];
+
     private static ?array $cacheKeys = null;   // granted permission keys for the request user
+    private static ?array $cacheLimits = null;
     private static ?bool  $cacheOwner = null;
 
     /** The current user's role context: role, role_id, role_name, is_system. */
@@ -56,22 +76,53 @@ class Permission
         $roleId = self::context()['role_id'] ?? null;
         if (!$roleId) return self::$cacheKeys = [];
 
-        return self::$cacheKeys = array_column(
-            Database::fetchAll(
-                "SELECT p.`key`
-                 FROM role_permissions rp
-                 JOIN permissions p ON p.id = rp.permission_id
-                 WHERE rp.role_id = ? AND rp.tenant_id = ?",
-                [$roleId, Tenant::id()]
-            ),
-            'key'
+        $rows = Database::fetchAll(
+            "SELECT p.`key`, rp.limits
+             FROM role_permissions rp
+             JOIN permissions p ON p.id = rp.permission_id
+             WHERE rp.role_id = ? AND rp.tenant_id = ?",
+            [$roleId, Tenant::id()]
         );
+        self::$cacheLimits = [];
+        foreach ($rows as $r) if ($r['limits'] !== null) self::$cacheLimits[$r['key']] = json_decode((string)$r['limits'], true);
+        return self::$cacheKeys = self::expand(array_column($rows, 'key'));
+    }
+
+    /** @param list<string> $keys @return list<string> keys plus everything they imply */
+    public static function expand(array $keys): array
+    {
+        $set = [];
+        $queue = $keys;
+        while ($queue) {
+            $k = array_pop($queue);
+            if (isset($set[$k])) continue;
+            $set[$k] = true;
+            foreach (self::IMPLIES[$k] ?? [] as $i) $queue[] = $i;
+        }
+        return array_keys($set);
+    }
+
+    // The role's limit for an ability; null means none (the Owner).
+    public static function limit(string $key): ?array
+    {
+        if (self::isOwner()) return null;
+        self::keys();
+        return self::$cacheLimits[$key] ?? null;
     }
 
     /** May the current user perform $key? */
     public static function can(string $key): bool
     {
-        return self::isOwner() || in_array($key, self::keys(), true);
+        if (self::isOwner()) return true;
+        $keys = self::keys();
+        return in_array($key, $keys, true) || (isset(self::ALIASES[$key]) && in_array(self::ALIASES[$key], $keys, true));
+    }
+
+    /** @param list<string> $keys may the user do any one of these? */
+    public static function canAny(array $keys): bool
+    {
+        foreach ($keys as $k) if (self::can($k)) return true;
+        return false;
     }
 
     /**
@@ -84,9 +135,23 @@ class Permission
         if (self::can($key)) return;
 
         self::recordDenial($key);
-        if (!headers_sent()) http_response_code(403);
-        Flash::error("You don't have permission to do that.");
-        redirect('index.php');
+        self::refuse();
+    }
+
+    // A real 403 page inside the app shell (F-047), then stop.
+    public static function refuse(): never
+    {
+        if (PHP_SAPI !== 'cli' && !headers_sent()) http_response_code(403);
+        if (function_exists('renderView') || is_file(VIEW_PATH . '/view_helper.php')) {
+            require_once VIEW_PATH . '/view_helper.php';
+            $content = '<div class="max-w-lg mx-auto mt-16 text-center"><h2 class="text-xl font-bold text-ink">You do not have permission for this</h2>'
+                     . '<p class="mt-2 text-sm text-ink-2">Ask the business owner if you need it. The attempt has been recorded.</p>'
+                     . '<p class="mt-6"><a class="text-primary font-semibold" href="index.php">Back to the dashboard</a></p></div>';
+            renderView('', ['pageTitle' => 'Not allowed', 'content' => $content]);
+        } else {
+            echo 'You do not have permission for this.';
+        }
+        exit;
     }
 
     private static ?array $cacheLocations = null;
@@ -140,6 +205,7 @@ class Permission
     public static function flush(): void
     {
         self::$cacheKeys = null;
+        self::$cacheLimits = null;
         self::$cacheOwner = null;
         self::$cacheLocations = null;
         self::$cacheLocationsSet = false;
@@ -154,6 +220,7 @@ class Permission
         $showCrm = class_exists('Crm') && !empty($_SESSION['tenant_id']) && Crm::tenantEnabled();
         foreach ($rows as $r) {
             if (!$showCrm && str_starts_with($r['key'], 'crm.')) continue;
+            if (isset(self::ALIASES[$r['key']])) continue;   // old names are not offered any more
             $grouped[$r['group']][] = $r;
         }
         return $grouped;

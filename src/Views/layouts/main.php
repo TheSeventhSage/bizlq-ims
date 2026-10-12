@@ -180,6 +180,14 @@ $notifTones = [
         ]];
     }
 
+    // Links the user cannot open are hidden; sections left empty go too.
+    if (class_exists('PageGuard') && Auth::check()) {
+        foreach ($navSections as $si => $sec) {
+            $navSections[$si]['items'] = array_values(array_filter($sec['items'], fn($it) => PageGuard::canOpen(strtok($it['href'], '?'))));
+            if (!$navSections[$si]['items']) unset($navSections[$si]);
+        }
+        $navSections = array_values($navSections);
+    }
     $currentFile = $activeNav ?? basename($_SERVER['PHP_SELF']);   // routed pages pass their menu entry; old pages use filename
     $icons = [
       'home'     => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>',
