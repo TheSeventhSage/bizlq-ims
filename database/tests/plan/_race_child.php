@@ -5,8 +5,13 @@ require_once __DIR__ . '/../_test_bootstrap.php';
 $a = json_decode($argv[1], true);
 $_SESSION['tenant_id'] = $a['tenant'];
 $_SESSION['user_id'] = $a['user'];
+ob_start();
 try {
     switch ($a['do']) {
+        case 'close_day':
+            BusinessDayModel::closeDay();
+            echo 'ok';
+            break;
         case 'return':
             $r = ReturnModel::create($a['sale'], [['sale_item_id' => $a['item'], 'quantity' => $a['qty']]], 'cash', 'race');
             echo $r['success'] ? 'ok' : 'refused: ' . $r['error'];
@@ -26,3 +31,4 @@ try {
             break;
     }
 } catch (Throwable $e) { echo 'error: ' . $e->getMessage(); }
+echo trim((string)ob_get_clean()) . '@' . sprintf('%.4f', microtime(true));

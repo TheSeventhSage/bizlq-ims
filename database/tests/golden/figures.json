@@ -1,0 +1,70 @@
+{
+    "steps_ok": {
+        "sale1": true,
+        "sale2": true,
+        "return": true
+    },
+    "sale1": {
+        "revenue": 9150000,
+        "discount_total": 150000,
+        "tax_total": 663993,
+        "gross_total": 9813993,
+        "cogs": 7780000,
+        "gross_profit": 1370000
+    },
+    "sale1_lines": [
+        {
+            "line_revenue": 8853243,
+            "discount_amount": 146757,
+            "tax_amount": 663993,
+            "line_cogs": 7600000
+        },
+        {
+            "line_revenue": 296757,
+            "discount_amount": 3243,
+            "tax_amount": 0,
+            "line_cogs": 180000
+        }
+    ],
+    "sale2": {
+        "revenue": 5000000,
+        "discount_total": 0,
+        "tax_total": 375000,
+        "gross_total": 5375000,
+        "cogs": 3920000,
+        "gross_profit": 1080000
+    },
+    "invoice": {
+        "total": 5375000,
+        "amount_paid": 3343750
+    },
+    "return": {
+        "refund_net": 1250000,
+        "refund_tax": 93750,
+        "refund_gross": 1343750,
+        "cogs_restored": 980000
+    },
+    "credit_note": {
+        "amount": 1343750,
+        "applied_amount": 1343750
+    },
+    "customer_open_balance": 2031250,
+    "ledger_revenue": 12900000,
+    "ledger_cogs": 10720000,
+    "stock": {
+        "rice": "18.00",
+        "oil": "27.00",
+        "water": "190.00"
+    },
+    "stock_equals_ledger": true,
+    "vat_report": {
+        "sales_net": 14150000,
+        "output_tax": 1038993,
+        "returns_net": 1250000,
+        "returns_tax": 93750,
+        "net_output_tax": 945243,
+        "purchases_net": 0,
+        "input_tax": 0,
+        "net_payable": 945243
+    }
+}

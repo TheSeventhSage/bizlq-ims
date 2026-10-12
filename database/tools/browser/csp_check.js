@@ -24,6 +24,8 @@ const [user, pass] = [process.argv[2], process.argv[3]];
   page.on('request', req => { const u = req.url(); u.startsWith(CFG) ? req.continue({ url: u.replace(CFG, BASE) }) : req.continue(); });
 
   const resp = await page.goto(BASE + '/login.php', { waitUntil: 'networkidle0' });
+  const __first = resp;
+  if (!/_test$/.test(__first.headers()['x-ims-test-db'] || '')) { console.error('REFUSED: not a test server (no X-IMS-Test-DB header). Start php database/tests/serve.php and set IMS_BASE.'); await browser.close(); process.exit(3); }
   const csp = resp.headers()['content-security-policy'] || '';
   console.log('\n== header ==\n  ' + csp);
   const script = (csp.match(/script-src([^;]*)/) || [, ''])[1];
@@ -110,17 +112,24 @@ const [user, pass] = [process.argv[2], process.argv[3]];
     return new Promise(res => setTimeout(() => res({ before, after: getComputedStyle(el).display !== 'none', name: document.querySelector('[x-text="adjust.name"]')?.textContent }), 300));
   });
   ok('inventory.php: Adjust opens the modal and fills the product name', !modal.missing && modal.before === false && modal.after === true && !!modal.name, JSON.stringify(modal));
-  // data-confirm (replaced every inline onsubmit/onclick confirm): the prompt appears, and Cancel stops the action.
+  // data-confirm opens the in-app dialog (never a native one); Cancel stops the submit.
   await page.goto(`${BASE}/index.php`, { waitUntil: 'networkidle0' });
   dialogs.length = 0;
-  const stayed = await page.evaluate(() => {
+  const conf = await page.evaluate(() => {
     const f = document.createElement('form'); f.setAttribute('data-confirm', 'Really?'); f.method = 'POST'; f.action = location.href;
     const b = document.createElement('button'); b.type = 'submit'; b.id = 'cf'; f.appendChild(b); document.body.appendChild(f);
     window.__marker = 1;
     b.click();
-    return new Promise(res => setTimeout(() => res(window.__marker === 1), 400));   // still the same document => submission was cancelled
+    return new Promise(res => setTimeout(() => {
+      const box = document.querySelector('.ims-dlg');
+      const msg = box ? box.querySelector('.ims-dlg-msg')?.textContent : null;
+      const cancel = box ? [...box.querySelectorAll('.ims-dlg-btn')].find(x => !x.classList.contains('is-primary') && !x.classList.contains('is-danger')) : null;
+      if (cancel) cancel.click();
+      setTimeout(() => res({ shown: !!box, msg, stayed: window.__marker === 1, gone: !document.querySelector('.ims-dlg') }), 300);
+    }, 300));
   });
-  ok('data-confirm shows a prompt and Cancel stops the submit', dialogs.includes('Really?') && stayed === true, JSON.stringify(dialogs));
+  ok('data-confirm shows the in-app dialog, no native dialog, and Cancel stops the submit',
+     conf.shown && conf.msg === 'Really?' && conf.stayed && conf.gone && dialogs.length === 0, JSON.stringify({ ...conf, native: dialogs }));
   const data = await page.evaluate(() => typeof window.Alpine);
   ok('Alpine (CSP build) is running', data === 'object');
   console.log(failed ? `\nFAILED (${failed})` : '\nCSP OK');

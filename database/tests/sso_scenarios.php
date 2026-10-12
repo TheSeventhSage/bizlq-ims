@@ -12,7 +12,7 @@
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit('CLI only'); }
 define('IMS_NO_TENANT_SESSION', true);
 putenv('IMS_TEST_INTEGRATION=1');
-putenv('IMS_TEST_CRM_URL=http://crm.bizlq.test');
+putenv('IMS_TEST_CRM_URL=http://crm.invalid');
 require_once __DIR__ . '/_integration_prepend.php';
 require_once __DIR__ . '/_test_bootstrap.php';
 require_once __DIR__ . '/_test_server.php';
@@ -69,13 +69,13 @@ $uNoCrm = makeUser($TO, 'sso_nocrm');
 $TX = makeTenant('expired', 'smb', 1, 'pro', date('Y-m-d H:i:s', strtotime('-3 days')));
 $uExp = makeUser($TX, 'sso_expired');
 
-[$proc, $port] = startTestServer(['IMS_TEST_INTEGRATION' => '1', 'IMS_TEST_CRM_URL' => 'http://crm.bizlq.test']);
+[$proc, $port] = startTestServer(['IMS_TEST_INTEGRATION' => '1', 'IMS_TEST_CRM_URL' => 'http://crm.invalid']);
 [$procOff, $portOff] = startTestServer(['IMS_TEST_INTEGRATION' => '0']);
 check('the test servers started', $port > 0 && $portOff > 0);
 $secret = str_repeat('ab', 32);
 $api = new SignedClient('k1', $secret, 'crm', 1.0, 10.0);
 $base = "http://127.0.0.1:{$port}";
-$cb = 'http://crm.bizlq.test/sso/callback.php';
+$cb = 'http://crm.invalid/sso/callback.php';
 $state = bin2hex(random_bytes(16));
 
 /** One browser request with its own cookie jar; never follows redirects. */
@@ -224,7 +224,7 @@ check('revalidation needs a valid signature', (function () use ($base, $sid1) {
 
 echo "\n=== D: sign-out ===\n";
 $bystander = SsoModel::exchange(SsoModel::issueCode('crm', $uCash, $TE, $cb), 'crm');   // another user's session
-$allowed = 'http://crm.bizlq.test/login.php?signed_out=1';
+$allowed = 'http://crm.invalid/login.php?signed_out=1';
 $r = browse($port, '/logout.php?' . http_build_query(['return' => $allowed]), null, $j);
 check('signing out of the IMS with an allowlisted return address sends the browser there', $r['status'] === 302 && $r['location'] === $allowed, (string)$r['location']);
 $r = $api->post("{$base}/api/internal/v1/session.php", ['sid' => $sid1]);
@@ -235,12 +235,12 @@ $j2 = jar(); loginAs($port, 'sso_owner', $j2);
 $r = browse($port, '/logout.php?' . http_build_query(['return' => 'http://evil.example/login.php?signed_out=1']), null, $j2);
 check('a return address that is not on the allowlist is ignored (back to the IMS login)', $r['status'] === 302 && str_contains((string)$r['location'], 'login.php') && !str_contains((string)$r['location'], 'evil'), (string)$r['location']);
 $j3 = jar(); loginAs($port, 'sso_owner', $j3);
-$r = browse($port, '/logout.php?' . http_build_query(['return' => 'http://crm.bizlq.test/login.php?signed_out=1&x=1']), null, $j3);
-check('the match is exact: the allowed address with anything added is ignored', !str_contains((string)$r['location'], 'crm.bizlq.test'));
+$r = browse($port, '/logout.php?' . http_build_query(['return' => 'http://crm.invalid/login.php?signed_out=1&x=1']), null, $j3);
+check('the match is exact: the allowed address with anything added is ignored', !str_contains((string)$r['location'], 'crm.invalid'));
 $r = browse($port, '/logout.php', null, $j3);
 check('a plain sign-out still goes to the login page', $r['status'] === 302 && str_contains((string)$r['location'], 'login.php'));
 $r = browse($portOff, '/logout.php?' . http_build_query(['return' => $allowed]), null, jar());
-check('with the integration off logout ignores return entirely', $r['status'] === 302 && !str_contains((string)$r['location'], 'crm.bizlq.test'));
+check('with the integration off logout ignores return entirely', $r['status'] === 302 && !str_contains((string)$r['location'], 'crm.invalid'));
 
 stopTestServer($proc); stopTestServer($procOff);
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);

@@ -22,6 +22,8 @@ class Database
                 self::$instance = new PDO($dsn, DB_USER, DB_PASS, $options);
             } catch (PDOException $e) {
                 Logger::error('DB connection failed: ' . $e->getMessage());
+                // A CLI script that cannot connect must fail, not exit 0.
+                if (PHP_SAPI === 'cli') { fwrite(STDERR, 'Database connection failed: ' . $e->getMessage() . "\n"); exit(1); }
                 http_response_code(503);
                 die('Service temporarily unavailable. Please try again later.');
             }

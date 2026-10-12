@@ -15,7 +15,8 @@ const num = t => Number(String(t).replace(/[^0-9.\-−]/g, '').replace('−', '-
   page.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
   await page.setRequestInterception(true);
   page.on('request', req => { const u = req.url(); u.startsWith(CFG) ? req.continue({ url: u.replace(CFG, BASE) }) : req.continue(); });
-  await page.goto(BASE + '/login.php', { waitUntil: 'networkidle0' });
+  const __first = await page.goto(BASE + '/login.php', { waitUntil: 'networkidle0' });
+  if (!/_test$/.test(__first.headers()['x-ims-test-db'] || '')) { console.error('REFUSED: not a test server (no X-IMS-Test-DB header). Start php database/tests/serve.php and set IMS_BASE.'); await browser.close(); process.exit(3); }
   await page.type('input[name=username]', user); await page.type('input[name=password]', pass);
   await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle0' }), page.click('button[type=submit]')]);
   await page.goto(BASE + '/sales.php?action=new', { waitUntil: 'networkidle0' });

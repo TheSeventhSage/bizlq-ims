@@ -11,7 +11,7 @@ const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Applic
   const page = await browser.newPage();
   const problems = [];
   let current = '';
-  page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/favicon/.test(m.text())) problems.push(`[${current}] console.${m.type()}: ${m.text().slice(0, 200)}`); });
+  page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/favicon/.test(m.text() + ((m.location() && m.location().url) || ''))) problems.push(`[${current}] console.${m.type()}: ${m.text().slice(0, 200)}`); });
   page.on('pageerror', e => problems.push(`[${current}] pageerror: ${String(e).slice(0, 200)}`));
   page.on('requestfailed', r => problems.push(`[${current}] requestfailed: ${r.url().slice(0, 100)}`));
   page.on('response', r => { if (r.status() >= 400 && !/favicon/.test(r.url())) problems.push(`[${current}] HTTP ${r.status()} ${r.url().slice(0, 100)}`); });
@@ -25,7 +25,8 @@ const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Applic
   });
 
   current = 'login';
-  await page.goto(BASE + '/login.php', { waitUntil: 'networkidle0' });
+  const __first = await page.goto(BASE + '/login.php', { waitUntil: 'networkidle0' });
+  if (!/_test$/.test(__first.headers()['x-ims-test-db'] || '')) { console.error('REFUSED: not a test server (no X-IMS-Test-DB header). Start php database/tests/serve.php and set IMS_BASE.'); await browser.close(); process.exit(3); }
   await page.type('input[name=username]', user);
   await page.type('input[name=password]', pass);
   await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle0' }), page.click('button[type=submit]')]);

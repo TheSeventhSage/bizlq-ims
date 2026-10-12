@@ -5,7 +5,9 @@ $today = date('Y-m-d');
 
 function holdLock(string $sql): PDO
 {
+    global $holderThread;
     $pdo = new PDO('mysql:host=' . DB_HOST . ';port=' . DB_PORT . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $holderThread = (int)$pdo->query('SELECT CONNECTION_ID()')->fetchColumn();
     $pdo->beginTransaction();
     $pdo->query($sql)->fetchAll();
     return $pdo;
@@ -14,28 +16,38 @@ function startPeople(array $list): array
 {
     $out = [];
     foreach ($list as $k => $args) {
-        $p = proc_open([PHP_BINARY, __DIR__ . '/_race_child.php', json_encode($args)], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $p = proc_open([PHP_BINARY, __DIR__ . '/_race_child.php', json_encode($args)], [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
         $out[$k] = [$p, $pipes];
     }
     return $out;
 }
+// Lock waits of this test's own child connections only.
+function waitingCount(): int
+{
+    global $holderThread;
+    return (int)Database::fetchValue("SELECT COUNT(*) FROM information_schema.innodb_trx t JOIN information_schema.processlist p ON p.id = t.trx_mysql_thread_id
+                                      WHERE t.trx_state = 'LOCK WAIT' AND p.db = ? AND p.id NOT IN (CONNECTION_ID(), ?)", [DB_NAME, (int)$holderThread]);
+}
 function waitingAtLock(int $n): bool
 {
-    for ($i = 0; $i < 100; $i++) {
-        if ((int)Database::fetchValue("SELECT COUNT(*) FROM information_schema.innodb_trx WHERE trx_state = 'LOCK WAIT'") >= $n) return true;
-        usleep(100000);
-    }
+    for ($i = 0; $i < 100; $i++) { if (waitingCount() >= $n) return true; usleep(100000); }
     return false;
 }
 function finish(array $people): array
 {
     $r = [];
     foreach ($people as $k => [$p, $pipes]) {
-        $raw = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+        $raw = stream_get_contents($pipes[1]);
         $r[$k] = trim(preg_replace('/\s*(PHP )?Warning:\s+Module "[^"]+" is already loaded in Unknown on line \d+/', '', $raw));
         proc_close($p);
     }
     return $r;
+}
+// Child output is "result@microtime"; returns [result, time].
+function outcome(string $s): array
+{
+    $at = strrpos($s, '@');
+    return $at === false ? [$s, 0.0] : [substr($s, 0, $at), (float)substr($s, $at + 1)];
 }
 function revenue(int $t): int { return (int)Database::fetchValue("SELECT COALESCE(SUM(amount),0) FROM financial_ledger WHERE tenant_id = ? AND type = 'revenue'", [$t]); }
 
@@ -52,15 +64,22 @@ $ret = (float)Database::fetchValue('SELECT COALESCE(SUM(quantity),0) FROM return
 tcase('RACE-01', 'two returns of 4 from a sale of 5: only one is accepted', $parked ? $ret <= 5 : null,
       "A {$r['A']}; B {$r['B']}; returned {$ret} of 5; stock " . onHand($p) . ' from 10', 'F-051');
 
-echo "\n=== RACE-02: sale finishes after the day is closed (F-059) ===\n";
+echo "\n=== RACE-02: the day closes while a sale is in progress (F-059) ===\n";
 $T = planTenant('race-day'); $U = planUser($T, 'pr_day_' . uniqid()); asTenant($T, $U); BusinessDayModel::openDay();
 $p = planProduct($T, 'Indomie', 50000, 30000, 10);
 $h = holdLock("SELECT * FROM inventory WHERE product_id = {$p} FOR UPDATE");
-$people = startPeople(['C' => ['do' => 'sale_as_page', 'tenant' => $T, 'user' => $U, 'product' => $p]]);
-$parked = waitingAtLock(1); asTenant($T, $U); BusinessDayModel::closeDay(); $h->commit(); $r = finish($people);
-$after = (int)Database::fetchValue("SELECT COUNT(*) FROM sales s JOIN business_days d ON d.tenant_id = s.tenant_id AND d.status = 'closed' WHERE s.tenant_id = ?", [$T]);
-tcase('RACE-02', 'no sale is saved to a day that was closed while it was in progress', $parked ? $after === 0 : null,
-      "cashier {$r['C']}; sales on the closed day: {$after}", 'F-059');
+$sale = startPeople(['C' => ['do' => 'sale_as_page', 'tenant' => $T, 'user' => $U, 'product' => $p]]);
+$parked = waitingAtLock(1);
+$close = startPeople(['X' => ['do' => 'close_day', 'tenant' => $T, 'user' => $U]]);
+// Let the closer either finish (no lock) or park behind the sale.
+for ($i = 0; $i < 30 && proc_get_status($close['X'][0])['running'] && waitingCount() < 2; $i++) usleep(100000);
+$h->commit();
+$r = finish($sale) + finish($close);
+[$saleRes, $saleAt] = outcome($r['C']); [$closeRes, $closeAt] = outcome($r['X']);
+// Safe: the sale is refused, or the close waited for it to finish.
+$safe = str_starts_with($saleRes, 'refused') || ($saleRes === 'ok' && $closeRes === 'ok' && $closeAt >= $saleAt);
+tcase('RACE-02', 'a day close never slips in under a sale that is still being saved', $parked ? $safe : null,
+      sprintf('sale %s, close %s, close finished %+.2fs after the sale', $saleRes, $closeRes, $closeAt - $saleAt), 'F-059');
 
 echo "\n=== RACE-03: two Owners deactivate each other at once (F-061) ===\n";
 $T = planTenant('race-own'); $U1 = planUser($T, 'pr_o1_' . uniqid()); $U2 = planUser($T, 'pr_o2_' . uniqid()); asTenant($T, $U1);

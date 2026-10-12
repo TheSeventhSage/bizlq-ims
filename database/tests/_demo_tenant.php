@@ -66,17 +66,30 @@ if ($mode === 'create') {
                 [$tid, $cid, $name, 10000, 15000, $reorder]   // kobo: cost 100.00, price 150.00
             );
             $pid = (int)Database::lastInsertId();
-            Database::query('INSERT INTO inventory (tenant_id, product_id, quantity) VALUES (?, ?, ?)', [$tid, $pid, $qty]);
+            // Opening stock through the ledger, as the app does.
+            Database::query('INSERT INTO inventory (tenant_id, product_id, quantity) VALUES (?, ?, 0)', [$tid, $pid]);
+            if ($qty > 0) { Database::beginTransaction(); InventoryModel::postMovement($pid, $qty, 'adjustment', null, 'Initial stock on product creation', $tid); Database::commit(); }
         }
+    }
+
+    $uid = (int)Database::fetchValue("SELECT id FROM users WHERE tenant_id = ? AND username = 'demo'", [$tid]);
+    $_SESSION['tenant_id'] = $tid; $_SESSION['user_id'] = $uid;
+    $enterprise = ($argv[2] ?? '') === 'enterprise';
+    if ($enterprise) {
+        // Enterprise surfaces for csp_check.js: tier, roles, Main location.
+        Database::query("UPDATE tenants SET tier = 'enterprise', tier_activated_at = NOW(), operating_mode = 'daily' WHERE id = ?", [$tid]);
+        $roles = RoleModel::ensureSystemRoles($tid);
+        Database::query('UPDATE users SET role_id = ? WHERE id = ?', [$roles['Owner'], $uid]);
+        if (method_exists('LocationModel', 'ensureMain')) LocationModel::ensureMain($tid);
     }
 
     fwrite(STDOUT, "\n✅ Demo tenant #{$tid} ready.\n");
     fwrite(STDOUT, "   URL:      http://127.0.0.1:8090/login.php (run php database/tests/serve.php first)\n");
     fwrite(STDOUT, "   Username: demo\n");
     fwrite(STDOUT, "   Password: demopass123\n");
-    fwrite(STDOUT, "   Plan: Pro · Tier: SMB · Enterprise-eligible: yes\n");
+    fwrite(STDOUT, '   Plan: Pro · Tier: ' . ($enterprise ? 'Enterprise' : 'SMB (add "enterprise" for the Enterprise tier)') . "\n");
     exit;
 }
 
-fwrite(STDERR, "Usage: php database/tests/_demo_tenant.php [create|destroy]\n");
+fwrite(STDERR, "Usage: php database/tests/_demo_tenant.php create [enterprise] | destroy\n");
 exit(1);

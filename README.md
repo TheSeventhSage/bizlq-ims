@@ -188,13 +188,13 @@ Last audited 2026-10-05 by reading the code; the test suites were not re-run for
        </Directory>
    </VirtualHost>
    ```
-6. **Get a working login fast:** either register a real account through `/register.php` (email
-   verification required), or seed a disposable demo tenant for local testing:
+6. **Get a working login fast:** register an account through `/register.php` on your dev site (email
+   verification required). For a throwaway login on the **test** database instead:
    ```bash
-   php database/tests/_demo_tenant.php create   # prints the demo login (username: demo)
-   php database/tests/_demo_tenant.php destroy  # tear it down when you're done
+   php database/tests/serve.php                          # test web server on http://127.0.0.1:8090 (ims_test)
+   php database/tests/_demo_tenant.php create [enterprise] # prints the demo login (username: demo)
    ```
-   This never touches a real tenant - it's built specifically for local/dev use.
+   The demo business lives only in `ims_test`, never in your dev database.
 7. **(Optional) Rebuild CSS** if you change Tailwind classes/tokens:
    ```bash
    npm install && npm run build:css

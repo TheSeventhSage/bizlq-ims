@@ -12,6 +12,12 @@ Three rules hold everywhere (since the revamp's Phase 0, 2026-10-11):
   which the Customers app's scheduled pull writes).
 - **No outside services from tests.** Under test, email goes to `logs/test-mail.log`, Paystack calls throw,
   and the Customers app is a stub or unreachable (`127.0.0.1:9`). `run_jobs.php` is never run by a test.
+- **The guard is itself a gate.** `guard_scenarios.php` (first in `run_all.php`) proves the refusals: dev database
+  names, loading order, a non-local CRM address, Paystack and mail. A suite only counts as passing when it exits 0
+  and at least one check ran; an unknown `--only` name stops the run.
+- **Optional, stronger:** run tests as a MySQL user granted only on `ims\_%test` databases (set `IMS_TEST_DB_USER`
+  and `IMS_TEST_DB_PASS`). The server then refuses any read or write of `ims_db` outright. On this XAMPP the grant
+  first needs `mysqlcheck -uroot --repair mysql db` (its index is corrupt); that is an owner task, not done by tests.
 
 ---
 
@@ -34,7 +40,7 @@ flowchart TD
 | 1 Logic gates | Business rules on pure DB paths (money, ledger, tier, RBAC, billing ...) | Seconds | No |
 | 2 Integrity monitors | on-hand always equals the sum of stock movements | Seconds | No |
 | 3 Concurrency | The `FOR UPDATE` guard blocks overselling under parallel buyers | Seconds | No |
-| 4 HTTP e2e | The app boots, login works, page POSTs behave over Apache | ~1 min | Yes |
+| 4 HTTP e2e | The app boots, login works, page POSTs behave, on the test web server (`php -S` with `_router.php`, database `ims_test`) | ~1 min | Yes |
 | 5 Manual UI | It looks right and feels right: the parts automation cannot see | Manual | Yes (browser) |
 
 ---
@@ -201,7 +207,7 @@ are the last known-green totals; re-run to confirm.
 | `movements_scenarios.php` | Stock | Rich ledger rows (who, what it refers to, balance after), every movement type in exactly one category, category filter and summary agree with the ledger and never cross businesses, expected at day close is the ledger balance (today, an earlier day, a closed day), the Stock Changes page and CSV over real HTTP | Stock | 30 |
 | `csp_scenarios.php` | 9 | Static CSP lint: no inline `on*` handlers, every inline `<script>` nonced, no `unsafe-inline`/`unsafe-eval` in script-src, the CSP build of Alpine only, no Alpine syntax the CSP build rejects (arrow functions, statements, methods in `x-data`) | none | 9 |
 
-**CI:** `.github/workflows/gates.yml` runs the migrations and all 22 gates on a fresh MariaDB for every push and pull request, then the 16 older gates again with the customer-sync integration switched on for the environment (businesses still opt in one by one), and a second job fails if `public/assets/vendor/app.css` is stale. To reproduce locally, point a copy of `config.php` at an empty schema, run `php database/migrate.php`, then the loop below. Use XAMPP's PHP (`C:\xampp\php\php.exe`): other builds may lack `pdo_mysql`.
+**CI:** `.github/workflows/gates.yml` runs `php database/tests/run_all.php` on a fresh MariaDB for every push and pull request: it rebuilds `ims_test` from the migrations, runs every gate, then 14 of them again with the customer-sync integration switched on for the environment (businesses still opt in one by one). A second job fails if `public/assets/vendor/app.css` is stale. Locally, run the same command; never run `php database/migrate.php` against a test schema by hand, because without the test environment it migrates `ims_db`. Use XAMPP's PHP (`C:\xampp\php\php.exe`): other builds may lack `pdo_mysql`.
 
 Plus: `ledger_probe.php [tenantId]` (ongoing on-hand monitor) and the concurrency worker.
 
@@ -216,17 +222,15 @@ decimals and rounding are exercised for real.
 | Tool | Use |
 |---|---|
 | `money_totals.php --out=a.json` / `--compare=a.json,b.json` | Per tenant, the exact sum of every money column in kobo plus cross-table reconciliations (sale revenue vs lines, ledger vs sales, receivables vs payments, stock value). Works on both the old DECIMAL and the new BIGINT schema, so a before and after file can be diffed. Pass full `C:/...` paths on Windows (Git Bash does not translate paths after a comma). |
-| `browser/csp_check.js` | Headless Chrome: the CSP header is strict, injected inline script, inline handler and Alpine `x-init` gadget are all blocked, 53 Alpine controls click without error, toggles and the adjust modal really open, `data-confirm` prompts and cancels. |
+| `browser/csp_check.js` | Headless Chrome on the test server, against an Enterprise demo business (`_demo_tenant.php create enterprise`): the CSP header is strict, injected inline script, inline handler and Alpine `x-init` gadget are all blocked, every Alpine control clicks without error (82 on 16 pages), toggles and the adjust modal really open, and `data-confirm` opens the in-app dialog (never a native one) and Cancel stops the submit. About 6 minutes on the single-threaded test server. |
 | `browser/smoke.js`, `browser/sales_parity.js` | Optional headless-Chrome checks (see `database/tools/browser/README.md`): the first loads pages and reports JS, console and HTTP errors; the second drives the real sale builder and asserts its preview totals equal the recorded sale. They caught a duplicated-block bug in `sales.php` that every PHP-side check missed. |
 | `page_snapshot.php --user= --pass= --tenant= --out=DIR` | Logs in over HTTP and saves a normalised copy of every readable page for one tenant. Run before and after a change and diff the two folders; ignore `audit_log.php`, which records the export URLs the tool itself hits. |
 
-**Run the whole suite** (stop at the first red):
+**Run the whole suite:** `php database/tests/run_all.php` (stops nothing early; prints every gate and fails the run if any gate fails, if no checks ran, or if the dev database changed). `--only=golden,money` runs a subset.
 
-```
-for f in integrity tier_upgrade rbac billing purchasing location customer returns_tax uom_batch cashup platform reliability money csp twofactor core integration integration_off sso lookup order movements; do
-  php database/tests/${f}_scenarios.php || { echo "FAILED: $f"; break; }
-done
-```
+**Golden figures.** `golden_scenarios.php` runs one fixed business scenario (VAT, line and order discounts, a credit sale, a part payment, a return against a credit note) and compares 13 outcome figures, read straight from the tables, with `database/tests/golden/figures.json`. The figures were checked by hand. Every rewrite must reproduce them; only behaviour that is correct today is in the file (the P&L, which ignores returns, is not). Regenerate only on purpose with `--update`, and review the diff by hand.
+
+**The Customers app's scheduled pull** reads the dev IMS (`ims_db` over HTTP) every 3 minutes and never the test database; tests never reach it either (`CRM_URL` is a stub or unreachable). If the tripwire ever fires during a run, check whether the pull linked new dev data at that moment.
 
 ---
 
@@ -238,7 +242,7 @@ logic, so a red here with a green gate means a UI/wiring bug, not a rule bug.
 
 | # | Flow | Preconditions | Steps | Expect | Backed by gate |
 |---|---|---|---|---|---|
-| M1 | Sign in | Demo tenant exists | Load /ims/public, enter demo / demopass123 | Lands on dashboard, no error | rbac |
+| M1 | Sign in | Test server running (`serve.php`) and demo business created | Load http://127.0.0.1:8090/login.php, enter demo / demopass123 | Lands on dashboard, no error | rbac |
 | M2 | Dashboard reads | Signed in | View KPIs, charts, low-stock, notifications | Numbers match, charts render, theme correct | integrity |
 | M3 | Product create + edit | Signed in | Add a product, set reorder level, edit it | Appears in list, stock log shows initial stock | integrity |
 | M4 | Record a sale | Products exist, day open | Open Sales, add lines, complete | Stock drops, revenue rises, receipt shows | integrity, returns_tax |

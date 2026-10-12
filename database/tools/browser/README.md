@@ -13,7 +13,9 @@ ode_modules
     node database/tools/browser/csp_check.js USER PASS                  # strict CSP enforced, injections blocked, Alpine controls work
     node database/tools/browser/location_sale.js USER PASS "Store" "Product" 4   # sells from a non-main location through the UI
 
-Environment: `IMS_BASE` (where the app is served, default `http://localhost/BIZLQ-mini/ims/public`),
-`IMS_CONFIGURED_BASE` (the `BASE_URL` in config.php, default `http://localhost/ims/public`; redirects use it
-and are mapped back), `CHROME_PATH`. Run against a local or staging database with a disposable tenant
-(`sales_parity.js` records a real sale).
+Run them only against the test server: `php database/tests/serve.php` (port 8090, database `ims_test`), then
+`php database/tests/_demo_tenant.php create` for the `demo` / `demopass123` login. Every tool refuses to run unless the
+server answers with an `X-IMS-Test-DB` header naming a `_test` database, so the Apache dev host cannot be driven.
+
+Environment: `IMS_BASE` (default `http://127.0.0.1:8090`), `IMS_CONFIGURED_BASE` (redirect base to map back, defaults
+to `IMS_BASE`), `CHROME_PATH`.
