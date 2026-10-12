@@ -14,7 +14,6 @@ final class PageGuard
         'cycle_count.php'       => ['get' => ['stock.count'], 'post' => ['*' => ['stock.count']]],
         'batches.php'           => ['get' => ['stock.view'], 'post' => ['*' => ['stock.receive']]],
         'transfers.php'         => ['get' => ['transfers.manage'], 'post' => ['*' => ['transfers.manage']]],
-        'locations.php'         => ['get' => ['locations.manage'], 'post' => ['*' => ['locations.manage']]],
         'opening_stock.php'     => ['get' => ['day.open', 'day.close'], 'post' => ['*' => ['day.open']]],
         'closing_stock.php'     => ['get' => ['day.open', 'day.close'], 'post' => ['*' => ['day.close']]],
         'sales.php'             => ['get' => ['sales.record', 'sales.view_all'], 'get_action' => ['new' => ['sales.record']],

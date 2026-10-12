@@ -15,6 +15,8 @@ function startTestServer(array $env = []): array
         $fp = @fsockopen('127.0.0.1', $port, $en, $es, 0.2);
         if ($fp) { fclose($fp); $up = true; } else usleep(100000);
     }
+    // Stopped even when the test script crashes, so no server is orphaned.
+    register_shutdown_function(static fn() => stopTestServer($proc));
     return [$proc, $up ? $port : 0];
 }
 

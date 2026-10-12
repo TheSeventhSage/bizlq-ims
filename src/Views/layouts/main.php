@@ -100,7 +100,7 @@ $notifTones = [
     // Locations & transfers, Enterprise-tier only (FR-LOC). Absent for SMB (INV-1).
     if (class_exists('Tier') && Auth::check() && Tier::feature('locations') && Permission::can('locations.manage')) {
         $navSections[] = ['label' => 'Locations', 'items' => [
-            ['href'=>'locations.php', 'icon'=>'layers',  'label'=>'Locations'],
+            ['href'=>'locations', 'icon'=>'layers',  'label'=>'Locations'],
             ['href'=>'transfers.php', 'icon'=>'refresh', 'label'=>'Transfers'],
         ]];
     }

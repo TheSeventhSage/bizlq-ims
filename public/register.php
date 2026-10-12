@@ -58,6 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 [$businessName, $email, $trialEnds]
             );
             $tenantId = (int)Database::lastInsertId();
+            \Ims\Modules\Locations\LocationService::ensureMain($tenantId);   // every business has a Main location
 
             // 2. Tenant-admin user (unverified)
             Database::query(

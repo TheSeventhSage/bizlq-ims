@@ -13,6 +13,11 @@ final class ImsApp extends App
         $r->get('/_kernel/ping', fn(Request $q, Context $c) => Response::json(['ok' => true, 'kernel' => 'ims']), 'public')->name('kernel.ping');
         $r->get('/settings', [\Ims\Modules\Settings\Http\SettingsHandler::class, 'show'])->ability('settings.manage')->name('settings.show');
         $r->post('/settings', [\Ims\Modules\Settings\Http\SettingsHandler::class, 'save'])->ability('settings.manage')->name('settings.save');
+        $loc = \Ims\Modules\Locations\Http\LocationHandler::class;
+        $r->get('/locations', [$loc, 'show'])->ability('locations.manage')->feature('locations')->name('locations');
+        $r->post('/locations', [$loc, 'create'])->ability('locations.manage')->feature('locations');
+        $r->post('/locations/{id}', [$loc, 'update'])->ability('locations.manage')->feature('locations');
+        $r->post('/locations/{id}/delete', [$loc, 'delete'])->ability('locations.manage')->feature('locations');
         $tax = \Ims\Modules\Tax\Http\TaxClassHandler::class;
         $r->get('/tax-classes', [$tax, 'show'])->ability('tax.manage')->feature('tax')->name('tax.classes');
         $r->post('/tax-classes', [$tax, 'create'])->ability('tax.manage')->feature('tax');
