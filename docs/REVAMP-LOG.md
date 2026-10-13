@@ -336,4 +336,50 @@ The ability catalogue and default roles (plan 3.5, section 11 item 1) were not c
 - **The super-admin pages** move in Wave F.
 - **The shared `ui_*` and `AppShell` merge into core** waits until two or more modules render through the shell (Wave B onward).
 
+**Review agents:** _(running; both runs were cut off twice, once by a network error and once by the session limit, and were resumed with their context; results are added here when they arrive)_
+
+## Wave B (branch `revamp/wave-b`)
+
+### What was built
+
+- **Pricing (`Ims\Modules\Tax\Pricing`, F-049, RV-07):**
+  - line discount capped at the line;
+  - the order discount spread with `Money::split`, so no line goes negative;
+  - VAT added on top or included, per line.
+  - Gate `pricing_scenarios.php` 10/10, including 150 real sales priced identically to the old code.
+- **Tax module:** tax classes with a kind (standard, zero-rated, exempt; RV-28; migration 038) on the routed page `/tax-classes`. Gate 17/17.
+- **Locations module:**
+  - one Main location per business, created by migration 039 and at registration (S11);
+  - routed page `/locations`;
+  - delete runs in one locked transaction (F-058).
+  - Gate 16/16.
+- **Catalog module:**
+  - products and categories as routed pages (`/products`, `/products/new`, `/products/{id}/edit`, `/products/export`, `/categories`);
+  - cost, margin and stock value only with `financials.view`, on screen and in the CSV;
+  - changing an existing price needs `prices.manage`; adding a product sets its first price;
+  - margin is over the selling price and markup over cost, both labelled (F-056);
+  - opening stock goes through the stock ledger, signed by the user;
+  - removing a product is a soft delete;
+  - a category is deleted only when no product points at it, including removed ones, so their history keeps its name;
+  - every change is audited.
+  - The old addresses redirect, with their actions translated (for example `products.php?action=edit&id=7` goes to `/products/7/edit`, and an old delete form post goes to `/products/7/delete` with a 308). The plan permission suite now uses the new addresses and still passes 19/19.
+  - Gate `catalog_scenarios.php` 31/31. It fails (29/31) when the price-permission check is removed.
+- **Whole unit factors (F-060):**
+  - a unit must hold a whole number of base units, at least 2; 0.0833, 1, 12.5, 0 and -12 are refused;
+  - the form takes whole numbers only;
+  - migration 040 and the data-health report list any unit that breaks the rule (the dev data has one unit, factor 12, so none).
+
+### Deviations from the plan, with reason
+
+- **The units, barcodes and batches page stays an old page behind the guard** and moves with the Stock module in Wave C. Batches are stock, and the barcode lookup is used by the till. Only the whole-factor rule was needed now.
+- **There is no "Uncategorised" bucket.** `products.category_id` is NOT NULL with a foreign key, so a product always has a category. The list still shows "Uncategorised" if a product ever points at another business's category; the gate tests that case.
+
+### Environment note
+
+MySQL stopped twice during the night without a clean shutdown entry. It was restarted, and InnoDB crash recovery completed normally. Nothing in the test suite depends on it staying up between runs.
+
+### Wave B closed
+
+`run_all --plan` gives 1,668 of 1,668; the dev database is untouched. Plan cases are unchanged at 33 pass and 28 fail: the cases Wave B could close were already passing, and the rest belong to Waves C to F (stock, money, payments, races).
+
 **Review agents:** _(running)_

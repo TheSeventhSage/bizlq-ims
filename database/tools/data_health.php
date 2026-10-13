@@ -42,6 +42,7 @@ $checks = [
         'businesses with no Main location'            => 'SELECT t.id, t.business_name FROM tenants t LEFT JOIN locations l ON l.tenant_id = t.id AND l.is_main = 1 WHERE l.id IS NULL',
         'users still on the legacy role only'         => "SELECT tenant_id, id FROM users WHERE role_id IS NULL",
         'cash-ups with no location'                   => 'SELECT tenant_id, id FROM cash_ups WHERE location_id IS NULL',
+        'units that are not a whole number of base units' => 'SELECT tenant_id, id FROM product_uoms WHERE factor < 2 OR factor <> FLOOR(factor)',
     ],
 ];
 

@@ -57,7 +57,8 @@ class UomModel
         $tenantId ??= Tenant::id();
         $name = trim($name);
         if ($name === '') return [false, 'Unit name is required.'];
-        if ($factor <= 0) return [false, 'The conversion factor must be greater than zero.'];
+        // Whole factors only, so no fractional stock residue (F-060).
+        if ($factor < 2 || floor($factor) != $factor) return [false, 'A unit must hold a whole number of base units, at least 2 (for example a carton of 12). Make the smallest unit you sell the base unit.'];
         $product = ProductModel::find($productId, $tenantId);
         if (!$product) return [false, 'Product not found.'];
         if (strcasecmp($name, (string)$product['unit']) === 0) {

@@ -113,7 +113,7 @@ ob_start(); ?>
     <form method="POST" class="flex flex-wrap items-end gap-3">
       <?= CSRF::field() ?><input type="hidden" name="action" value="add_uom"><input type="hidden" name="product_id" value="<?= $pid ?>">
       <div><label class="block text-xs font-medium text-slate-600 mb-1">Unit name</label><input name="name" required maxlength="50" placeholder="Carton" class="px-3 py-2 border border-slate-300 rounded-lg text-sm w-32"></div>
-      <div><label class="block text-xs font-medium text-slate-600 mb-1">= how many <?= e($product['unit']) ?></label><input type="number" name="factor" step="0.0001" min="0.0001" required placeholder="12" class="px-3 py-2 border border-slate-300 rounded-lg text-sm w-32 text-right"></div>
+      <div><label class="block text-xs font-medium text-slate-600 mb-1">= how many <?= e($product['unit']) ?></label><input type="number" name="factor" step="1" min="2" required placeholder="12" class="px-3 py-2 border border-slate-300 rounded-lg text-sm w-32 text-right"></div>
       <button type="submit" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-semibold">Add unit</button>
     </form>
   </div>

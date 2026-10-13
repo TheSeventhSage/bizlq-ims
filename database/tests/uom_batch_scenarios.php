@@ -63,6 +63,9 @@ BusinessDayModel::openDay();
 
 echo "\n=== A: UoM sale converts to base units for stock, prices per entry unit ===\n";
 check('UoM created', $uok, is_string($carton) ? $carton : '');
+$bad = [];
+foreach ([0.0833, 1, 12.5, 0, -12] as $f) if (UomModel::create($pid, 'Bad ' . $f, $f)[0]) $bad[] = $f;
+check('a unit factor must be a whole number of at least 2 (F-060)', !$bad, 'accepted: ' . implode(',', $bad));
 // Sell 2 Cartons @ ₦600/carton → 24 pieces leave stock; revenue = 2 × 600 = 1200.
 $r = SaleModel::create(date('Y-m-d'), [['product_id'=>$pid,'quantity'=>2,'unit_price'=>600,'uom_id'=>$carton]]);
 check('sale ok', $r['success'] === true, $r['error'] ?? '');
