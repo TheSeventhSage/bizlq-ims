@@ -88,12 +88,12 @@ if (!$gate) {
             ?>
             <tr>
               <td class="px-4 py-3 font-medium text-slate-900"><?= e($p['name']) ?> <span class="text-slate-400 text-xs"><?= e($p['unit']) ?></span></td>
-              <td class="px-4 py-3 text-right font-mono"><?= number_format($p['opening_qty'],2) ?></td>
-              <td class="px-4 py-3 text-right font-mono text-red-600"><?= number_format($p['sold_qty'],2) ?></td>
-              <td class="px-4 py-3 text-right font-mono font-medium"><?= number_format($p['expected_qty'],2) ?></td>
-              <td class="px-4 py-3 text-right font-mono"><?= $p['physical_quantity'] !== null ? number_format($p['physical_quantity'],2) : '-' ?></td>
+              <td class="px-4 py-3 text-right font-mono"><?= fmt_qty($p['opening_qty']) ?></td>
+              <td class="px-4 py-3 text-right font-mono text-red-600"><?= fmt_qty($p['sold_qty']) ?></td>
+              <td class="px-4 py-3 text-right font-mono font-medium"><?= fmt_qty($p['expected_qty']) ?></td>
+              <td class="px-4 py-3 text-right font-mono"><?= $p['physical_quantity'] !== null ? fmt_qty($p['physical_quantity']) : '-' ?></td>
               <td class="px-4 py-3 text-right font-mono <?= $variance === null ? '' : ($variance > 0 ? 'text-green-600' : ($variance < 0 ? 'text-red-600' : 'text-slate-500')) ?>">
-                <?= $variance !== null ? ($variance > 0 ? '+' : '') . number_format($variance,2) : '-' ?>
+                <?= $variance !== null ? ($variance > 0 ? '+' : '') . fmt_qty($variance) : '-' ?>
               </td>
               <td class="px-4 py-3 text-slate-600">
                 <?= e($p['notes'] ?? '') ?: '<span class="text-slate-300">-</span>' ?>
@@ -162,13 +162,13 @@ ob_start(); ?>
         <tbody class="divide-y divide-slate-100" id="closing-tbody">
           <?php foreach ($products as $p):
             $variance = $p['variance'] ?? ($p['physical_quantity'] !== null ? $p['physical_quantity'] - $p['expected_qty'] : null);
-            $prefill  = number_format($p['physical_quantity'] ?? $p['expected_qty'], 2, '.', '');
+            $prefill  = fmt_qty($p['physical_quantity'] ?? $p['expected_qty'], false);
           ?>
           <tr data-pid="<?= $p['product_id'] ?>" data-expected="<?= $p['expected_qty'] ?>">
             <td class="px-4 py-3 font-medium text-slate-900"><?= e($p['name']) ?> <span class="text-slate-400 text-xs"><?= e($p['unit']) ?></span></td>
-            <td class="px-4 py-3 text-right font-mono"><?= number_format($p['opening_qty'],2) ?></td>
-            <td class="px-4 py-3 text-right font-mono text-red-600"><?= number_format($p['sold_qty'],2) ?></td>
-            <td class="px-4 py-3 text-right font-mono font-medium"><?= number_format($p['expected_qty'],2) ?></td>
+            <td class="px-4 py-3 text-right font-mono"><?= fmt_qty($p['opening_qty']) ?></td>
+            <td class="px-4 py-3 text-right font-mono text-red-600"><?= fmt_qty($p['sold_qty']) ?></td>
+            <td class="px-4 py-3 text-right font-mono font-medium"><?= fmt_qty($p['expected_qty']) ?></td>
             <td class="px-4 py-3 text-right">
               <input type="hidden" name="expected_qty[<?= $p['product_id'] ?>]" value="<?= $p['expected_qty'] ?>">
               <input type="number" name="physical_qty[<?= $p['product_id'] ?>]" step="0.01" min="0" required
@@ -178,7 +178,7 @@ ob_start(); ?>
             </td>
             <td class="px-4 py-3 text-right font-mono variance-display
               <?= $variance === null ? '' : ($variance > 0 ? 'text-green-600' : ($variance < 0 ? 'text-red-600' : 'text-slate-500')) ?>">
-              <?= $variance !== null ? ($variance > 0 ? '+' : '') . number_format($variance,2) : '-' ?>
+              <?= $variance !== null ? ($variance > 0 ? '+' : '') . fmt_qty($variance) : '-' ?>
             </td>
             <td class="px-4 py-3">
               <input type="text" name="notes[<?= $p['product_id'] ?>]" maxlength="500"

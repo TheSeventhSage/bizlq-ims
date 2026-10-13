@@ -12,16 +12,13 @@ final class SettingsService
 {
     public function __construct(private DbSettingsStore $store = new DbSettingsStore('tenant_settings')) {}
 
-    // During the bridge the old column is the truth for keys old pages still write.
+    // During the bridge, old columns win where old pages write.
     public function forBusiness(int $businessId): Settings
     {
         return new Settings(SettingsRegistry::schema(), SettingsRegistry::legacyValues($businessId) + $this->store->load($businessId));
     }
 
-    /**
-     * @param array<string,mixed> $input key => submitted value
-     * @return array{0:bool,1:array<string,string>} saved, or false and errors per key
-     */
+    /** @return array{0:bool,1:array<string,string>} saved, or errors per key */
     public function save(Context $ctx, array $input, string $ip = ''): array
     {
         $schema = SettingsRegistry::schema();
@@ -32,13 +29,18 @@ final class SettingsService
             $def = $schema->def($key);
             $ctx->authorize($def['ability']);
             [$ok, $v] = $schema->validate($key, $value);
+            if (!$ok && $def['type'] === 'money') $v = preg_replace_callback('/-?\d+/', fn($m) => '₦' . number_format((int)$m[0] / 100, 2), $v);
             if (!$ok) { $errors[$key] = $def['label'] . ' ' . $v . '.'; continue; }
             if ($v !== $current->get($key)) $clean[$key] = $v;
         }
         if ($errors) return [false, $errors];
         if (!$clean) return [true, []];
-        Database::transaction(function () use ($ctx, $clean, $current, $ip) {
+        Database::transaction(function () use ($ctx, $clean, $ip) {
+            // Re-read under the business lock, so audit "before" is true.
+            Database::fetchValue('SELECT id FROM tenants WHERE id = ? FOR UPDATE', [$ctx->requireBusiness()]);
+            $current = $this->forBusiness($ctx->requireBusiness());
             foreach ($clean as $key => $v) {
+                if ($v === $current->get($key)) continue;
                 $this->store->save($ctx->requireBusiness(), $key, $v, $ctx->userId);
                 if (isset(SettingsRegistry::LEGACY_COLUMNS[$key])) {
                     $col = SettingsRegistry::LEGACY_COLUMNS[$key];

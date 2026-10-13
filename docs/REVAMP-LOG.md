@@ -299,7 +299,7 @@ The ability catalogue and default roles (plan 3.5, section 11 item 1) were not c
   - adds `role_permissions.limits`;
   - relabels the two renamed keys as "Old names".
 - **Migration `037a_role_defaults.php`:** gives the four built-in roles of every business the approved defaults, and translates custom roles key for key, so they keep everything they could do.
-- **Over-limit discounts:** the owner left this open, so the simpler default applies: an over-limit discount is refused, and there is no PIN approval. Manager's default limit is 10% for discounts and price changes; Cashiers have no discount ability.
+- **Over-limit discounts:** the owner left this open, so the simpler default is chosen: an over-limit discount will be refused, with no PIN approval. The limits are stored now and enforced by the Sales module in Wave D (corrected after the Wave A review). Manager's default limit is 10% for discounts and price changes; Cashiers have no discount ability.
 - **`Permission`:**
   - implication map (for example manage implies view);
   - old names still pass (`inventory.manage` to `stock.adjust`, `day.manage` to `day.open`), whether the role holds the old key or the new one;
@@ -336,7 +336,7 @@ The ability catalogue and default roles (plan 3.5, section 11 item 1) were not c
 - **The super-admin pages** move in Wave F.
 - **The shared `ui_*` and `AppShell` merge into core** waits until two or more modules render through the shell (Wave B onward).
 
-**Review agents:** _(running; both runs were cut off twice, once by a network error and once by the session limit, and were resumed with their context; results are added here when they arrive)_
+**Review agents:** done; results under "Wave A review results" below.
 
 ## Wave B (branch `revamp/wave-b`)
 
@@ -382,4 +382,55 @@ MySQL stopped twice during the night without a clean shutdown entry. It was rest
 
 `run_all --plan` gives 1,668 of 1,668; the dev database is untouched. Plan cases are unchanged at 33 pass and 28 fail: the cases Wave B could close were already passing, and the rest belong to Waves C to F (stock, money, payments, races).
 
-**Review agents:** _(running)_
+**Review agents:** done; results under "Wave B review results" below.
+
+## Wave A review results (fixed on `revamp/wave-c`)
+
+Reports: [waveA-logic.md](reviews/waveA-logic.md) and [waveA-tests.md](reviews/waveA-tests.md). Both agreed on the main defect. New gate `wavea_scenarios.php`, 18/18; its page-check test fails (17/18) when one old check is put back.
+
+**Fixed, each with a test:**
+- **Old page checks overrode the approved roles (High, WA-T01).** 21 old pages still called `Permission::require` with old keys after `PageGuard`, so a Cashier was refused Customers, Cash-up and Batches, and a Manager Tax Classes. The page-level calls are removed; the map is the one rule. The order page's settings check now uses `orders.settings`.
+- **A Cashier could see cost and profit (High).** The inventory list, its CSV and the purchase history now hide cost, value and spend without `financials.view`. The sales list, sale view, sale screen totals, the page source and the product lookup no longer carry cost or profit. (The products page was already fixed by the Catalog module.)
+- **`customer_lookup.php` was unguarded (F-045).** It now checks the page map and answers 403 with an audit row; tested in the lookup gate.
+- **Staff of an expired business got a 403 loop.** They now see "This business's plan has ended; ask the owner to renew it" (402), and nothing is written to the audit log. The Owner is still sent to the payment page.
+- **The first sign-in after an idle timeout failed.** The timeout now starts a fresh session, so the new form token is saved.
+- **Refusals were not audited on small-shop plans (WA-T03).** The audit log is written on every plan, as the plan says; only its page is an Enterprise feature.
+- **Migration 043:** custom roles holding `sales.record` keep the product, stock and order pages they had; legacy `tenant_admin` users get the Owner role.
+- **Settings:** the audit "before" value is read under the business row lock; amount errors are shown in naira; the menu links to Settings.
+- **The menu showed links that answer 403** for routed pages. The menu now checks routed pages too (`PageGuard::ROUTES`).
+- **`invoice_print.php` without an id gave a 500;** it is a 404.
+
+**Not fixed now, with reason:**
+- **Discount, price-override and below-cost limits are not enforced yet (WA-T04).** They belong to the Sales module in Wave D. The Wave A entry wrongly said over-limit discounts were already refused; that sentence is withdrawn.
+- **The system Cashier no longer opens online orders.** The approved plan 3.5 roles do not give Cashier `orders.manage`. This is listed for the owner (below), not changed silently.
+- **Smaller points kept for their waves:** the dashboard hides figures by label text (Reports, Wave E); super-admin sign-out is still a GET (Wave F); the token is not rotated at sign-in (Identity in Wave F); role defaults are reset outside a transaction; the Owner passes unknown ability keys; the event bus has no production dispatch yet (Wave D wires sales).
+
+**Owner decision:** should the default Cashier role include `orders.manage`, so cashiers can confirm online orders as before?
+
+## Wave B review results (fixed on `revamp/wave-c`)
+
+Reports: [waveB-logic.md](reviews/waveB-logic.md) and [waveB-tests.md](reviews/waveB-tests.md). The logic reviewer checked 20,000 random baskets against its own exact implementation: no mismatch.
+
+**Fixed, each with a test:**
+- **Unit factors (F-060) let bad text through** (`'1e400'` stored 0, `'1.999'` became 2). The raw text must now be 1 to 7 digits, and migration 044 makes the column an integer with `CHECK (factor >= 2)`.
+- **Pricing read the VAT rate by the original array key.** Lines keyed from 1 lost their VAT; the lines are now reindexed, and negative prices are refused.
+- **`Money::split` overflowed** on a ₦100M line with a ₦10M discount. Core 2.0.1 computes each share exactly without forming the product; 200,000 random cases match bcmath.
+- **Locations:**
+  - a delete is refused while any stock row is non-zero (+5 and -5 no longer pass), or while any movement, sale or cash-up names the location;
+  - transfers take shared locks on both locations, so a delete cannot run mid-transfer;
+  - migration 044 adds foreign keys from transfers and location stock to locations, and a unique key that allows one Main per business;
+  - `ensureMain` serialises on the business row and promotes an existing location called "Main" instead of crashing; migration 039 does the same.
+- **Saving a product cleared a switched-off tax class.** A missing field keeps the current class, and the form lists it.
+- **Rate resolution** (plan row B): `TaxService::resolve` picks the product class, then the category class, then the default class, then none; exempt and zero-rated give 0%. A switched-off class cannot be the default. It is wired into sales with the Sales module (Wave D), so live VAT does not change in this wave.
+- **Routes:** `{id}` segments match digits only (core 2.0.2), so `/products/4abc/edit` is a 404.
+- **Catalog:**
+  - the category and tax class are locked while a product is saved, and a removed one gives a message instead of a 500;
+  - photo and description changes are audited;
+  - a replaced photo's old file is removed;
+  - the edit form shows the current photo.
+- **Old form posts to `tax_classes.php` and `locations.php`** are translated to the new routes (`Moved::action`), like the products and categories pages.
+- **Comment rule:** 40 comments in the new code are rewritten to one line of 7 to 10 words, and two multi-line docblocks are gone.
+
+**Withdrawn claims:** F-049 is closed in the calculator only; live sales still use the old split until Wave D. F-058 is now closed by the locks and keys above.
+
+**Kept for their waves:** the location page's stock-by-location table and stock value come back with the Stock pages (Wave C); category sorting and pagination; the kernel database gate failed once in 6 runs under load (logged as flaky, like the lookup timing check).

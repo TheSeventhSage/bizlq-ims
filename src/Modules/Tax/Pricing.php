@@ -5,24 +5,23 @@ namespace Ims\Modules\Tax;
 
 use Bizlq\Core\Money;
 
-// Prices a basket exactly: line discount, order discount, then VAT (plan 3.11).
+// Prices a basket exactly: line discount, order discount, then VAT.
 final class Pricing
 {
-    /**
-     * @param list<array{unit_price:int, qty:float|int|string, discount?:int, rate?:float|int|string}> $lines
-     * @return array{lines:list<array{list_total:int,discount:int,net:int,tax:int,gross:int}>, net:int, tax:int, gross:int, discount:int}
-     */
+    /** @param list<array{unit_price:int, qty:float|int|string, discount?:int, rate?:float|int|string}> $lines */
     public static function price(array $lines, int $orderDiscount = 0, bool $inclusive = false): array
     {
+        $lines = array_values($lines);
         $after = [];
         $out = [];
-        foreach (array_values($lines) as $i => $l) {
+        foreach ($lines as $i => $l) {
+            if ((int)$l['unit_price'] < 0 || (float)$l['qty'] < 0) throw new \InvalidArgumentException('A price or quantity cannot be negative.');
             $list = Money::mulQty((int)$l['unit_price'], $l['qty']);
             $disc = min(max((int)($l['discount'] ?? 0), 0), max($list, 0));
             $out[$i] = ['list_total' => $list, 'discount' => $disc];
             $after[$i] = $list - $disc;
         }
-        // The order discount is shared by largest remainder: no share is negative (F-049).
+        // Order discount shared by largest remainder, so none negative (F-049).
         $orderDiscount = min(max($orderDiscount, 0), array_sum($after));
         $shares = Money::split($orderDiscount, $after);
         $totals = ['net' => 0, 'tax' => 0, 'gross' => 0, 'discount' => 0];

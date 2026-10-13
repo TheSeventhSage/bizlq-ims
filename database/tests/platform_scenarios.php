@@ -154,8 +154,8 @@ check('revoked token no longer resolves', ApiTokenModel::resolve($plain) === nul
 echo "\n=== F: SMB tenant is untouched (INV-1) ===\n";
 $S = makeTenant('smb', 'smb');
 $_SESSION['tenant_id'] = $S;
-AuditModel::log('should.noop', 'x', 1, null, ['a' => 1]);
-check('audit no-ops for SMB (feature off)', (int)Database::fetchValue('SELECT COUNT(*) FROM tenant_audit_log WHERE tenant_id=?', [$S]) === 0);
+AuditModel::log('smb.action', 'x', 1, null, ['a' => 1]);
+check('audit is written on every plan, small shops too (WA-T03)', (int)Database::fetchValue('SELECT COUNT(*) FROM tenant_audit_log WHERE tenant_id=?', [$S]) === 1);
 
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);
 printf("\n%s  %d/%d checks passed.\n", $passed === $total ? '✅ ALL GREEN' : '❌ FAILURES', $passed, $total);

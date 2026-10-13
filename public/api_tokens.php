@@ -4,7 +4,6 @@ require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
 if (!Tier::isEnterprise() || !Tier::feature('api')) { Flash::error('The API is an Enterprise feature.'); redirect('index.php'); }
-Permission::require('api.manage');
 
 $plaintext = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

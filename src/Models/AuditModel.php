@@ -18,7 +18,6 @@ class AuditModel
     {
         try {
             $tenantId ??= Tenant::id();
-            if (class_exists('Tier') && !Tier::feature('audit')) return; // SMB: nothing to audit
             $actorId   = $_SESSION['user_id'] ?? null;
             $actorName = $_SESSION['username'] ?? null;
             $ip        = $_SERVER['REMOTE_ADDR'] ?? null;

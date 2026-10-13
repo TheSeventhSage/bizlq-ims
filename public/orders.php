@@ -7,11 +7,10 @@
 require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
-Permission::require('sales.record');
 
 $tenantId = Tenant::id();
 $userId   = (int)($_SESSION['user_id'] ?? 0);
-$canSet   = Permission::can('settings.manage');
+$canSet   = Permission::can('orders.settings');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     CSRF::require();
@@ -55,7 +54,7 @@ $lists   = OrderModel::listFor($tenantId);
 $enabled = (int)$t['orders_enabled'] === 1 && !empty($t['order_slug']);
 $link    = !empty($t['order_slug']) ? BASE_URL . '/order.php?b=' . rawurlencode($t['order_slug']) : '';
 $suggest = $t['order_slug'] ?: OrderModel::slugify((string)$t['business_name']);
-$qty     = static fn($v) => rtrim(rtrim(number_format((float)$v, 2, '.', ''), '0'), '.');
+$qty     = static fn($v) => rtrim(rtrim(number_format((float)$v, 4, '.', ''), '0'), '.');
 
 ob_start(); ?>
 <div class="max-w-4xl space-y-6">

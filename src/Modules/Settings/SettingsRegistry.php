@@ -8,7 +8,7 @@ use Bizlq\Core\Kernel\SettingsSchema;
 // Every live setting, declared by the module that reads it.
 final class SettingsRegistry
 {
-    // Old tenants columns still read by old pages; written alongside until Phase 5.
+    // Old tenant columns old pages read, kept until Phase 5.
     public const LEGACY_COLUMNS = [
         'security.require_2fa'        => 'require_2fa',
         'cash.variance_threshold'     => 'cash_variance_threshold',
@@ -21,7 +21,7 @@ final class SettingsRegistry
         return self::$schema ??= (new SettingsSchema())
             ->define('security.require_2fa', 'bool', false, 'Security', 'Require two-step sign-in for everyone',
                 'settings.manage', null, 'Every user must set up an authenticator app before using the system.')
-            ->define('cash.variance_threshold', 'money', 0, 'Cash-up', 'Cash difference that needs approval (kobo)',
+            ->define('cash.variance_threshold', 'money', 0, 'Cash-up', 'Cash difference that needs approval',
                 'settings.manage', null, 'A counted drawer that differs from expected by more than this needs a manager to approve it. 0 means every difference needs approval.', 0, 100_000_000_00);
     }
 

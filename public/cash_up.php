@@ -8,7 +8,6 @@ require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
 if (!Tier::isEnterprise() || !Tier::feature('cash_up')) { Flash::error('Cash-up is an Enterprise feature.'); redirect('index.php'); }
-Permission::require('financials.view');
 
 $date = Sanitize::date($_GET['date'] ?? '') ?: date('Y-m-d');
 

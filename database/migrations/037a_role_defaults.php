@@ -1,5 +1,5 @@
 <?php
-// 037a: approved default roles for every business; custom roles keep their access.
+// 037a: approved default roles; custom roles keep their access.
 $oldToNew = [
     'inventory.manage'  => ['stock.view', 'stock.adjust', 'stock.count', 'stock.receive'],
     'day.manage'        => ['day.open', 'day.close'],

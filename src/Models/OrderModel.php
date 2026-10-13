@@ -102,7 +102,7 @@ class OrderModel
         foreach ((array)($input['qty'] ?? []) as $pid => $q) {
             $pid = (int)$pid;
             if ($pid <= 0 || !is_scalar($q) || !is_numeric($q)) continue;
-            $q = round((float)$q, 2);
+            $q = round((float)$q, 4);
             if ($q <= 0) continue;
             if ($q > self::MAX_QTY) return ['ok' => false, 'error' => 'That quantity is too large. Please send a smaller number.'];
             $wanted[$pid] = $q;

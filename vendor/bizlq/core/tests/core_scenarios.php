@@ -41,6 +41,8 @@ foreach ($m['average'] as [$t, $c, $out])      if (Money::average($t, $c) !== $o
 foreach ($m['split'] as [$t, $w, $out])        if (Money::split($t, $w) !== $out) $bad[] = "split({$t})";
 check('all money vectors', !$bad, implode(', ', $bad));
 check('split sums exactly for awkward inputs', (function () { foreach ([[1, [1, 1, 1]], [100, [3, 3, 3]], [7, [1, 2, 4]], [1000001, [13, 29, 31, 7]]] as [$t, $w]) if (array_sum(Money::split($t, $w)) !== $t) return false; return true; })());
+check('split handles a N100M line with a N10M discount without overflow', Money::split(1_000_000_000, [10_000_000_000, 5]) === [1_000_000_000, 0] && Money::split(1_000_000_000, [10_000_000_000, 10_000_000_000]) === [500_000_000, 500_000_000]);
+check('split refuses a negative weight', (function () { try { Money::split(10, [5, -1]); return false; } catch (InvalidArgumentException) { return true; } })());
 $over = false; try { Money::mulQty(PHP_INT_MAX >> 1, 9999); } catch (RuntimeException $e) { $over = true; }
 check('absurd amounts throw instead of overflowing', $over);
 check('format/parse round trip over a sweep', (function () { for ($k = -250000; $k <= 250000; $k += 137) if (Money::parse(Money::input($k)) !== $k) return false; return true; })());

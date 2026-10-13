@@ -4,7 +4,6 @@ require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
 if (!Tier::isEnterprise() || !Tier::feature('purchasing')) { Flash::error('Reorder planning is an Enterprise feature.'); redirect('index.php'); }
-Permission::require('purchasing.manage');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'autodraft') {
     CSRF::require();
@@ -52,11 +51,11 @@ ob_start(); ?>
         <?php else: foreach ($suggestions as $s): ?>
         <tr>
           <td class="px-4 py-3 font-medium text-slate-900"><?= e($s['name']) ?></td>
-          <td class="px-4 py-3 text-right font-mono <?= $s['current_qty'] <= 0 ? 'text-red-600 font-bold' : '' ?>"><?= number_format($s['current_qty'], 2) ?></td>
+          <td class="px-4 py-3 text-right font-mono <?= $s['current_qty'] <= 0 ? 'text-red-600 font-bold' : '' ?>"><?= fmt_qty($s['current_qty']) ?></td>
           <td class="px-4 py-3 text-right font-mono text-slate-500"><?= number_format($s['reorder_level'], 2) ?></td>
           <td class="px-4 py-3 text-right font-mono text-slate-500"><?= number_format($s['avg_daily'], 2) ?></td>
           <td class="px-4 py-3 text-xs"><span class="<?= str_starts_with($s['reason'], 'At/below') ? 'text-red-600' : 'text-amber-600' ?>"><?= e($s['reason']) ?></span></td>
-          <td class="px-4 py-3 text-right font-mono font-semibold text-indigo-700"><?= number_format($s['suggested_qty'], 2) ?> <span class="text-xs text-slate-400"><?= e($s['unit']) ?></span></td>
+          <td class="px-4 py-3 text-right font-mono font-semibold text-indigo-700"><?= fmt_qty($s['suggested_qty']) ?> <span class="text-xs text-slate-400"><?= e($s['unit']) ?></span></td>
           <td class="px-4 py-3 text-slate-600"><?= $s['supplier_name'] ? e($s['supplier_name']) : '<span class="text-amber-600 text-xs">none - set on a PO</span>' ?></td>
         </tr>
         <?php endforeach; endif; ?>

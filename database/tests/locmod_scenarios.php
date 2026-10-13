@@ -63,7 +63,31 @@ $r = http($port, 'POST', "/locations/{$pop}/delete", $jo, ['csrf_token' => $tok]
 check('an unused location is deleted', $r['status'] === 303 && (int)Database::fetchValue('SELECT COUNT(*) FROM locations WHERE id = ?', [$pop]) === 0);
 $aud = array_column(Database::fetchAll("SELECT action FROM tenant_audit_log WHERE tenant_id = ? AND action LIKE 'location.%' ORDER BY id", [$T]), 'action');
 check('changes are audited', $aud === ['location.create', 'location.update', 'location.update', 'location.create', 'location.delete'], implode(',', $aud));
+http($port, 'POST', '/locations', $jo, ['csrf_token' => $tok, 'name' => 'Mixed']);
+$mix = (int)Database::fetchValue("SELECT id FROM locations WHERE tenant_id = ? AND name = 'Mixed'", [$T]);
+Database::query("INSERT INTO products (tenant_id, category_id, name, cost_price, selling_price, unit) VALUES (?, ?, 'Loc probe 2', 1, 2, 'x')", [$T, $catId]);
+$pid2 = (int)Database::lastInsertId();
+Database::query('INSERT INTO stock_by_location (tenant_id, location_id, product_id, quantity) VALUES (?, ?, ?, 5), (?, ?, ?, -5)', [$T, $mix, $pid, $T, $mix, $pid2]);
+http($port, 'POST', "/locations/{$mix}/delete", $jo, ['csrf_token' => $tok]);
+check('stock that sums to zero (+5 and -5) still blocks a delete', (int)Database::fetchValue('SELECT COUNT(*) FROM locations WHERE id = ?', [$mix]) === 1);
+Database::query('DELETE FROM stock_by_location WHERE location_id = ?', [$mix]);
+Database::query("INSERT INTO stock_movements (tenant_id, product_id, location_id, movement_type, quantity, notes) VALUES (?, ?, ?, 'adjustment', 1, 'history')", [$T, $pid, $mix]);
+http($port, 'POST', "/locations/{$mix}/delete", $jo, ['csrf_token' => $tok]);
+check('a location with stock history cannot be deleted', (int)Database::fetchValue('SELECT COUNT(*) FROM locations WHERE id = ?', [$mix]) === 1);
+check('an old delete form post goes to the delete route (308)', str_ends_with(http($port, 'POST', '/locations.php', $jo, ['csrf_token' => $tok, 'action' => 'delete', 'id' => $mix])['location'], "/locations/{$mix}/delete"));
 stopTestServer($proc);
+
+echo "
+=== L3: the database keeps one Main ===
+";
+try { Database::query("INSERT INTO locations (tenant_id, name, is_main, is_active) VALUES (?, 'Second main', 1, 1)", [$T]); $two = true; } catch (PDOException) { $two = false; }
+check('a second Main location is refused by the database', !$two);
+Database::query("INSERT INTO tenants (business_name, email, plan, plan_source) VALUES (?, ?, 'pro', 'override')", ['__LOC__ ' . uniqid(), uniqid() . '@loc.test']);
+$B = (int)Database::lastInsertId();
+Database::query("INSERT INTO locations (tenant_id, name, is_main, is_active) VALUES (?, 'Main', 0, 1)", [$B]);
+$keep = (int)Database::lastInsertId();
+check('a business with a plain "Main" location gets it promoted, no crash', LocationService::ensureMain($B) === $keep && (int)Database::fetchValue('SELECT is_main FROM locations WHERE id = ?', [$keep]) === 1);
+Database::query('DELETE FROM locations WHERE tenant_id = ?', [$B]); Database::query('DELETE FROM tenants WHERE id = ?', [$B]);
 
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);
 printf("\n%s  %d/%d checks passed.\n", $passed === $total ? 'ALL GREEN' : 'FAILURES', $passed, $total);

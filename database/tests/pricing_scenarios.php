@@ -107,6 +107,11 @@ for ($t = 0; $t < 150; $t++) {
 }
 check("{$compared} real sales: every line's net, discount and VAT equal the new calculator to the kobo", !$diff && $compared === 150, implode(' | ', array_slice($diff, 0, 3)));
 
+$gap = Pricing::price([1 => ['unit_price' => 10000, 'qty' => 1, 'rate' => 7.5], 2 => ['unit_price' => 10000, 'qty' => 1, 'rate' => 7.5]]);
+check('lines keyed from 1 still get their VAT', $gap['tax'] === 1500, 'tax=' . $gap['tax']);
+try { Pricing::price([['unit_price' => -500, 'qty' => 1]]); $neg = false; } catch (InvalidArgumentException) { $neg = true; }
+check('a negative price is refused', $neg);
+
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);
 printf("\n%s  %d/%d checks passed.\n", $passed === $total ? 'ALL GREEN' : 'FAILURES', $passed, $total);
 exit($passed === $total ? 0 : 1);

@@ -10,7 +10,6 @@
 require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
-Permission::require('inventory.manage');
 
 // AJAX: resolve a scanned/typed code to a product.
 if (isset($_GET['ajax']) && $_GET['ajax'] === 'scan') {

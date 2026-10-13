@@ -72,9 +72,9 @@ if (!$gate) {
             <tr class="<?= $p['recorded_quantity'] !== null ? 'bg-green-50' : '' ?>">
               <td class="px-4 py-3 font-medium text-slate-900"><?= e($p['name']) ?></td>
               <td class="px-4 py-3 text-slate-500"><?= e($p['unit']) ?></td>
-              <td class="px-4 py-3 text-right font-mono"><?= number_format($p['current_quantity'],2) ?></td>
+              <td class="px-4 py-3 text-right font-mono"><?= fmt_qty($p['current_quantity']) ?></td>
               <td class="px-4 py-3 text-right font-mono">
-                <?= $p['recorded_quantity'] !== null ? number_format($p['recorded_quantity'],2) : '-' ?>
+                <?= $p['recorded_quantity'] !== null ? fmt_qty($p['recorded_quantity']) : '-' ?>
               </td>
               <td class="px-4 py-3 text-slate-600"><?= e($p['notes'] ?? '') ?: '<span class="text-slate-300">-</span>' ?></td>
             </tr>
@@ -121,12 +121,12 @@ ob_start(); ?>
         </thead>
         <tbody class="divide-y divide-slate-100">
           <?php foreach ($products as $p):
-            $prefill = number_format($p['suggested_quantity'], 2, '.', '');
+            $prefill = fmt_qty($p['suggested_quantity'], false);
           ?>
           <tr data-pid="<?= $p['product_id'] ?>">
             <td class="px-4 py-3 font-medium text-slate-900"><?= e($p['name']) ?></td>
             <td class="px-4 py-3 text-slate-500"><?= e($p['unit']) ?></td>
-            <td class="px-4 py-3 text-right font-mono"><?= number_format($p['current_quantity'],2) ?></td>
+            <td class="px-4 py-3 text-right font-mono"><?= fmt_qty($p['current_quantity']) ?></td>
             <td class="px-4 py-3 text-right">
               <input type="hidden" name="suggested[<?= $p['product_id'] ?>]" value="<?= $prefill ?>">
               <input type="number" name="qty[<?= $p['product_id'] ?>]" step="0.01" min="0" required

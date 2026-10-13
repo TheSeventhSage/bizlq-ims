@@ -67,6 +67,7 @@ $invMap = fn() => array_column(
     Database::fetchAll('SELECT product_id, quantity FROM inventory WHERE tenant_id=? ORDER BY product_id', [$TENANT]),
     'quantity', 'product_id'
 );
+$mainAt = fn() => array_map(fn($pid) => LocationModel::productQtyAt((int)$pid, (int)LocationModel::mainId($GLOBALS['TENANT']), $GLOBALS['TENANT']), array_combine(array_keys($invMap()), array_keys($invMap())));
 $sblMap = fn() => array_column(
     Database::fetchAll('SELECT product_id, quantity FROM stock_by_location WHERE tenant_id=? ORDER BY product_id', [$TENANT]),
     'quantity', 'product_id'
@@ -114,7 +115,7 @@ check('tier is now enterprise', Tier::current() === 'enterprise', 'tier=' . Tier
 check('enterprise features now on', Tier::feature('locations') && Tier::feature('rbac'), '');
 $mainLoc = Database::fetchOne('SELECT id,name,is_main FROM locations WHERE tenant_id=? AND is_main=1', [$TENANT]);
 check('single Main Location created, named from scaffold', $mainLoc && $mainLoc['name'] === 'HQ Warehouse', $mainLoc['name'] ?? 'none');
-check('stock_by_location equals inventory exactly', $sblMap() == $invMap(), '');
+check('Main stores no row and its derived stock equals inventory (F-054)', $sblMap() === [] && array_map('floatval', $mainAt()) == array_map('floatval', $invMap()), json_encode($sblMap()));
 $upgUpgrade = (int)Database::fetchValue("SELECT COUNT(*) FROM tier_snapshots WHERE tenant_id=? AND kind='upgrade'", [$TENANT]);
 check('upgrade snapshot recorded', $upgUpgrade === 1, 'n=' . $upgUpgrade);
 
@@ -139,7 +140,7 @@ check('re-upgrade succeeds', $r['success'] === true, $r['error'] ?? '');
 check('tier enterprise again', Tier::current() === 'enterprise', '');
 check('still exactly one Main Location (reused, not duplicated)',
     (int)Database::fetchValue('SELECT COUNT(*) FROM locations WHERE tenant_id=? AND is_main=1', [$TENANT]) === 1, '');
-check('stock_by_location equals inventory after re-upgrade', $sblMap() == $invMap(), '');
+check('after re-upgrade Main still stores no row and equals inventory', $sblMap() === [] && array_map('floatval', $mainAt()) == array_map('floatval', $invMap()), json_encode($sblMap()));
 
 // ── Summary ───────────────────────────────────────────────────────────────────────
 $passed = count(array_filter($results, fn($r) => $r['ok']));

@@ -106,7 +106,7 @@ function stocked(int $T, int $cat, string $name, float $qty): int {   // stock p
     return $p;
 }
 function qAt(int $p, int $loc): float { return LocationModel::productQtyAt($p, $loc); }
-function ledgerAt(int $T, int $p, ?int $loc): float {   // movements recorded at a location; NULL = Main
+function ledgerAt(int $T, int $p, ?int $loc): float {   // movements recorded at a location, Main included
     return (float)Database::fetchValue('SELECT COALESCE(SUM(quantity),0) FROM stock_movements WHERE tenant_id=? AND product_id=? AND location_id <=> ?', [$T, $p, $loc]);
 }
 function sumLocs(int $p, int ...$locs): float { return array_sum(array_map(fn($l) => qAt($p, $l), $locs)); }
@@ -157,7 +157,7 @@ check('Σ locations == total', abs(sumLocs($P, $main, $store) - total($T, $P)) <
 
 echo "\n=== K: the ledger can be summed per location and matches the quantities ===\n";
 check('Store ledger == Store quantity', abs(ledgerAt($T, $P, $store) - qAt($P, $store)) < 0.001, 'ledger=' . ledgerAt($T, $P, $store) . ' qty=' . qAt($P, $store));
-check('Main ledger == Main quantity', abs(ledgerAt($T, $P, null) - qAt($P, $main)) < 0.001, 'ledger=' . ledgerAt($T, $P, null) . ' qty=' . qAt($P, $main));
+check('Main ledger == Main quantity', abs(ledgerAt($T, $P, $main) - qAt($P, $main)) < 0.001, 'ledger=' . ledgerAt($T, $P, $main) . ' qty=' . qAt($P, $main));
 check('total ledger == on-hand (the integrity invariant still holds)',
     abs((float)Database::fetchValue('SELECT SUM(quantity) FROM stock_movements WHERE tenant_id=? AND product_id=?', [$T, $P]) - total($T, $P)) < 0.001);
 
@@ -168,7 +168,7 @@ $pair = Database::fetchAll("SELECT location_id, quantity FROM stock_movements WH
 check('transfer ok', $tr[0] === true, $tr[1] ?? '');
 check('two ledger rows, -4 at the Store and +4 at Main', count($pair) === 2 && abs(array_sum(array_column($pair, 'quantity'))) < 0.001);
 check('the product total did not move', abs(total($T, $P) - $before) < 0.001);
-check('ledgers still match after the transfer', abs(ledgerAt($T, $P, $store) - qAt($P, $store)) < 0.001 && abs(ledgerAt($T, $P, null) - qAt($P, $main)) < 0.001);
+check('ledgers still match after the transfer', abs(ledgerAt($T, $P, $store) - qAt($P, $store)) < 0.001 && abs(ledgerAt($T, $P, $main) - qAt($P, $main)) < 0.001);
 
 echo "\n=== M: adjustments and cycle counts at a location touch only that location ===\n";
 $mainBefore = qAt($P, $main); $storeBefore = qAt($P, $store);
@@ -183,7 +183,7 @@ check('the count sheet shows the Store figure, not the total', abs((float)$row['
 CycleCountModel::record([['product_id'=>$P, 'counted'=>qAt($P, $main) - 2, 'note'=>'main short']], $T, $main);
 check('counting Main moves only Main (the derived remainder)', abs(qAt($P, $main) - ($mainBefore - 2)) < 0.001 && abs(qAt($P, $store) - ($storeBefore + 2)) < 0.001);
 check('Σ locations == total after all of it', abs(sumLocs($P, $main, $store) - total($T, $P)) < 0.001);
-check('both ledgers still match their quantities', abs(ledgerAt($T, $P, $store) - qAt($P, $store)) < 0.001 && abs(ledgerAt($T, $P, null) - qAt($P, $main)) < 0.001);
+check('both ledgers still match their quantities', abs(ledgerAt($T, $P, $store) - qAt($P, $store)) < 0.001 && abs(ledgerAt($T, $P, $main) - qAt($P, $main)) < 0.001);
 
 echo "\n=== N: cash-up scopes to a location ===\n";
 $cpid = stocked($T, $cat2, 'Cash item', 200);
@@ -223,7 +223,7 @@ check('nor sold at the Store before it arrives', $sold['success'] === false, $so
 $ledgerTransit = (float)Database::fetchValue('SELECT COALESCE(SUM(quantity),0) FROM stock_movements WHERE tenant_id=? AND product_id=? AND location_id = 0', [$T, $TP]);
 check('the in-transit ledger holds the 12', abs($ledgerTransit - 12) < 0.001);
 check('total ledger still equals on-hand during transit', abs((float)Database::fetchValue('SELECT SUM(quantity) FROM stock_movements WHERE tenant_id=? AND product_id=?', [$T, $TP]) - total($T, $TP)) < 0.001);
-check('Main ledger still equals Main quantity during transit', abs(ledgerAt($T, $TP, null) - qAt($TP, $main)) < 0.001);
+check('Main ledger still equals Main quantity during transit', abs(ledgerAt($T, $TP, $main) - qAt($TP, $main)) < 0.001);
 
 [$rok] = TransferModel::receive((int)$tid);
 check('receive ok', $rok === true);
@@ -233,7 +233,7 @@ check('the in-transit ledger is back to zero', abs((float)Database::fetchValue('
 check('a transfer cannot be received twice', $again === false, $againMsg);
 [$cn, $cnMsg] = TransferModel::cancel((int)$tid);
 check('nor cancelled after it was received', $cn === false, $cnMsg);
-check('ledgers match quantities after a received transfer', abs(ledgerAt($T, $TP, $store) - qAt($TP, $store)) < 0.001 && abs(ledgerAt($T, $TP, null) - qAt($TP, $main)) < 0.001);
+check('ledgers match quantities after a received transfer', abs(ledgerAt($T, $TP, $store) - qAt($TP, $store)) < 0.001 && abs(ledgerAt($T, $TP, $main) - qAt($TP, $main)) < 0.001);
 
 echo "  -- cancel sends it back --\n";
 [$d2, $tid2] = TransferModel::dispatch($TP, $store, $main, 5);      // from a non-main source this time

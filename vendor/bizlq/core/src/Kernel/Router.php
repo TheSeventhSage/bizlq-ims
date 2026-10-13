@@ -95,7 +95,8 @@ final class Router
     {
         $pattern = '/' . trim($pattern, '/');
         if (!str_contains($pattern, '{')) return $pattern === $path ? [] : null;
-        $re = '#^' . preg_replace('/\\\{(\w+)\\\}/', '(?P<$1>[^/]+)', preg_quote($pattern, '#')) . '$#';
+        // An {id} or {..._id} segment matches digits only.
+        $re = '#^' . preg_replace_callback('/\\\{(\w+)\\\}/', static fn($m) => '(?P<' . $m[1] . '>' . ($m[1] === 'id' || str_ends_with($m[1], '_id') ? '\d+' : '[^/]+') . ')', preg_quote($pattern, '#')) . '$#';
         if (!preg_match($re, $path, $m)) return null;
         return array_filter($m, 'is_string', ARRAY_FILTER_USE_KEY);
     }

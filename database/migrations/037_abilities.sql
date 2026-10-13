@@ -1,4 +1,4 @@
--- Revamp Wave A: the approved ability catalogue (plan 3.5) and per-role limits.
+-- Wave A: the approved ability catalogue and per-role limits.
 INSERT INTO `permissions` (`key`, `label`, `group`) VALUES
   ('products.view',        'See products and categories',                                  'Catalog'),
   ('products.manage',      'Add, edit and delete products and categories',                 'Catalog'),
@@ -45,7 +45,7 @@ INSERT INTO `permissions` (`key`, `label`, `group`) VALUES
   ('crm.export',           'Export customers from the Customers app',                      'Customers (CRM)')
 ON DUPLICATE KEY UPDATE `label` = VALUES(`label`), `group` = VALUES(`group`);
 
--- The two keys the catalogue renamed stay for old grants, shown as old names.
+-- The two renamed keys stay for old grants, relabelled.
 UPDATE `permissions` SET `label` = 'Old name for: adjust stock', `group` = 'Old names' WHERE `key` = 'inventory.manage';
 UPDATE `permissions` SET `label` = 'Old name for: open and close the day', `group` = 'Old names' WHERE `key` = 'day.manage';
 

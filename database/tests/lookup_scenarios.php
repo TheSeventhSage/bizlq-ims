@@ -45,7 +45,7 @@ function makeProduct(int $t): int {
 function useTenant(int $t, ?int $user = null): void { $_SESSION['tenant_id'] = $t; if ($user) $_SESSION['user_id'] = $user; Permission::flush(); Crm::flush(); }
 register_shutdown_function(function () use (&$made, $stubLog) {
     foreach ($made as $id) {
-        foreach (['integration_feed', 'customers', 'financial_ledger', 'sale_items', 'sales', 'stock_movements', 'opening_stock_records', 'closing_stock_records', 'business_days', 'inventory', 'products', 'categories', 'tenant_audit_log', 'users', 'tenants'] as $tbl) {
+        foreach (['integration_feed', 'customers', 'financial_ledger', 'sale_items', 'sales', 'stock_movements', 'opening_stock_records', 'closing_stock_records', 'business_days', 'inventory', 'products', 'categories', 'tenant_audit_log', 'users', 'role_permissions', 'roles', 'tenants'] as $tbl) {
             $col = $tbl === 'tenants' ? 'id' : 'tenant_id';
             try { Database::query("DELETE FROM `{$tbl}` WHERE `{$col}`=?", [$id]); } catch (Throwable $e) {}
         }
@@ -127,6 +127,11 @@ $jarB = tempnam(sys_get_temp_dir(), 'lkjar'); login($port, 'lk_off', $jarB);
 check('a business that is not switched on is a 404 too', get($port, $q('0803 123 0001'), $jarB)['status'] === 404);
 $jarBB = tempnam(sys_get_temp_dir(), 'lkjar'); login($port, 'lk_b', $jarBB);
 check('over HTTP another business does not see this one customer either', get($port, $q('0803 123 0001'), $jarBB)['json']['found'] === false);
+$acRoles = RoleModel::ensureSystemRoles($T);
+Database::query("INSERT INTO users (tenant_id, role, role_id, username, email, email_verified, password_hash) VALUES (?, 'member', ?, 'lk_acct', 'lk_acct@lk.test', 1, ?)", [$T, $acRoles['Accountant'], password_hash('pw-123456', PASSWORD_BCRYPT)]);
+$jarAc = tempnam(sys_get_temp_dir(), 'lkjar'); login($port, 'lk_acct', $jarAc);
+$ac = get($port, $q('0803 123 0001'), $jarAc);
+check('an Accountant (no sales.record, no crm.view) is refused the lookup (F-045)', $ac['status'] === 403 && !isset($ac['json']['name']), "status {$ac['status']}");
 Database::query("INSERT INTO rate_limits (bucket, attempts, window_start) VALUES (?, 120, NOW()) ON DUPLICATE KEY UPDATE attempts = 120, window_start = NOW()", ['lookup:' . $uB]);
 check('the 121st lookup in a minute by one user is 429', get($port, $q('0803 123 0001'), $jarBB)['status'] === 429);
 

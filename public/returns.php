@@ -4,7 +4,6 @@ require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
 if (!Tier::isEnterprise()) { Flash::error('Returns are an Enterprise feature.'); redirect('index.php'); }
-Permission::require('sales.void');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     CSRF::require();
@@ -65,7 +64,7 @@ if ($action === 'view' && isset($_GET['id'])) {
             <?php foreach ($lines as $l): ?>
             <tr>
               <td class="px-4 py-3"><?= e($l['product_name']) ?></td>
-              <td class="px-4 py-3 text-right font-mono"><?= number_format($l['quantity'], 2) ?> <span class="text-xs text-slate-400"><?= e($l['unit']) ?></span></td>
+              <td class="px-4 py-3 text-right font-mono"><?= fmt_qty($l['quantity']) ?> <span class="text-xs text-slate-400"><?= e($l['unit']) ?></span></td>
               <td class="px-4 py-3 text-right"><?= money($l['line_net']) ?></td>
               <td class="px-4 py-3 text-right text-slate-500"><?= money($l['tax_amount']) ?></td>
             </tr>
@@ -162,9 +161,9 @@ if ($action === 'new') {
                   <div class="font-medium text-slate-900"><?= e($l['product_name']) ?></div>
                   <div class="text-xs text-slate-400"><?= money($l['net_unit_price']) ?> net each<?= (float)$l['tax_rate'] > 0 ? ' · ' . number_format((float)$l['tax_rate'], 2) . '% tax' : '' ?></div>
                 </td>
-                <td class="px-4 py-3 text-right font-mono"><?= number_format($l['quantity'], 2) ?></td>
-                <td class="px-4 py-3 text-right font-mono text-slate-500"><?= number_format($l['returned_qty'], 2) ?></td>
-                <td class="px-4 py-3 text-right font-mono font-medium"><?= number_format($l['returnable_qty'], 2) ?></td>
+                <td class="px-4 py-3 text-right font-mono"><?= fmt_qty($l['quantity']) ?></td>
+                <td class="px-4 py-3 text-right font-mono text-slate-500"><?= fmt_qty($l['returned_qty']) ?></td>
+                <td class="px-4 py-3 text-right font-mono font-medium"><?= fmt_qty($l['returnable_qty']) ?></td>
                 <td class="px-4 py-3 text-right">
                   <?php if ($l['returnable_qty'] > 0.005): ?>
                   <input type="number" name="lines[<?= $l['id'] ?>][quantity]" step="0.01" min="0" max="<?= $l['returnable_qty'] ?>"

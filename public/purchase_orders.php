@@ -4,7 +4,6 @@ require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
 if (!Tier::isEnterprise()) { Flash::error('Purchasing is an Enterprise feature.'); redirect('index.php'); }
-Permission::require('purchasing.manage');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     CSRF::require();
@@ -85,8 +84,8 @@ if ($id && ($po = PurchaseOrderModel::find($id))) {
               <?php foreach ($lines as $l): $out = (float)$l['quantity_ordered'] - (float)$l['quantity_received']; ?>
               <tr>
                 <td class="px-4 py-3 font-medium text-slate-900"><?= e($l['product_name']) ?> <span class="text-xs text-slate-400"><?= e($l['unit']) ?></span></td>
-                <td class="px-4 py-3 text-right font-mono"><?= number_format($l['quantity_ordered'], 2) ?></td>
-                <td class="px-4 py-3 text-right font-mono"><?= number_format($l['quantity_received'], 2) ?></td>
+                <td class="px-4 py-3 text-right font-mono"><?= fmt_qty($l['quantity_ordered']) ?></td>
+                <td class="px-4 py-3 text-right font-mono"><?= fmt_qty($l['quantity_received']) ?></td>
                 <td class="px-4 py-3 text-right font-mono"><?= CURRENCY_SYMBOL ?><?= Money::format((int)$l['unit_cost']) ?></td>
                 <?php if ($canReceive): ?>
                 <td class="px-4 py-3 text-right align-top">

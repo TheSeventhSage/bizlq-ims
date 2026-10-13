@@ -99,7 +99,7 @@ switch ($page) {
                 <td class="px-4 py-3 text-slate-600"><?= e($r['category_name']) ?></td>
                 <td class="px-4 py-3 text-right"><?= money($r['cost_price']) ?></td>
                 <td class="px-4 py-3 text-right"><?= money($r['selling_price']) ?></td>
-                <td class="px-4 py-3 text-right font-mono"><?= number_format($r['quantity'],2) ?></td></tr>
+                <td class="px-4 py-3 text-right font-mono"><?= fmt_qty($r['quantity']) ?></td></tr>
               <?php endforeach; endif; ?>
             </tbody>
           </table>
@@ -154,7 +154,7 @@ switch ($page) {
                 $bc = ['Out of Stock'=>'bg-red-100 text-red-700','Low'=>'bg-amber-100 text-amber-700','OK'=>'bg-green-100 text-green-700'][$r['stock_status']] ?? 'bg-slate-100 text-slate-700'; ?>
               <tr><td class="px-4 py-3 font-medium text-slate-900"><?= e($r['name']) ?></td>
                 <td class="px-4 py-3 text-slate-600"><?= e($r['category_name']) ?></td>
-                <td class="px-4 py-3 text-right font-mono"><?= number_format($r['quantity'],2) ?></td>
+                <td class="px-4 py-3 text-right font-mono"><?= fmt_qty($r['quantity']) ?></td>
                 <td class="px-4 py-3 text-right font-medium"><?= money($r['inventory_value']) ?></td>
                 <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-xs font-medium <?= $bc ?>"><?= $r['stock_status'] ?></span></td></tr>
               <?php endforeach; endif; ?>

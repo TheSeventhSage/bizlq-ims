@@ -90,7 +90,7 @@ class PurchaseOrderModel
         $clean = [];
         foreach ($lines as $l) {
             $pid = (int)($l['product_id'] ?? 0);
-            $qty = round((float)($l['quantity'] ?? 0), 2);
+            $qty = round((float)($l['quantity'] ?? 0), 4);
             $cost = (int)($l['unit_cost'] ?? 0);
             if ($pid <= 0 || $qty <= 0) continue;
             // FR-UOM-01: order in an alternate unit; store the factor so receipt converts to base.
@@ -167,7 +167,7 @@ class PurchaseOrderModel
         // Validate the requested receipt against outstanding quantities.
         $toReceive = [];
         foreach ($receive as $lineId => $qty) {
-            $lineId = (int)$lineId; $qty = round((float)$qty, 2);
+            $lineId = (int)$lineId; $qty = round((float)$qty, 4);
             if ($qty <= 0) continue;
             if (!isset($byId[$lineId])) return [false, 'Unknown order line.'];
             $line = $byId[$lineId];

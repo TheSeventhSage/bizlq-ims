@@ -13,6 +13,21 @@ final class TaxService
     public const KINDS = ['standard' => 'Standard (VAT charged)', 'zero_rated' => 'Zero-rated (0%, input VAT recoverable)', 'exempt' => 'Exempt (outside VAT)'];
 
     /** @return list<array> classes with how many products and categories use each */
+    /** @return array{rate:float, kind:string, class_id:?int} product, then category, then default class */
+    public static function resolve(int $businessId, int $productId): array
+    {
+        $row = Database::fetchOne(
+            "SELECT COALESCE(pt.id, ct.id, dt.id) AS class_id, COALESCE(pt.rate, ct.rate, dt.rate, 0) AS rate, COALESCE(pt.kind, ct.kind, dt.kind, 'standard') AS kind
+               FROM products p
+               LEFT JOIN tax_classes pt ON pt.id = p.tax_class_id AND pt.is_active = 1
+               LEFT JOIN categories c ON c.id = p.category_id AND c.tenant_id = p.tenant_id
+               LEFT JOIN tax_classes ct ON ct.id = c.tax_class_id AND ct.is_active = 1
+               LEFT JOIN tax_classes dt ON dt.tenant_id = p.tenant_id AND dt.is_default = 1 AND dt.is_active = 1
+              WHERE p.id = ? AND p.tenant_id = ?", [$productId, $businessId]);
+        if (!$row || $row['class_id'] === null) return ['rate' => 0.0, 'kind' => 'none', 'class_id' => null];
+        return ['rate' => $row['kind'] === 'standard' ? round((float)$row['rate'], 2) : 0.0, 'kind' => (string)$row['kind'], 'class_id' => (int)$row['class_id']];
+    }
+
     public function all(Context $ctx): array
     {
         return Database::fetchAll(
@@ -40,10 +55,11 @@ final class TaxService
             if (!preg_match('/^\d{1,3}(\.\d{1,2})?$/', $rateText) || (float)$rateText <= 0 || (float)$rateText > 100) return [false, 'A standard rate must be above 0 and at most 100, with up to 2 decimals.'];
             $rate = round((float)$rateText, 2);
         } else {
-            $rate = 0.0;   // zero-rated and exempt always carry 0%
+            $rate = 0.0;   // Zero-rated and exempt classes always carry a 0% rate
         }
         $isDefault = !empty($in['is_default']) ? 1 : 0;
         $isActive = !array_key_exists('is_active', $in) || !empty($in['is_active']) ? 1 : 0;
+        if ($isDefault && !$isActive) return [false, 'A switched-off class cannot be the default.'];
         $tid = $ctx->requireBusiness();
         $clash = (int)Database::fetchValue('SELECT COUNT(*) FROM tax_classes WHERE tenant_id = ? AND name = ? AND id <> ?', [$tid, $name, $id ?? 0]);
         if ($clash) return [false, 'Another tax class already uses that name.'];

@@ -173,6 +173,7 @@ $notifTones = [
             ['href'=>'roles.php', 'icon'=>'shield', 'label'=>'Roles'],
         ]];
     }
+    $navSections[] = ['label' => 'Business', 'items' => [['href'=>'settings', 'icon'=>'shield', 'label'=>'Settings']]];
     if (Plan::isPro()) {
         $navSections[] = ['label' => 'Pro Analytics', 'pro' => true, 'items' => [
             ['href'=>'product_lifecycle.php', 'icon'=>'trending', 'label'=>'Product Lifecycle'],

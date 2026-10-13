@@ -50,7 +50,7 @@ $products = ProductModel::allActive();
 $keep     = ['product_id' => $filters['product_id'], 'from' => $filters['from'], 'to' => $filters['to']];
 $link     = fn(array $extra = []) => BASE_URL . '/movements.php?' . http_build_query(array_filter($keep + $extra, fn($v) => $v !== '' && $v !== 0 && $v !== null));
 $baseUrl  = $link(['cat' => $cat, 'type' => $filters['type']]);
-$qty      = fn($v) => rtrim(rtrim(number_format((float)$v, 2, '.', ','), '0'), '.');
+$qty      = fn($v) => rtrim(rtrim(number_format((float)$v, 4, '.', ','), '0'), '.');
 $typesIn  = $cat ? $cats[$cat]['types'] : array_merge(...array_column($cats, 'types'));
 
 ob_start(); ?>

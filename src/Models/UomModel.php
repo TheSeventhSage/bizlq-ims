@@ -52,13 +52,15 @@ class UomModel
         return round($qty * self::factor($uomId, $productId, $tenantId), 4);
     }
 
-    public static function create(int $productId, string $name, float $factor, ?int $tenantId = null): array
+    public static function create(int $productId, string $name, int|float|string $factor, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
         $name = trim($name);
         if ($name === '') return [false, 'Unit name is required.'];
         // Whole factors only, so no fractional stock residue (F-060).
-        if ($factor < 2 || floor($factor) != $factor) return [false, 'A unit must hold a whole number of base units, at least 2 (for example a carton of 12). Make the smallest unit you sell the base unit.'];
+        $raw = is_string($factor) ? trim($factor) : (is_int($factor) || (is_float($factor) && floor($factor) == $factor && abs($factor) < 1e7) ? (string)(int)$factor : 'x');
+        $factor = preg_match('/^\d{1,7}$/', $raw) ? (int)$raw : 0;
+        if ($factor < 2) return [false, 'A unit must hold a whole number of base units, at least 2 (for example a carton of 12). Make the smallest unit you sell the base unit.'];
         $product = ProductModel::find($productId, $tenantId);
         if (!$product) return [false, 'Product not found.'];
         if (strcasecmp($name, (string)$product['unit']) === 0) {

@@ -49,6 +49,9 @@ class Auth
         if (isset($_SESSION['last_activity'])) {
             if (time() - $_SESSION['last_activity'] > SESSION_TIMEOUT) {
                 self::logout();
+                // A fresh session, so the next form token is saved.
+                session_id(session_create_id());
+                session_start();
                 return;
             }
         }
@@ -97,6 +100,7 @@ class Auth
         $whitelist   = ['upgrade.php', 'initiate.php', 'callback.php', 'logout.php'];
         $currentPage = basename($_SERVER['PHP_SELF']);
         if (!in_array($currentPage, $whitelist, true) && !Plan::hasAccess()) {
+            if (!Permission::can('billing.manage')) Plan::endedForStaff();
             header('Location: ' . BASE_URL . '/upgrade.php');
             exit;
         }
@@ -311,7 +315,7 @@ class Sanitize
     }
     public static function decimal(mixed $v): float
     {
-        return round((float)$v, 2);
+        return round((float)$v, 4);
     }
     /** A naira amount typed by a person (form field, CSV) -> integer kobo. Quantities use decimal(). */
     public static function money(mixed $v): int
@@ -376,6 +380,13 @@ function money(int $kobo): string
 /**
  * Escape HTML output.
  */
+// A stock quantity, up to four decimals, trailing zeros trimmed.
+function fmt_qty(float|int|string|null $q, bool $thousands = true): string
+{
+    $s = number_format((float)$q, 4, '.', $thousands ? ',' : '');
+    return str_contains($s, '.') ? rtrim(rtrim($s, '0'), '.') : $s;
+}
+
 function e(string $v): string
 {
     return htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');

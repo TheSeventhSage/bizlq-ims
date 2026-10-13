@@ -8,10 +8,9 @@
 require_once __DIR__ . '/../src/bootstrap.php';
 Auth::require();
 if (!Tier::isEnterprise()) { Flash::error('Invoicing is an Enterprise feature.'); redirect('index.php'); }
-Permission::require('customers.manage');
 
 $inv = InvoiceModel::find((int)($_GET['id'] ?? 0));
-if (!$inv) { http_response_code(404); require VIEW_PATH . '/errors/404.php'; exit; }
+if (!$inv) { http_response_code(404); require_once VIEW_PATH . '/view_helper.php'; require VIEW_PATH . '/errors/404.php'; exit; }
 
 $business = Database::fetchValue('SELECT business_name FROM tenants WHERE id = ?', [Tenant::id()]) ?: 'BIZLQ';
 $lines    = $inv['sale_id'] ? SaleModel::items((int)$inv['sale_id']) : [];
@@ -63,7 +62,7 @@ function renderInvoiceHtml(array $inv, array $lines, string $business, float $ou
           <?php if ($lines): foreach ($lines as $l): ?>
           <tr style="border-bottom:1px solid #e2e8f0">
             <td style="padding:8px 10px"><?= e($l['product_name']) ?></td>
-            <td style="padding:8px 10px;text-align:right"><?= number_format($l['quantity'], 2) ?></td>
+            <td style="padding:8px 10px;text-align:right"><?= fmt_qty($l['quantity']) ?></td>
             <td style="padding:8px 10px;text-align:right"><?= money($l['unit_price']) ?></td>
             <td style="padding:8px 10px;text-align:right"><?= money($l['line_revenue']) ?></td>
           </tr>

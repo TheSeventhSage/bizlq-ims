@@ -59,6 +59,25 @@ $aud = array_column(Database::fetchAll("SELECT action FROM tenant_audit_log WHER
 check('every change is audited (create x3, update, assign, delete)', $aud === ['tax.create', 'tax.create', 'tax.create', 'tax.update', 'tax.assign_category', 'tax.delete'], implode(',', $aud));
 stopTestServer($proc);
 
+echo "
+=== T9: rate resolution and the default class ===
+";
+$R = roleBusiness('enterprise')[0];
+Database::query('INSERT INTO categories (tenant_id, name) VALUES (?, ?)', [$R, 'Res cat']); $rc = (int)Database::lastInsertId();
+$mk = function (string $n, float $rate, string $kind, int $def = 0, int $active = 1) use ($R) { Database::query('INSERT INTO tax_classes (tenant_id, name, rate, kind, is_default, is_active) VALUES (?,?,?,?,?,?)', [$R, $n, $rate, $kind, $def, $active]); return (int)Database::lastInsertId(); };
+$std = $mk('VAT', 7.5, 'standard', 1); $ex = $mk('Exempt', 0, 'exempt'); $off = $mk('Old', 5, 'standard', 0, 0);
+Database::query("INSERT INTO products (tenant_id, category_id, name, cost_price, selling_price, unit) VALUES (?, ?, 'Plain', 1, 2, 'x')", [$R, $rc]); $plain = (int)Database::lastInsertId();
+Database::query("INSERT INTO products (tenant_id, category_id, tax_class_id, name, cost_price, selling_price, unit) VALUES (?, ?, ?, 'Bread', 1, 2, 'x')", [$R, $rc, $ex]); $bread = (int)Database::lastInsertId();
+Database::query("INSERT INTO products (tenant_id, category_id, tax_class_id, name, cost_price, selling_price, unit) VALUES (?, ?, ?, 'Stale', 1, 2, 'x')", [$R, $rc, $off]); $stale = (int)Database::lastInsertId();
+check('a product with no class takes the default class', \Ims\Modules\Tax\TaxService::resolve($R, $plain) === ['rate' => 7.5, 'kind' => 'standard', 'class_id' => $std]);
+check('an exempt class gives 0% and says exempt', \Ims\Modules\Tax\TaxService::resolve($R, $bread) === ['rate' => 0.0, 'kind' => 'exempt', 'class_id' => $ex]);
+check('a switched-off class falls through to the default', \Ims\Modules\Tax\TaxService::resolve($R, $stale)['class_id'] === $std);
+Database::query('UPDATE categories SET tax_class_id = ? WHERE id = ?', [$ex, $rc]);
+check('the category class wins over the default', \Ims\Modules\Tax\TaxService::resolve($R, $plain)['kind'] === 'exempt');
+check('another business gets nothing', \Ims\Modules\Tax\TaxService::resolve($T, $plain)['class_id'] === null);
+[$okd, $whyd] = (new \Ims\Modules\Tax\TaxService())->save(Bizlq\Core\Kernel\Context::system($R, new Bizlq\Core\Kernel\SystemClock()), null, ['name' => 'Off default', 'kind' => 'standard', 'rate' => '5', 'is_default' => 1, 'is_active' => 0]);
+check('a switched-off class cannot be the default', $okd === false && str_contains($whyd, 'default'), (string)$whyd);
+
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);
 printf("\n%s  %d/%d checks passed.\n", $passed === $total ? 'ALL GREEN' : 'FAILURES', $passed, $total);
 exit($passed === $total ? 0 : 1);

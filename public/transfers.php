@@ -4,7 +4,6 @@ require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
 if (!Tier::isEnterprise()) { Flash::error('Transfers are an Enterprise feature.'); redirect('index.php'); }
-Permission::require('locations.manage');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     CSRF::require();
@@ -88,7 +87,7 @@ ob_start(); ?>
           <td class="px-4 py-3 text-slate-500"><?= e(date('d M Y', strtotime($t['created_at']))) ?></td>
           <td class="px-4 py-3 font-medium text-slate-900"><?= e($t['product_name']) ?></td>
           <td class="px-4 py-3 text-slate-700"><?= e($t['from_name']) ?> <span class="text-slate-400">→</span> <?= e($t['to_name']) ?></td>
-          <td class="px-4 py-3 text-right font-mono"><?= number_format($t['quantity'], 2) ?> <span class="text-xs text-slate-400"><?= e($t['unit']) ?></span></td>
+          <td class="px-4 py-3 text-right font-mono"><?= fmt_qty($t['quantity']) ?> <span class="text-xs text-slate-400"><?= e($t['unit']) ?></span></td>
           <td class="px-4 py-3">
             <?php if ($t['status'] === 'in_transit'): ?>
               <span class="inline-flex px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700">In transit</span>

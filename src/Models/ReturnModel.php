@@ -33,7 +33,7 @@ class ReturnModel
         $lines = SaleModel::items($saleId, $tenantId);
         foreach ($lines as &$l) {
             $l['returned_qty']   = self::returnedQty((int)$l['id'], $tenantId);
-            $l['returnable_qty'] = round((float)$l['quantity'] - $l['returned_qty'], 2);
+            $l['returnable_qty'] = round((float)$l['quantity'] - $l['returned_qty'], 4);
             // Net unit price actually charged (i.e. after any discount on the original line), kobo.
             $l['net_unit_price'] = (float)$l['quantity'] > 0
                 ? Money::perUnit((int)$l['line_revenue'], (float)$l['quantity'])
@@ -75,7 +75,7 @@ class ReturnModel
         // Resolve and validate every requested line before touching anything.
         $prepared = [];
         foreach ($lines as $req) {
-            $qty = round((float)($req['quantity'] ?? 0), 2);
+            $qty = round((float)($req['quantity'] ?? 0), 4);
             if ($qty <= 0) continue;
             $si = Database::fetchOne(
                 'SELECT * FROM sale_items WHERE id = ? AND sale_id = ? AND tenant_id = ?',
@@ -84,7 +84,7 @@ class ReturnModel
             if (!$si) return ['success' => false, 'error' => 'A line does not belong to this sale.'];
 
             $already    = self::returnedQty((int)$si['id'], $tenantId);
-            $returnable = round((float)$si['quantity'] - $already, 2);
+            $returnable = round((float)$si['quantity'] - $already, 4);
             if ($qty - $returnable > self::EPS) {
                 return ['success' => false, 'error' => "Cannot return {$qty} - only {$returnable} of that line remains returnable."];
             }

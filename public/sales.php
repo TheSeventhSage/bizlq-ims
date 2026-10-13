@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
+$canMoney = Permission::can('financials.view');
 
 // FR-RECON-10: in continuous mode (Enterprise) sales are never gated on an open day; in daily mode
 // (SMB default) they are. $dayOpen drives whether recording is allowed and the UI copy.
@@ -17,7 +18,7 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'product' && isset($_GET['pid'])) 
         'name'          => $p['name'],
         'unit'          => $p['unit'],
         'selling_price' => $p['selling_price'],
-        'cost_price'    => $p['cost_price'],
+        'cost_price'    => $canMoney ? $p['cost_price'] : null,
         'quantity'      => $p['quantity'],
     ] : ['error' => 'Not found']);
 }
@@ -269,12 +270,16 @@ if ($action === 'new') {
           <div class="flex justify-between mb-1"><span class="text-slate-600">Net (revenue):</span><strong id="total-revenue">₦0.00</strong></div>
           <div class="flex justify-between mb-1"><span class="text-slate-600">Tax:</span><span id="total-tax">₦0.00</span></div>
           <div class="flex justify-between mb-1 pt-1 border-t border-slate-200"><span class="font-semibold">Total due:</span><strong id="total-gross" class="text-slate-900">₦0.00</strong></div>
+          <?php if ($canMoney): ?>
           <div class="flex justify-between mb-1"><span class="text-slate-600">Cost of goods:</span><span id="total-cogs" class="text-red-600">₦0.00</span></div>
           <div class="flex justify-between"><span class="font-semibold">Gross Profit:</span><strong id="total-profit" class="text-green-700">₦0.00</strong></div>
+          <?php endif; ?>
           <?php else: ?>
           <div class="flex justify-between mb-1"><span class="text-slate-600">Revenue:</span><strong id="total-revenue">₦0.00</strong></div>
+          <?php if ($canMoney): ?>
           <div class="flex justify-between mb-1"><span class="text-slate-600">Cost of goods:</span><span id="total-cogs" class="text-red-600">₦0.00</span></div>
           <div class="flex justify-between"><span class="font-semibold">Gross Profit:</span><strong id="total-profit" class="text-green-700">₦0.00</strong></div>
+          <?php endif; ?>
           <?php endif; ?>
         </div>
 
@@ -316,7 +321,7 @@ if ($action === 'new') {
     <script nonce="<?= csp_nonce() ?>">
     const products = <?= json_encode(array_map(fn($p) => [
       'id'=>$p['id'],'name'=>$p['name'],'unit'=>$p['unit'],
-      'selling_price'=>$p['selling_price'],'cost_price'=>$p['cost_price'],'quantity'=>$p['quantity']
+      'selling_price'=>$p['selling_price'],'cost_price'=>$canMoney ? $p['cost_price'] : 0,'quantity'=>$p['quantity']
     ], $allProducts)) ?>;
     const stockMatrix = <?= json_encode((object)$stockMatrix) ?>;   // product id → {location id → on hand}; empty with one location
     const locChoice = <?= $locChoice ? 'true' : 'false' ?>;
@@ -678,8 +683,8 @@ if ($action === 'view' && isset($_GET['id'])) {
             <th class="text-right px-3 py-2 font-medium text-slate-600">Qty</th>
             <th class="text-right px-3 py-2 font-medium text-slate-600">Unit Price</th>
             <th class="text-right px-3 py-2 font-medium text-slate-600">Revenue</th>
-            <th class="text-right px-3 py-2 font-medium text-slate-600">Cost</th>
-            <th class="text-right px-3 py-2 font-medium text-slate-600">Gross Profit</th>
+            <?php if ($canMoney): ?><th class="text-right px-3 py-2 font-medium text-slate-600">Cost</th>
+            <th class="text-right px-3 py-2 font-medium text-slate-600">Gross Profit</th><?php endif; ?>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
@@ -688,14 +693,14 @@ if ($action === 'view' && isset($_GET['id'])) {
             <td class="px-3 py-2"><?= e($item['product_name']) ?> <span class="text-slate-400 text-xs"><?= e($item['unit']) ?></span></td>
             <td class="px-3 py-2 text-right font-mono">
               <?php if (!empty($item['uom_id']) && $item['uom_quantity'] !== null): ?>
-                <?= rtrim(rtrim(number_format((float)$item['uom_quantity'],2),'0'),'.') ?>
-                <span class="text-xs text-slate-400">× <?= rtrim(rtrim(number_format((float)$item['uom_factor'],2),'0'),'.') ?> = <?= number_format($item['quantity'],2) ?></span>
-              <?php else: ?><?= number_format($item['quantity'],2) ?><?php endif; ?>
+                <?= fmt_qty($item['uom_quantity']) ?>
+                <span class="text-xs text-slate-400">× <?= rtrim(rtrim(number_format((float)$item['uom_factor'],2),'0'),'.') ?> = <?= fmt_qty($item['quantity']) ?></span>
+              <?php else: ?><?= fmt_qty($item['quantity']) ?><?php endif; ?>
             </td>
             <td class="px-3 py-2 text-right"><?= money($item['unit_price']) ?></td>
             <td class="px-3 py-2 text-right"><?= money($item['line_revenue']) ?></td>
-            <td class="px-3 py-2 text-right text-red-600"><?= money($item['line_cogs']) ?></td>
-            <td class="px-3 py-2 text-right text-green-700 font-medium"><?= money($item['line_gross_profit']) ?></td>
+            <?php if ($canMoney): ?><td class="px-3 py-2 text-right text-red-600"><?= money($item['line_cogs']) ?></td>
+            <td class="px-3 py-2 text-right text-green-700 font-medium"><?= money($item['line_gross_profit']) ?></td><?php endif; ?>
           </tr>
           <?php endforeach; ?>
         </tbody>
@@ -703,15 +708,15 @@ if ($action === 'view' && isset($_GET['id'])) {
           <tr>
             <td colspan="3" class="px-3 py-2"><?= (float)($sale['tax_total'] ?? 0) > 0 || (float)($sale['discount_total'] ?? 0) > 0 ? 'Net of tax' : 'Totals' ?></td>
             <td class="px-3 py-2 text-right"><?= money($sale['revenue']) ?></td>
-            <td class="px-3 py-2 text-right text-red-600"><?= money($sale['cogs']) ?></td>
-            <td class="px-3 py-2 text-right text-green-700"><?= money($sale['gross_profit']) ?></td>
+            <?php if ($canMoney): ?><td class="px-3 py-2 text-right text-red-600"><?= money($sale['cogs']) ?></td>
+            <td class="px-3 py-2 text-right text-green-700"><?= money($sale['gross_profit']) ?></td><?php endif; ?>
           </tr>
           <?php if ((float)($sale['discount_total'] ?? 0) > 0): ?>
-          <tr class="font-normal text-amber-700"><td colspan="3" class="px-3 py-1">Discount given</td><td class="px-3 py-1 text-right">−<?= money($sale['discount_total']) ?></td><td colspan="2"></td></tr>
+          <tr class="font-normal text-amber-700"><td colspan="3" class="px-3 py-1">Discount given</td><td class="px-3 py-1 text-right">−<?= money($sale['discount_total']) ?></td><?php if ($canMoney): ?><td colspan="2"></td><?php endif; ?></tr>
           <?php endif; ?>
           <?php if ((float)($sale['tax_total'] ?? 0) > 0): ?>
-          <tr class="font-normal"><td colspan="3" class="px-3 py-1 text-slate-600">Tax</td><td class="px-3 py-1 text-right"><?= money($sale['tax_total']) ?></td><td colspan="2"></td></tr>
-          <tr class="border-t border-slate-200"><td colspan="3" class="px-3 py-2">Total charged</td><td class="px-3 py-2 text-right"><?= money($sale['gross_total']) ?></td><td colspan="2"></td></tr>
+          <tr class="font-normal"><td colspan="3" class="px-3 py-1 text-slate-600">Tax</td><td class="px-3 py-1 text-right"><?= money($sale['tax_total']) ?></td><?php if ($canMoney): ?><td colspan="2"></td><?php endif; ?></tr>
+          <tr class="border-t border-slate-200"><td colspan="3" class="px-3 py-2">Total charged</td><td class="px-3 py-2 text-right"><?= money($sale['gross_total']) ?></td><?php if ($canMoney): ?><td colspan="2"></td><?php endif; ?></tr>
           <?php endif; ?>
         </tfoot>
       </table>
@@ -835,7 +840,7 @@ if ($action === 'receipt' && isset($_GET['id'])) {
             <?php foreach ($items as $l): ?>
             <tr style="border-bottom:1px solid #e2e8f0">
               <td style="padding:8px 10px"><?= e($l['product_name']) ?></td>
-              <td style="padding:8px 10px;text-align:right"><?= number_format((float)$l['quantity'], 2) ?></td>
+              <td style="padding:8px 10px;text-align:right"><?= fmt_qty((float)$l['quantity']) ?></td>
               <td style="padding:8px 10px;text-align:right"><?= money($l['unit_price']) ?></td>
               <td style="padding:8px 10px;text-align:right"><?= money($l['line_revenue']) ?></td>
             </tr>
@@ -917,15 +922,15 @@ ob_start(); ?>
           <th class="text-left px-4 py-3 font-medium text-slate-600">Customer</th>
           <th class="text-left px-4 py-3 font-medium text-slate-600">Recorded by</th>
           <th class="text-right px-4 py-3 font-medium text-slate-600">Revenue</th>
-          <th class="text-right px-4 py-3 font-medium text-slate-600">Cost</th>
-          <th class="text-right px-4 py-3 font-medium text-slate-600">Gross Profit</th>
+          <?php if ($canMoney): ?><th class="text-right px-4 py-3 font-medium text-slate-600">Cost</th>
+          <th class="text-right px-4 py-3 font-medium text-slate-600">Gross Profit</th><?php endif; ?>
           <th class="text-left px-4 py-3 font-medium text-slate-600">Status</th>
           <th class="text-right px-4 py-3 font-medium text-slate-600">Actions</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-100">
         <?php if (empty($sales)): ?>
-        <tr><td colspan="9" class="px-4 py-10 text-center text-slate-400">No sales found.</td></tr>
+        <tr><td colspan="<?= $canMoney ? 9 : 7 ?>" class="px-4 py-10 text-center text-slate-400">No sales found.</td></tr>
         <?php else: foreach ($sales as $s): ?>
         <tr class="hover:bg-slate-50 <?= $s['status']==='cancelled'?'opacity-60':'' ?>">
           <td class="px-4 py-3 font-mono font-medium">#<?= $s['id'] ?></td>
@@ -933,8 +938,8 @@ ob_start(); ?>
           <td class="px-4 py-3 text-slate-600"><?= $s['customer_name'] ? e($s['customer_name']) : '<span class="text-slate-300">Walk-in</span>' ?></td>
           <td class="px-4 py-3 text-slate-600"><?= $s['created_by_username'] ? e($s['created_by_username']) : '<span class="text-slate-300">-</span>' ?></td>
           <td class="px-4 py-3 text-right font-medium"><?= money($s['revenue']) ?></td>
-          <td class="px-4 py-3 text-right text-red-600"><?= money($s['cogs']) ?></td>
-          <td class="px-4 py-3 text-right text-green-700 font-medium"><?= money($s['gross_profit']) ?></td>
+          <?php if ($canMoney): ?><td class="px-4 py-3 text-right text-red-600"><?= money($s['cogs']) ?></td>
+          <td class="px-4 py-3 text-right text-green-700 font-medium"><?= money($s['gross_profit']) ?></td><?php endif; ?>
           <td class="px-4 py-3">
             <span class="px-2 py-0.5 rounded text-xs font-medium
               <?= $s['status']==='completed' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700' ?>">

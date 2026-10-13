@@ -185,40 +185,14 @@ class UpgradeModel
             self::snapshot($tenantId, 'upgrade', $data, 'Pre-commit snapshot');
 
             // 2) Main Location - reuse if a re-upgrade left one behind (hide-don't-delete).
-            $loc = Database::fetchOne(
-                'SELECT id FROM locations WHERE tenant_id = ? AND is_main = 1 LIMIT 1',
-                [$tenantId]
-            );
-            if ($loc) {
-                $locationId = (int)$loc['id'];
-                Database::query(
-                    'UPDATE locations SET name = ?, is_active = 1 WHERE id = ? AND tenant_id = ?',
-                    [$mainLocationName, $locationId, $tenantId]
-                );
-            } else {
-                Database::query(
-                    'INSERT INTO locations (tenant_id, name, is_main, is_active) VALUES (?, ?, 1, 1)',
-                    [$tenantId, $mainLocationName]
-                );
-                $locationId = (int)Database::lastInsertId();
+            $locationId = \Ims\Modules\Locations\LocationService::ensureMain($tenantId, $mainLocationName);
+            if (!Database::fetchValue('SELECT 1 FROM locations WHERE tenant_id = ? AND name = ? AND id <> ?', [$tenantId, $mainLocationName, $locationId])) {
+                Database::query('UPDATE locations SET name = ?, is_active = 1 WHERE id = ? AND tenant_id = ?', [$mainLocationName, $locationId, $tenantId]);
             }
 
-            // 3) Backfill inventory → Main Location, quantities preserved exactly (FR-UPG-09).
-            //    Upsert so a re-upgrade re-syncs the restored rows rather than erroring.
-            $assigned = 0;
-            $inv = Database::fetchAll(
-                'SELECT product_id, quantity FROM inventory WHERE tenant_id = ?',
-                [$tenantId]
-            );
-            foreach ($inv as $row) {
-                Database::query(
-                    'INSERT INTO stock_by_location (tenant_id, location_id, product_id, quantity)
-                     VALUES (?, ?, ?, ?)
-                     ON DUPLICATE KEY UPDATE quantity = VALUES(quantity)',
-                    [$tenantId, $locationId, (int)$row['product_id'], (float)$row['quantity']]
-                );
-                $assigned++;
-            }
+            // Main holds what other locations do not (F-054).
+            $assigned = (int)Database::fetchValue('SELECT COUNT(*) FROM inventory WHERE tenant_id = ?', [$tenantId]);
+            \Ims\Modules\Stock\Stock::clearLocation($tenantId, $locationId);
 
             // 4) Owner mapping (FR-UPG-10 / FR-RBAC): seed the built-in roles and make the
             //    founding tenant_admin the Owner. The admin keeps role='tenant_admin' (still

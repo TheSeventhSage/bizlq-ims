@@ -83,7 +83,7 @@ ob_start(); ?>
           <tr data-pid="<?= $p['product_id'] ?>" data-onhand="<?= $p['current_quantity'] ?>">
             <td class="px-4 py-3 font-medium text-slate-900"><?= e($p['name']) ?></td>
             <td class="px-4 py-3 text-slate-500"><?= e($p['unit']) ?></td>
-            <td class="px-4 py-3 text-right font-mono"><?= number_format($p['current_quantity'], 2) ?></td>
+            <td class="px-4 py-3 text-right font-mono"><?= fmt_qty($p['current_quantity']) ?></td>
             <td class="px-4 py-3 text-right">
               <input type="number" name="counted[<?= $p['product_id'] ?>]" step="0.01" min="0"
                      placeholder="-"

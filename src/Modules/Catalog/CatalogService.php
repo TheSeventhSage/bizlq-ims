@@ -7,11 +7,11 @@ use Bizlq\Core\Database;
 use Bizlq\Core\Kernel\{Context, Form, Upload};
 use Ims\Modules\Platform\Audit;
 
-// Products and categories of one business; cost shown only with financials.view.
+// Products and categories; cost needs financials.view to show.
 final class CatalogService
 {
     public const SORTS = ['name' => 'p.name', 'category' => 'c.name', 'price' => 'p.selling_price', 'cost' => 'p.cost_price', 'stock' => 'quantity', 'reorder' => 'p.reorder_level'];
-    private const AUDIT_FIELDS = ['name', 'category_id', 'cost_price', 'selling_price', 'unit', 'reorder_level', 'tax_class_id'];
+    private const AUDIT_FIELDS = ['name', 'category_id', 'cost_price', 'selling_price', 'unit', 'reorder_level', 'tax_class_id', 'description', 'image_path'];
 
     /** @return array{data:list<array>, pagination:array} */
     public function products(Context $ctx, array $f, int $page, int $perPage = 25): array
@@ -54,16 +54,14 @@ final class CatalogService
     public function product(Context $ctx, int $id): ?array
     {
         $r = Database::fetchOne(
-            "SELECT p.*, COALESCE(c.name, 'Uncategorised') AS category_name, COALESCE(i.quantity, 0) AS quantity
+            "SELECT p.id, p.category_id, p.tax_class_id, p.name, p.sku, p.image_path, p.cost_price, p.selling_price, p.unit, p.reorder_level, p.description,
+                    COALESCE(c.name, 'Uncategorised') AS category_name, COALESCE(i.quantity, 0) AS quantity
              FROM products p LEFT JOIN categories c ON c.id = p.category_id AND c.tenant_id = p.tenant_id LEFT JOIN inventory i ON i.product_id = p.id
              WHERE p.id = ? AND p.tenant_id = ? AND p.is_deleted = 0", [$id, $ctx->requireBusiness()]);
         return $r ? $this->withFigures($r, $ctx->can('financials.view')) : null;
     }
 
-    /**
-     * @param array<string,mixed> $in raw form input; prices in naira
-     * @return array{0:bool,1:string|array<string,string>} id as text, or field errors
-     */
+    /** @return array{0:bool,1:string|array<string,string>} id as text, or field errors */
     public function saveProduct(Context $ctx, ?int $id, array $in, ?array $image = null, string $ip = ''): array
     {
         $ctx->authorize('products.manage');
@@ -79,13 +77,14 @@ final class CatalogService
         $catId = (int)$form->get('category_id', 0);
         if ($catId && !Database::fetchValue('SELECT 1 FROM categories WHERE id = ? AND tenant_id = ?', [$catId, $tid])) $errors['category_id'] = 'Choose one of your categories.';
         $price = $form->get('selling_price');
-        // Changing an existing price needs prices.manage.
+        // Changing an existing selling price needs prices.manage.
         if ($old && $price !== null && (int)$price !== (int)$old['selling_price'] && !$ctx->can('prices.manage')) $errors['selling_price'] = 'You may not change selling prices.';
         $cost = array_key_exists('cost_price', $rules) ? $form->get('cost_price') : (int)$old['cost_price'];
         $taxClass = null;
         if ($ctx->feature('tax')) {
-            $taxClass = (int)($in['tax_class_id'] ?? 0) ?: null;
-            if ($taxClass && !Database::fetchValue('SELECT 1 FROM tax_classes WHERE id = ? AND tenant_id = ?', [$taxClass, $tid])) $errors['tax_class_id'] = 'Choose one of your tax classes.';
+            // A missing field keeps the current class, even switched off.
+            $taxClass = array_key_exists('tax_class_id', $in) ? ((int)$in['tax_class_id'] ?: null) : ($old['tax_class_id'] ?? null);
+            if ($taxClass && !Database::fetchValue('SELECT 1 FROM tax_classes WHERE id = ? AND tenant_id = ?', [(int)$taxClass, $tid])) $errors['tax_class_id'] = 'Choose one of your tax classes.';
         } elseif ($old) {
             $taxClass = $old['tax_class_id'] !== null ? (int)$old['tax_class_id'] : null;
         }
@@ -96,8 +95,13 @@ final class CatalogService
         }
         if ($errors) return [false, $errors];
         $row = ['category_id' => $catId, 'name' => (string)$form->get('name'), 'cost_price' => (int)$cost, 'selling_price' => (int)$price,
-                'unit' => (string)$form->get('unit'), 'reorder_level' => (int)($form->get('reorder_level') ?? 0), 'description' => $form->get('description'), 'tax_class_id' => $taxClass];
+                'unit' => (string)$form->get('unit'), 'reorder_level' => (int)($form->get('reorder_level') ?? 0), 'description' => $form->get('description'), 'tax_class_id' => $taxClass !== null ? (int)$taxClass : null,
+                'image_path' => $imagePath ?? ($old['image_path'] ?? null)];
+        try {
         $newId = Database::transaction(function () use ($ctx, $tid, $id, $old, $row, $imagePath, $form, $ip) {
+            // Locked so a delete cannot remove them meanwhile.
+            if (!Database::fetchValue('SELECT id FROM categories WHERE id = ? AND tenant_id = ? FOR UPDATE', [$row['category_id'], $tid])) throw new \DomainException('That category was just removed. Choose another.');
+            if ($row['tax_class_id'] !== null && !Database::fetchValue('SELECT id FROM tax_classes WHERE id = ? AND tenant_id = ? FOR UPDATE', [$row['tax_class_id'], $tid])) throw new \DomainException('That tax class was just removed. Choose another.');
             if ($id === null) {
                 Database::query('INSERT INTO products (tenant_id, category_id, name, image_path, cost_price, selling_price, unit, reorder_level, description, tax_class_id) VALUES (?,?,?,?,?,?,?,?,?,?)',
                     [$tid, $row['category_id'], $row['name'], $imagePath, $row['cost_price'], $row['selling_price'], $row['unit'], $row['reorder_level'], $row['description'], $row['tax_class_id']]);
@@ -114,6 +118,11 @@ final class CatalogService
             }
             return $id;
         }, retry: true);
+        } catch (\DomainException $e) {
+            if ($imagePath !== null) @unlink(UPLOAD_PATH . '/' . basename($imagePath));
+            return [false, ['category_id' => $e->getMessage()]];
+        }
+        if ($imagePath !== null && !empty($old['image_path']) && $old['image_path'] !== $imagePath) @unlink(UPLOAD_PATH . '/' . basename((string)$old['image_path']));
         return [true, (string)$newId];
     }
 
@@ -170,6 +179,7 @@ final class CatalogService
         $old = Database::fetchOne('SELECT * FROM categories WHERE id = ? AND tenant_id = ?', [$id, $tid]);
         if (!$old) return [false, 'That category does not exist.'];
         return Database::transaction(function () use ($ctx, $id, $tid, $old, $ip) {
+            Database::fetchValue('SELECT id FROM categories WHERE id = ? AND tenant_id = ? FOR UPDATE', [$id, $tid]);
             $n = (int)Database::fetchValue('SELECT COUNT(*) FROM products WHERE category_id = ? AND tenant_id = ? AND is_deleted = 0', [$id, $tid]);
             if ($n > 0) return [false, "This category still has {$n} product(s). Move them to another category first."];
             $gone = (int)Database::fetchValue('SELECT COUNT(*) FROM products WHERE category_id = ? AND tenant_id = ?', [$id, $tid]);
@@ -187,9 +197,9 @@ final class CatalogService
     }
 
     /** @return list<array{id:int,name:string,rate:string}> */
-    public function taxOptions(Context $ctx): array
+    public function taxOptions(Context $ctx, ?int $current = null): array
     {
-        return $ctx->feature('tax') ? Database::fetchAll('SELECT id, name, rate FROM tax_classes WHERE tenant_id = ? AND is_active = 1 ORDER BY name', [$ctx->requireBusiness()]) : [];
+        return $ctx->feature('tax') ? Database::fetchAll('SELECT id, name, rate FROM tax_classes WHERE tenant_id = ? AND (is_active = 1 OR id = ?) ORDER BY name', [$ctx->requireBusiness(), $current ?? 0]) : [];
     }
 
     // Margin is over selling price, markup over cost.

@@ -174,7 +174,7 @@ ob_start(); ?>
         <tr>
           <td class="px-4 py-2.5 font-medium"><?= e($r['name']) ?></td>
           <td class="px-4 py-2.5 text-slate-500"><?= e($r['category']) ?></td>
-          <td class="px-4 py-2.5 text-right font-mono"><?= number_format($r['quantity'],2) ?></td>
+          <td class="px-4 py-2.5 text-right font-mono"><?= fmt_qty($r['quantity']) ?></td>
           <td class="px-4 py-2.5 text-right"><?= money($r['cost_price']) ?></td>
           <td class="px-4 py-2.5 text-right"><?= money($r['selling_price']) ?></td>
           <td class="px-4 py-2.5 text-right font-medium"><?= money($r['inventory_value']) ?></td>
@@ -273,7 +273,7 @@ ob_start(); ?>
           <td class="px-4 py-2.5 font-medium"><?= e($r['product']) ?></td>
           <td class="px-4 py-2.5"><span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded text-xs"><?= $r['movement_type'] ?></span></td>
           <td class="px-4 py-2.5 text-right font-mono <?= $r['quantity'] >= 0 ? 'text-green-700' : 'text-red-600' ?>">
-            <?= ($r['quantity']>=0?'+':'').number_format($r['quantity'],2) ?>
+            <?= ($r['quantity']>=0?'+':'').fmt_qty($r['quantity']) ?>
           </td>
           <td class="px-4 py-2.5 text-slate-400 text-xs"><?= e($r['notes'] ?? '') ?></td>
         </tr>
@@ -297,11 +297,11 @@ ob_start(); ?>
         <?php foreach ($data as $r): ?>
         <tr>
           <td class="px-4 py-2.5 font-medium"><?= e($r['name']) ?> <span class="text-slate-400 text-xs"><?= e($r['unit']) ?></span></td>
-          <td class="px-4 py-2.5 text-right font-mono"><?= number_format($r['opening_qty'],2) ?></td>
-          <td class="px-4 py-2.5 text-right font-mono"><?= number_format($r['expected_qty'],2) ?></td>
-          <td class="px-4 py-2.5 text-right font-mono"><?= number_format($r['closing_qty'],2) ?></td>
+          <td class="px-4 py-2.5 text-right font-mono"><?= fmt_qty($r['opening_qty']) ?></td>
+          <td class="px-4 py-2.5 text-right font-mono"><?= fmt_qty($r['expected_qty']) ?></td>
+          <td class="px-4 py-2.5 text-right font-mono"><?= fmt_qty($r['closing_qty']) ?></td>
           <td class="px-4 py-2.5 text-right font-mono <?= $r['variance'] > 0 ? 'text-green-600' : ($r['variance'] < 0 ? 'text-red-600' : 'text-slate-400') ?>">
-            <?= ($r['variance']>0?'+':'').number_format($r['variance'],2) ?>
+            <?= ($r['variance']>0?'+':'').fmt_qty($r['variance']) ?>
           </td>
           <td class="px-4 py-2.5 text-slate-400 text-xs"><?= e($r['notes'] ?? '') ?></td>
         </tr>

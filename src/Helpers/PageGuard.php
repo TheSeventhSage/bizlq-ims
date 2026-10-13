@@ -1,8 +1,8 @@
 <?php
-// Bridge: one permission map for every old page (RV-01), until its module moves.
+// Bridge: one permission map for every old page (RV-01).
 final class PageGuard
 {
-    // page => GET abilities (any one), GET ?action= overrides, POST action => abilities ('*' for the rest).
+    // Each page: GET abilities, action overrides, POST action abilities.
     public const MAP = [
         'index.php'             => ['get' => []],
         'product_units.php'     => ['get' => ['products.manage'], 'post' => ['*' => ['products.manage']]],
@@ -46,6 +46,10 @@ final class PageGuard
         'payments/callback.php' => ['get' => ['billing.manage']],
     ];
 
+    // Routed pages in the menu until it reads the router.
+    public const ROUTES = ['products' => ['products.view'], 'categories' => ['products.view'], 'locations' => ['locations.manage'],
+                           'tax-classes' => ['tax.manage'], 'settings' => ['settings.manage']];
+
     /** The page key: path under public/, e.g. "payments/initiate.php". */
     public static function page(): string
     {
@@ -68,7 +72,7 @@ final class PageGuard
         return $rule['get_action'][$a] ?? $rule['get'];
     }
 
-    // Called by Auth::require after sign-in checks; refuses with a real 403.
+    // Called by Auth::require after sign-in; refuses with a 403.
     public static function enforce(): void
     {
         $page = self::page();
@@ -78,10 +82,10 @@ final class PageGuard
         Permission::refuse();
     }
 
-    // For the menu: may the user open this page at all?
+    // For the menu: may the user open this page?
     public static function canOpen(string $href): bool
     {
-        $need = self::needed($href, 'GET', [], []);
+        $need = self::ROUTES[$href] ?? self::needed($href, 'GET', [], []);
         return $need === null || $need === [] || Permission::canAny($need);
     }
 }

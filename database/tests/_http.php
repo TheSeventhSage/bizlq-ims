@@ -39,7 +39,7 @@ function roleBusiness(string $tier = 'enterprise'): array
         $users[$role] = $u;
     }
     register_shutdown_function(function () use ($t) {
-        foreach (['tenant_settings', 'tenant_audit_log', 'tax_classes', 'products', 'categories', 'inventory', 'stock_movements', 'locations', 'role_permissions', 'roles', 'users', 'tenants'] as $tbl) {
+        foreach (['business_days', 'tenant_settings', 'tenant_audit_log', 'tax_classes', 'products', 'categories', 'inventory', 'stock_movements', 'locations', 'role_permissions', 'roles', 'users', 'tenants'] as $tbl) {
             try { Database::query("DELETE FROM `{$tbl}` WHERE " . ($tbl === 'tenants' ? 'id' : 'tenant_id') . ' = ?', [$t]); } catch (Throwable) {}
         }
     });

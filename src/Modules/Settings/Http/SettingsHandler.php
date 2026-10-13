@@ -33,7 +33,7 @@ final class SettingsHandler
             if (!array_key_exists($field, $req->post)) continue;
             $raw = $req->post[$field];
             if ($def['type'] === 'money') {
-                // Typed in naira, stored in kobo.
+                // Typed by people in naira, stored as kobo integers.
                 $f = Form::check(['v' => $raw], ['v' => 'required|money|min:0'], ['v' => $def['label']]);
                 if (!$f->ok()) { $errors[$key] = $f->errors['v']; continue; }
                 $raw = $f->get('v');

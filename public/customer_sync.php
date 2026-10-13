@@ -9,7 +9,6 @@ require_once __DIR__ . '/../src/Views/view_helper.php';
 if (!Crm::enabled()) Crm::notFound();
 Auth::require();
 if (!Crm::tenantEnabled()) Crm::notFound();
-Permission::require('crm.manage');
 
 $tenantId = Tenant::id();
 

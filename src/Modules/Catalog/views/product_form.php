@@ -1,5 +1,5 @@
 <?php
-// Add or edit a product; cost only with financials.view, price only with prices.manage.
+// Product form; cost and price fields follow the user's abilities.
 /** @var Bizlq\Core\Kernel\View $v */
 $in = 'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20';
 $val = fn(string $k, $default = '') => $v->e(array_key_exists($k, $old) ? $old[$k] : ($p[$k] ?? $default));
@@ -32,6 +32,7 @@ $action = $p ? $url . '/' . (int)$p['id'] : $url;
         <div><?= ui_field('<select id="f_tax" name="tax_class_id" class="' . $in . '">' . $topts . '</select>' . $err('tax_class_id'), ['label' => 'Tax class', 'for' => 'f_tax']) ?></div>
       <?php endif; ?>
       <div class="sm:col-span-2"><?= ui_field('<textarea id="f_desc" name="description" rows="3" maxlength="2000" class="' . $in . '">' . $val('description') . '</textarea>' . $err('description'), ['label' => 'Description', 'for' => 'f_desc']) ?></div>
+      <?php if (!empty($p['image_path'])): ?><div class="sm:col-span-2"><img src="<?= $v->e(\Ims\Kernel\Urls::to($p['image_path'])) ?>" alt="Current photo" class="w-24 h-24 rounded-lg object-cover border border-line"></div><?php endif; ?>
       <div class="sm:col-span-2"><?= ui_field('<input id="f_img" type="file" name="image" accept="image/jpeg,image/png,image/webp" class="text-sm text-ink-2">' . $err('image'), ['label' => 'Photo', 'for' => 'f_img', 'hint' => 'JPG, PNG or WebP, up to 2 MB.']) ?></div>
     </div>
   <?= ui_panel_close() ?>

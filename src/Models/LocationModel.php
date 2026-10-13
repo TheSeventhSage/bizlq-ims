@@ -74,7 +74,7 @@ class LocationModel
         if ($stock > 0.0001) return [false, 'This location still holds stock. Transfer it out first.'];
         $used = (int)Database::fetchValue('SELECT COUNT(*) FROM stock_transfers WHERE (from_location_id = ? OR to_location_id = ?) AND tenant_id = ?', [$id, $id, $tenantId]);
         if ($used > 0) return [false, 'This location has transfer history; deactivate it instead.'];
-        Database::query('DELETE FROM stock_by_location WHERE location_id = ? AND tenant_id = ?', [$id, $tenantId]);
+        \Ims\Modules\Stock\Stock::clearLocation($tenantId, $id);
         AuditModel::log('location.delete', 'location', $id, AuditModel::snap($loc, ['name', 'address']), null, $tenantId);
         Database::query('DELETE FROM user_locations WHERE location_id = ? AND tenant_id = ?', [$id, $tenantId]);
         Database::query('DELETE FROM locations WHERE id = ? AND tenant_id = ?', [$id, $tenantId]);
@@ -118,7 +118,7 @@ class LocationModel
         if (!$loc) return 0.0;
         if ((int)$loc['is_main'] === 1) {
             $total = (float)Database::fetchValue('SELECT COALESCE(quantity,0) FROM inventory WHERE product_id = ? AND tenant_id = ?', [$productId, $tenantId]);
-            return round($total - self::heldElsewhere($productId, $tenantId), 2);
+            return round($total - self::heldElsewhere($productId, $tenantId), 4);
         }
         return (float)Database::fetchValue('SELECT COALESCE(quantity,0) FROM stock_by_location WHERE product_id = ? AND location_id = ? AND tenant_id = ?', [$productId, $locationId, $tenantId]);
     }
@@ -158,7 +158,7 @@ class LocationModel
         $matrix = [];
         foreach (Database::fetchAll('SELECT product_id, quantity FROM inventory WHERE tenant_id = ?', [$tenantId]) as $r) {
             $pid = (int)$r['product_id'];
-            $matrix[$pid] = ($nonMain[$pid] ?? []) + ($main ? [$main => round((float)$r['quantity'] - ($elsewhere[$pid] ?? 0.0), 2)] : []);
+            $matrix[$pid] = ($nonMain[$pid] ?? []) + ($main ? [$main => round((float)$r['quantity'] - ($elsewhere[$pid] ?? 0.0), 4)] : []);
         }
         return $matrix;
     }
@@ -209,10 +209,10 @@ class LocationModel
         $rows = [];
         foreach (self::all($tenantId) as $loc) {
             if ((int)$loc['is_main'] === 1) {
-                $rows[] = $loc + ['total_qty' => round($totalQty - $sumNmQty, 2), 'total_value' => $totalVal - $sumNmVal];
+                $rows[] = $loc + ['total_qty' => round($totalQty - $sumNmQty, 4), 'total_value' => $totalVal - $sumNmVal];
             } else {
                 $a = $byLoc[(int)$loc['id']] ?? ['qty' => 0, 'val' => 0];
-                $rows[] = $loc + ['total_qty' => round($a['qty'], 2), 'total_value' => $a['val']];
+                $rows[] = $loc + ['total_qty' => round($a['qty'], 4), 'total_value' => $a['val']];
             }
         }
         return $rows;

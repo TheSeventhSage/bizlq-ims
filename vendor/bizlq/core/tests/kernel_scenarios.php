@@ -23,6 +23,7 @@ $r->post('/customers/{id}/notes', fn() => null)->name('c.note');
 $r->alias('GET', '/customer.php', 'c.show', ['id' => 'query:id']);
 [$m, $p, $s] = $r->match('GET', '/customers/42');
 check('path parameter extracted', $m?->name === 'c.show' && $p === ['id' => '42'] && $s === 200);
+check('an {id} segment takes digits only', $r->match('GET', '/customers/4abc')[2] === 404 && $r->match('GET', '/customers/-1')[2] === 404);
 check('trailing slash tolerated', $r->match('GET', '/customers/')[0]?->name === 'c.list');
 check('wrong method is 405', $r->match('DELETE', '/customers/42')[2] === 405);
 check('unknown path is 404', $r->match('GET', '/nope')[2] === 404);

@@ -135,11 +135,10 @@ final class Money
         if ($sum <= 0 || $total === 0) return array_fill_keys(array_keys($weights), 0);
         $parts = []; $rem = [];
         $given = 0;
+        if ($total < 0 || min($weights) < 0) throw new \InvalidArgumentException('split takes a non-negative total and weights.');
         foreach ($weights as $k => $w) {
-            $exact     = $total * $w;                // exact numerator over $sum
-            $parts[$k] = intdiv($exact, $sum);
-            $rem[$k]   = $exact % $sum;
-            $given    += $parts[$k];
+            [$parts[$k], $rem[$k]] = self::mulDiv($total, (int)$w, $sum);
+            $given += $parts[$k];
         }
         $left = $total - $given;                     // 0 <= $left < $n
         arsort($rem);
@@ -149,6 +148,21 @@ final class Money
             $left--;
         }
         return $parts;
+    }
+
+    /** @return array{0:int,1:int} floor(a*b/m) and the remainder, never overflowing */
+    private static function mulDiv(int $a, int $b, int $m): array
+    {
+        if ($m > PHP_INT_MAX >> 1) throw new RuntimeException('Money amount too large to compute safely.');
+        $q = intdiv($a, $m) * $b;
+        $ra = $a % $m;
+        $hq = 0; $r = 0;
+        for ($bit = 62; $bit >= 0; $bit--) {
+            $hq *= 2; $r *= 2;
+            if ($r >= $m) { $r -= $m; $hq++; }
+            if (($b >> $bit) & 1) { $r += $ra; if ($r >= $m) { $r -= $m; $hq++; } }
+        }
+        return [$q + $hq, $r];
     }
 
     /** (kobo * num) / den rounded half away from zero, with an overflow guard. */

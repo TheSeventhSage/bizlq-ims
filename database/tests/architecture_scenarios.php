@@ -39,6 +39,14 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . 
     }
 }
 check('new modules use no exits, session globals, Tenant::id or PHP clocks', !$banned, implode('; ', $banned));
+$writers = [];
+foreach ([__DIR__ . '/../../src', __DIR__ . '/../../public'] as $root) {
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)) as $f) {
+        if ($f->getExtension() !== 'php' || str_contains(strtr($f->getPathname(), '\\', '/'), 'Modules/Stock/')) continue;
+        if (preg_match('/(INSERT\s+(IGNORE\s+)?INTO|UPDATE|DELETE\s+FROM|DELETE\s+\w+\s+FROM)\s+`?(inventory|stock_movements|stock_by_location)\b/i', (string)file_get_contents($f->getPathname()))) $writers[] = basename($f->getPathname());
+    }
+}
+check('only the Stock module writes the stock tables', !$writers, implode(', ', $writers));
 
 // A real call to Auth::require() (not SuperAdminAuth, not a comment).
 function calls_auth_require(string $code): bool

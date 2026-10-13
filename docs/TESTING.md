@@ -31,7 +31,7 @@ flowchart TD
   L4["Layer 4 - HTTP end-to-end<br/>_http_e2e.php: real login + page POSTs"]
   L3["Layer 3 - Concurrency<br/>_concurrency_worker.php: oversell race"]
   L2["Layer 2 - Integrity monitors<br/>integrity_scenarios.php + ledger_probe.php"]
-  L1["Layer 1 - Logic gates<br/>22 self-cleaning *_scenarios.php suites"]
+  L1["Layer 1 - Logic gates<br/>33 self-cleaning *_scenarios.php suites"]
   L1 --> L2 --> L3 --> L4 --> L5
 ```
 
@@ -56,7 +56,7 @@ flowchart LR
 ```
 
 - **All gates:** `php database/tests/run_all.php` drops and rebuilds `ims_test` from the migrations, then runs the
-  gates with the integration off (`guard`, `golden`, `architecture`, `settings`, `kernel` and the 22 feature gates) and 14 of
+  gates with the integration off (`guard`, `golden`, `architecture`, `settings`, `kernel` and the feature gates (33 in all)) and 14 of
   them again with it on (the same list CI runs). Options:
   `--only=money,rbac`, `--no-reset`, `--plan` (also runs the system-test-plan suites, record only).
 - **One gate:** `php database/tests/money_scenarios.php` (on the existing `ims_test`).
@@ -80,7 +80,7 @@ flowchart TD
   Q -->|Stock / ledger / money model| I["integrity_scenarios.php<br/>(the core regression gate)"]
   Q -->|One phase's feature| P["that phase's *_scenarios.php"]
   Q -->|UI / markup / tokens| U["npm run build:css"]
-  Q -->|Release or broad change| ALL["Run ALL 22 gates"]
+  Q -->|Release or broad change| ALL["Run ALL 33 gates"]
   I --> MON["ledger_probe.php<br/>no new divergence"]
   P --> MON
   ALL --> MON
@@ -185,25 +185,36 @@ are the last known-green totals; re-run to confirm.
 
 | Gate | Phase | Proves (short) | Depends on | Ref |
 |---|---|---|---|---|
+| `guard_scenarios.php` | Revamp 0 | The test database guard refuses any name but `ims_..._test`, and the dev tripwire fingerprints `ims_db` | none | 16 |
+| `golden_scenarios.php` | Revamp 0 | Fixed money and stock figures of a scripted business stay byte-identical across the revamp | Ledger | 14 |
+| `architecture_scenarios.php` | Revamp 2 | Class map current, core Database in use, no banned calls in modules, every old page in the page map, only the Stock module writes stock tables, one CSP header per response | none | 16 |
+| `settings_scenarios.php` | Wave A | Settings page, declared keys, dual write of moved keys, audit | Platform | 19 |
+| `bus_scenarios.php` | Wave A | Event bus and feed outbox commit and roll back with the change; job registry | Platform | 6 |
+| `pricing_scenarios.php` | Wave B | The pricing calculator: discounts by largest remainder, VAT added or included, 150 real sales priced identically | Tax | 12 |
+| `tax_scenarios.php` | Wave B | Tax classes with kinds over HTTP, audit, rate resolution (product, category, default) | Tax | 23 |
+| `locmod_scenarios.php` | Wave B | Locations module: one Main per business (also in the database), delete rules under locks, history blocks delete | Locations | 21 |
+| `catalog_scenarios.php` | Wave B | Products and categories over HTTP: roles, cost hidden without financials.view, price changes need prices.manage, CSV, uploads, audit, old addresses | Catalog | 35 |
+| `wavea_scenarios.php` | Wave A review | Every Wave A review finding: page checks follow the roles, no cost leaks, menu, expired business, idle timeout, migration 043 | Identity | 18 |
+| `kernel_scenarios.php` | Revamp 1 | The shared kernel run from the vendored copy: router, requests, responses, sessions, forms, uploads, settings, idempotency, rate limits, database | core | 142 |
 | `integrity_scenarios.php` | 0.1 | Opening/closing deltas, void reversal, day-close + backdated guards, cycle count, append-only | Ledger | 19 |
 | `tier_upgrade_scenarios.php` | 1 | Wizard is the only tier writer, lossless upgrade/downgrade/re-upgrade | Ledger | 27 |
-| `rbac_scenarios.php` | 2 | Owner protected, roles grant exactly their permissions, deactivated users blocked | Tier | 18 |
+| `rbac_scenarios.php` | 2 | Owner protected, roles grant exactly their permissions, deactivated users blocked | Tier | 25 |
 | `billing_scenarios.php` | Pay | markPaid grants the right plan, Enterprise unlocks the wizard, idempotent | Tier | 16 |
 | `purchasing_scenarios.php` | 3 | PO lifecycle, GRN posts stock-in + FIFO lot, FIFO COGS on sale, over-receipt blocked | Products, Ledger | 16 |
-| `location_scenarios.php` | 4 | Transfers rebalance without changing totals, sum of locations = total, per-location sales/void/return/adjust/count/cash-up, per-location availability, per-location ledger sums equal quantities, in-transit dispatch/receive/cancel, SMB unaffected | Inventory | 82 |
+| `location_scenarios.php` | 4 | Transfers rebalance without changing totals, sum of locations = total, per-location sales/void/return/adjust/count/cash-up, per-location availability, per-location ledger sums equal quantities, in-transit dispatch/receive/cancel, SMB unaffected | Inventory | 107 |
 | `customer_scenarios.php` | 5 | Credit sale raises one invoice, part-payments, aged receivables reconcile | Sales | 35 |
 | `returns_tax_scenarios.php` | 6 | Tax inheritance, net/tax/gross model, discounts before tax, returns restock + reverse | Sales, Tax | 49 |
-| `uom_batch_scenarios.php` | 7 | UoM converts to base units, FEFO consume, void/return restore exact batches, scan resolve | UoM, Batches | 38 |
+| `uom_batch_scenarios.php` | 7 | UoM converts to base units, FEFO consume, void/return restore exact batches, scan resolve | UoM, Batches | 39 |
 | `cashup_scenarios.php` | 8 | Continuous vs daily gating, period lock, expected cash + variance, over-threshold approval | Sales, Tier | 32 |
 | `platform_scenarios.php` | 9 | Audit before/after, edits/deletes/voids audited and every audit filter, reorder auto-draft, job queue retry/backoff, API token hash/scope | Sales, Tier | 38 |
 | `reliability_scenarios.php` | 10 | markPaid/markFailed, reconcile-sweep age filter, renewal reminder throttle | Billing | 25 |
 | `money_scenarios.php` | 0.2 | Integer-kobo money: parse/format and rounding vectors, exact allocation, every money column is BIGINT, a sale's totals are the exact sum of its lines, part payments and returns settle to the kobo, FIFO cost exact | Ledger | 39 |
-| `core_scenarios.php` | 0 | The shared bizlq/core package, run from the vendored copy: proves `vendor/bizlq/core` still matches `core.lock`, then phone, money and signing vectors, request verification (tamper, stale, replay, key rotation), every golden contract and its negative cases, the circuit breaker, Sanitize/Time/Uuid/Csrf/Flash/Http/Logger, and a real signed round trip against a stub server (replay, timeout, unreachable), and that the vendored tree is complete | none | 81 |
+| `core_scenarios.php` | 0 | The shared bizlq/core package, run from the vendored copy: proves `vendor/bizlq/core` still matches `core.lock`, then phone, money and signing vectors, request verification (tamper, stale, replay, key rotation), every golden contract and its negative cases, the circuit breaker, Sanitize/Time/Uuid/Csrf/Flash/Http/Logger, and a real signed round trip against a stub server (replay, timeout, unreachable), and that the vendored tree is complete | none | 83 |
 | `twofactor_scenarios.php` | 2 | TOTP against the RFC 6238 vectors, drift window and replay refusal, secrets encrypted at rest and tamper-proof, the second sign-in step, five-try limit, single-use recovery codes, the Owner's require-for-everyone | none | 29 |
 | `integration_scenarios.php` | CRM | Customer sync, IMS side: a sale with a phone is stored normalised with exactly one feed pointer written in the same transaction, none without a phone or when the sale rolls back, a second on void, nothing while the business is off; Enterprise customer pointers and `phone_e164`; the signed internal API over real HTTP (changes, ack, entity, snapshot; every refusal: unsigned, wrong secret, unknown key or client, stale, replay, altered body, wrong path, throttle, off = 404); events render current state, coalesce, page, and satisfy the golden contracts; tenant isolation; retention never below the minimum; a stale cursor gets 409 with no events and the resync path recovers | Sales, Customers, core | 88 |
 | `integration_off_scenarios.php` | CRM | With the integration off everything is as before: a sale written with phone input is byte-identical to one without, no feed rows, every integration URL is a plain 404 even when validly signed, the sale page has no phone field or lookup script, no sync link, no health block, no CRM permission group; and with the switches on the same things appear | Sales | 32 |
-| `sso_scenarios.php` | CRM | Single sign-on over real HTTP: exact-match redirect allowlist, login round trip, codes single use / expiring / hashed, identity satisfies the contract, role / plan / deactivation / switch-off / age honoured at revalidation, IMS sign-out ends CRM sessions and the return address is an exact allowlist | RBAC, Plan | 51 |
-| `lookup_scenarios.php` | CRM | The sale screen lookup: local count and name, Enterprise record wins, tenant isolation, endpoint auth and rate limit, enrichment against a stub CRM that is fast, empty, slow, failing, garbage, contract-breaking and refusing, the circuit breaker opens after three failures and closes after the window, a sale is never affected by the CRM being down | Sales, core | 33 |
+| `sso_scenarios.php` | CRM | Single sign-on over real HTTP: exact-match redirect allowlist, login round trip, codes single use / expiring / hashed, identity satisfies the contract, role / plan / deactivation / switch-off / age honoured at revalidation, IMS sign-out ends CRM sessions and the return address is an exact allowlist | RBAC, Plan | 54 |
+| `lookup_scenarios.php` | CRM | The sale screen lookup: local count and name, Enterprise record wins, tenant isolation, endpoint auth and rate limit, enrichment against a stub CRM that is fast, empty, slow, failing, garbage, contract-breaking and refusing, the circuit breaker opens after three failures and closes after the window, a sale is never affected by the CRM being down | Sales, core | 34 |
 | `order_scenarios.php` | Orders | The public order page: address rules (reserved, taken, switched off, lapsed plan), taking a request (price and total from the database, phone and name rules, stock, another business's items refused, per-phone and per-business caps), confirming into exactly one sale (stock out, no double sale, a refusal puts the order back, cancel, customer-sync pointer), and over real HTTP: 404 when off, no cost or exact stock shown, CSRF, honeypot, rate limit, the customer's private confirmation link, the Orders screen per business | Sales, Customers | 64 |
 | `movements_scenarios.php` | Stock | Rich ledger rows (who, what it refers to, balance after), every movement type in exactly one category, category filter and summary agree with the ledger and never cross businesses, expected at day close is the ledger balance (today, an earlier day, a closed day), the Stock Changes page and CSV over real HTTP | Stock | 30 |
 | `csp_scenarios.php` | 9 | Static CSP lint: no inline `on*` handlers, every inline `<script>` nonced, no `unsafe-inline`/`unsafe-eval` in script-src, the CSP build of Alpine only, no Alpine syntax the CSP build rejects (arrow functions, statements, methods in `x-data`) | none | 9 |
@@ -263,7 +274,7 @@ logic, so a red here with a green gate means a UI/wiring bug, not a rule bug.
 1. If you changed **stock/ledger/money**: `php database/tests/integrity_scenarios.php` (must be green).
 2. If you changed a **feature**: run that feature's gate (see the matrix).
 3. If you changed **UI/markup/tokens**: `npm run build:css`, then reload the page and check it renders.
-4. Before a **release or after a broad change**: run all 22 gates + `_http_e2e.php` + the manual flows.
+4. Before a **release or after a broad change**: run all 33 gates + `_http_e2e.php` + the manual flows.
 5. Confirm no stray test tenants remain: the gates self-clean, but a crashed run can leave one.
 
 Never skip the integrity gate for a stock change, and never point the reconcile/notify worker at

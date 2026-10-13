@@ -72,7 +72,7 @@ final class ProductHandler
     private function form(Context $ctx, ?array $p, array $errors, array $old): Response
     {
         $html = Pages::view('Catalog')->render('product_form', [
-            'p' => $p, 'errors' => $errors, 'old' => $old, 'categories' => $this->catalog->categoryOptions($ctx), 'taxes' => $this->catalog->taxOptions($ctx),
+            'p' => $p, 'errors' => $errors, 'old' => $old, 'categories' => $this->catalog->categoryOptions($ctx), 'taxes' => $this->catalog->taxOptions($ctx, isset($p['tax_class_id']) ? (int)$p['tax_class_id'] : null),
             'money' => $ctx->can('financials.view'), 'canPrice' => $ctx->can('prices.manage') || $p === null, 'csrf' => \CSRF::token(), 'url' => Urls::to('/products'),
         ]);
         return Pages::shell($p ? 'Edit product' : 'Add product', $html, 'products', $errors ? 422 : 200);

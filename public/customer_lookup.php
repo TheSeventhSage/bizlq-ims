@@ -9,6 +9,10 @@ require_once __DIR__ . '/../src/bootstrap.php';
 
 if (!Crm::enabled()) Crm::notFound();                 // before the database
 if (!Auth::check()) jsonResponse(['error' => 'Sign in first.'], 401);
+if (!Permission::canAny(PageGuard::needed('customer_lookup.php', 'GET', $_GET, []) ?? [])) {
+    Permission::recordDenial('sales.record|crm.view');
+    jsonResponse(['error' => 'You do not have permission to look up customers.'], 403);
+}
 if (!Crm::tenantEnabled()) Crm::notFound();
 
 $tenantId = Tenant::id();

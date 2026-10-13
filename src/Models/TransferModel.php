@@ -40,7 +40,7 @@ class TransferModel
     public static function transfer(int $productId, int $fromLoc, int $toLoc, float $qty, string $note = '', ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
-        $qty = round($qty, 2);
+        $qty = round($qty, 4);
         if ($qty <= 0) return [false, 'Enter a quantity greater than zero.'];
         if ($fromLoc === $toLoc) return [false, 'Choose two different locations.'];
 
@@ -51,14 +51,15 @@ class TransferModel
         if (!ProductModel::find($productId, $tenantId)) return [false, 'Invalid product.'];
         if (!Permission::canUseLocation($fromLoc, $tenantId)) return [false, 'You can only send stock from your own locations.'];
 
-        $available = LocationModel::productQtyAt($productId, $fromLoc, $tenantId);
-        if ($qty - $available > 0.0000001) {
-            return [false, "Only {$available} available at {$from['name']}."];
-        }
-
         Database::beginTransaction();
         try {
-            // Only non-main rows are written; Main is the derived remainder.
+            InventoryModel::lockProduct($productId, $tenantId);
+            self::lockLocations($tenantId, $fromLoc, $toLoc);
+            $available = LocationModel::productQtyAt($productId, $fromLoc, $tenantId);
+            if ($qty - $available > 0.0000001) {
+                Database::rollback();
+                return [false, 'Only ' . fmt_qty($available) . " available at {$from['name']}."];
+            }
             if ((int)$from['is_main'] === 0) self::adjustNonMain($productId, $fromLoc, -$qty, $tenantId);
             if ((int)$to['is_main'] === 0)   self::adjustNonMain($productId, $toLoc,   $qty, $tenantId);
 
@@ -68,11 +69,9 @@ class TransferModel
                 [$tenantId, $productId, $fromLoc, $toLoc, $qty, $_SESSION['user_id'] ?? null, $note ?: null, $_SESSION['user_id'] ?? null]
             );
             $transferId = (int)Database::lastInsertId();
-            // A paired ledger entry (-qty out, +qty in). It nets to zero on the product total, so on-hand
-            // still equals the sum of movements, while each location's own ledger stays provable.
-            // Main is recorded as location NULL, like every other Main movement.
+            // Paired legs net to zero on the product total.
             foreach ([[$from, -$qty, "Transfer #{$transferId} to {$to['name']}"], [$to, $qty, "Transfer #{$transferId} from {$from['name']}"]] as [$l, $q, $n]) {
-                InventoryModel::record($tenantId, $productId, (int)$l['is_main'] === 1 ? null : (int)$l['id'], 'transfer', $q, $transferId, $n);
+                \Ims\Modules\Stock\Stock::transferLeg($tenantId, $productId, (int)$l['id'], $q, $transferId, $n);
             }
             Database::commit();
             AuditModel::log('transfer.move', 'transfer', $transferId, null, ['product_id' => $productId, 'from' => $from['name'], 'to' => $to['name'], 'quantity' => $qty], $tenantId);
@@ -91,7 +90,7 @@ class TransferModel
     public static function dispatch(int $productId, int $fromLoc, int $toLoc, float $qty, string $note = '', ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
-        $qty = round($qty, 2);
+        $qty = round($qty, 4);
         if ($qty <= 0) return [false, 'Enter a quantity greater than zero.'];
         if ($fromLoc === $toLoc) return [false, 'Choose two different locations.'];
         $from = LocationModel::find($fromLoc, $tenantId);
@@ -104,10 +103,11 @@ class TransferModel
         Database::beginTransaction();
         try {
             InventoryModel::lockProduct($productId, $tenantId);   // serialise with sales of the same product
+            self::lockLocations($tenantId, $fromLoc, $toLoc);
             $available = LocationModel::productQtyAt($productId, $fromLoc, $tenantId);
             if ($qty - $available > 0.0000001) {
                 Database::rollback();
-                return [false, "Only {$available} available at {$from['name']}."];
+                return [false, 'Only ' . fmt_qty($available) . " available at {$from['name']}."];
             }
             if ((int)$from['is_main'] === 0) self::adjustNonMain($productId, $fromLoc, -$qty, $tenantId);
             Database::query(
@@ -150,6 +150,7 @@ class TransferModel
             if ($t['status'] !== 'in_transit') { Database::rollback(); return [false, 'This transfer is already ' . $t['status'] . '.']; }
             $pid = (int)$t['product_id']; $qty = (float)$t['quantity'];
             InventoryModel::lockProduct($pid, $tenantId);
+            self::lockLocations($tenantId, (int)$t['from_location_id'], (int)$t['to_location_id']);
             $targetId = (int)($receive ? $t['to_location_id'] : $t['from_location_id']);
             if (!Permission::canUseLocation($targetId, $tenantId)) {
                 Database::rollback();
@@ -175,14 +176,10 @@ class TransferModel
         }
     }
 
-    /**
-     * A transfer ledger row. `$loc` is a location row (Main is stored as NULL), or null with `$raw`
-     * set to store a literal location id (0 means "in transit").
-     */
+    // A transfer leg; a null location means in transit.
     private static function ledger(int $tenantId, int $productId, ?array $loc, ?int $raw, float $qty, int $transferId, string $note): void
     {
-        $locationId = $loc !== null ? ((int)$loc['is_main'] === 1 ? null : (int)$loc['id']) : $raw;
-        InventoryModel::record($tenantId, $productId, $locationId, 'transfer', $qty, $transferId, $note);
+        \Ims\Modules\Stock\Stock::transferLeg($tenantId, $productId, $loc !== null ? (int)$loc['id'] : (int)$raw, $qty, $transferId, $note);
     }
 
     /** Transfers still on the road, for a badge. */
@@ -192,22 +189,15 @@ class TransferModel
         return (int)Database::fetchValue("SELECT COUNT(*) FROM stock_transfers WHERE tenant_id = ? AND status = 'in_transit'", [$tenantId]);
     }
 
-    /** Lock + upsert a non-main location's stock row by a signed delta (guards against negative). */
+    // Shared locks, so a location cannot be deleted mid-transfer.
+    private static function lockLocations(int $tenantId, int ...$ids): void
+    {
+        sort($ids);
+        foreach ($ids as $id) if (!Database::fetchValue('SELECT id FROM locations WHERE id = ? AND tenant_id = ? LOCK IN SHARE MODE', [$id, $tenantId])) throw new RuntimeException('The location no longer exists.');
+    }
+
     private static function adjustNonMain(int $productId, int $locationId, float $delta, int $tenantId): void
     {
-        $row = Database::fetchOne(
-            'SELECT id, quantity FROM stock_by_location WHERE tenant_id = ? AND location_id = ? AND product_id = ? FOR UPDATE',
-            [$tenantId, $locationId, $productId]
-        );
-        $current = $row ? (float)$row['quantity'] : 0.0;
-        $new = round($current + $delta, 2);
-        if ($new < -0.0000001) throw new RuntimeException('Insufficient stock at source location.');
-
-        if ($row) {
-            Database::query('UPDATE stock_by_location SET quantity = ? WHERE id = ?', [$new, $row['id']]);
-        } else {
-            Database::query('INSERT INTO stock_by_location (tenant_id, location_id, product_id, quantity) VALUES (?,?,?,?)',
-                [$tenantId, $locationId, $productId, $new]);
-        }
+        \Ims\Modules\Stock\Stock::shiftAt($tenantId, $productId, $locationId, $delta);
     }
 }

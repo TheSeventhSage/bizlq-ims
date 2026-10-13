@@ -8,7 +8,6 @@ require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
 
 if (!Tier::isEnterprise()) { Flash::error('User management is an Enterprise feature.'); redirect('index.php'); }
-Permission::require('users.manage');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     CSRF::require();

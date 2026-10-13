@@ -4,7 +4,6 @@ require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
 if (!Tier::isEnterprise()) { Flash::error('Invoicing is an Enterprise feature.'); redirect('index.php'); }
-Permission::require('customers.manage');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     CSRF::require();
@@ -83,7 +82,7 @@ if (($_GET['action'] ?? '') === 'view' && isset($_GET['id'])) {
           <tbody class="divide-y divide-slate-100">
             <?php foreach ($lines as $l): ?>
             <tr><td class="px-4 py-3"><?= e($l['product_name']) ?></td>
-              <td class="px-4 py-3 text-right font-mono"><?= number_format($l['quantity'], 2) ?></td>
+              <td class="px-4 py-3 text-right font-mono"><?= fmt_qty($l['quantity']) ?></td>
               <td class="px-4 py-3 text-right"><?= money($l['unit_price']) ?></td>
               <td class="px-4 py-3 text-right font-medium"><?= money($l['line_revenue']) ?></td></tr>
             <?php endforeach; ?>

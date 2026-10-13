@@ -130,152 +130,24 @@ class InventoryModel
         );
     }
 
-    /**
-     * Canonical RELATIVE stock mutation (FR-RECON-05/08) - the only sanctioned way to
-     * change on-hand by a delta (sales, voids, manual adjustments). Row-locks the
-     * inventory row (SELECT … FOR UPDATE), applies the delta, and appends an immutable
-     * stock_movements row recording that delta. MUST be called inside the caller's
-     * open transaction so the row lock is held for the duration.
-     *
-     * Location (FR-LOC-04): `$locationId` says where the stock moved. null, or the Main Location, is
-     * the derived remainder: only the product total changes, and a withdrawal may not push Main below
-     * zero. A non-main location has its own stock_by_location row, locked and changed together with
-     * the total, and may not go negative either. Either way the ledger row records the location
-     * (NULL = Main), so "sum of locations == product total" holds by construction.
-     *
-     * @return float the new on-hand quantity (product total)
-     * @throws RuntimeException if the movement would drive on-hand (or a location) below zero
-     */
+    // Delegates to the Stock module, the single writer.
     public static function postMovement(int $productId, float $delta, string $type,
                                         ?int $referenceId, string $notes, ?int $tenantId = null,
                                         ?int $locationId = null): float
     {
-        $tenantId ??= Tenant::id();
-        $loc     = self::resolveLocation($locationId, $tenantId);
-        $current = self::lockRow($productId, $tenantId);
-        $new     = $current + $delta;
-        if ($new < -0.0000001) {
-            throw new RuntimeException('Insufficient stock: movement would drive quantity below zero.');
-        }
-        if ($loc['non_main_id'] !== null) {
-            $at = self::lockLocationRow($productId, $loc['non_main_id'], $tenantId);
-            if ($at + $delta < -0.0000001) {
-                throw new RuntimeException('Insufficient stock at this location.');
-            }
-            Database::query(
-                'UPDATE stock_by_location SET quantity=? WHERE tenant_id=? AND location_id=? AND product_id=?',
-                [$at + $delta, $tenantId, $loc['non_main_id'], $productId]
-            );
-        } elseif ($delta < 0 && class_exists('Tier') && Tier::feature('locations')) {
-            // Main is "everything not held elsewhere": a withdrawal at Main cannot exceed that.
-            if ($new - LocationModel::heldElsewhere($productId, $tenantId) < -0.0000001) {
-                throw new RuntimeException('Insufficient stock at the Main Location.');
-            }
-        }
-        Database::query(
-            'UPDATE inventory SET quantity=? WHERE product_id=? AND tenant_id=?',
-            [$new, $productId, $tenantId]
-        );
-        self::record($tenantId, $productId, $loc['ledger_id'], $type, $delta, $referenceId, $notes);
-        return $new;
+        return \Ims\Modules\Stock\Stock::post($tenantId ?? Tenant::id(), $productId, $delta, $type, $referenceId, $notes, $locationId);
     }
 
-    /**
-     * Canonical ABSOLUTE stock count (FR-RECON-01/09) for opening / closing / cycle
-     * counts: sets on-hand to $target and records the CHANGE as a delta movement, so the
-     * ledger stays append-only and on-hand always equals SUM(movements). Locks the row.
-     * A zero delta logs no movement. MUST be called inside the caller's open transaction.
-     *
-     * With no `$locationId` the count is of the WHOLE product (the tenant-wide day opening/closing
-     * and the classic cycle count): the product total becomes $target and any difference lands on
-     * the Main Location, the derived remainder. With a location, the count is of THAT location:
-     * its quantity becomes $target and the product total moves by the difference.
-     *
-     * @return float the delta applied (target - previous quantity counted)
-     */
     public static function postCount(int $productId, float $target, string $type,
                                      ?int $referenceId, string $notes, ?int $tenantId = null,
                                      ?int $locationId = null): float
     {
-        $tenantId ??= Tenant::id();
-        $loc     = self::resolveLocation($locationId, $tenantId);
-        $current = self::lockRow($productId, $tenantId);
-
-        if ($locationId === null) {
-            $delta = $target - $current;
-        } elseif ($loc['non_main_id'] !== null) {
-            $at    = self::lockLocationRow($productId, $loc['non_main_id'], $tenantId);
-            $delta = $target - $at;
-            Database::query(
-                'UPDATE stock_by_location SET quantity=? WHERE tenant_id=? AND location_id=? AND product_id=?',
-                [$target, $tenantId, $loc['non_main_id'], $productId]
-            );
-        } else {
-            $delta = $target - ($current - LocationModel::heldElsewhere($productId, $tenantId));   // Main's derived on-hand
-        }
-        Database::query(
-            'UPDATE inventory SET quantity=? WHERE product_id=? AND tenant_id=?',
-            [$current + $delta, $productId, $tenantId]
-        );
-        if (abs($delta) > 0.0000001) {
-            self::record($tenantId, $productId, $loc['ledger_id'], $type, $delta, $referenceId, $notes);
-        }
-        return $delta;
+        return \Ims\Modules\Stock\Stock::count($tenantId ?? Tenant::id(), $productId, $target, $type, $referenceId, $notes, $locationId);
     }
 
-    /**
-     * Resolve an optional location id. Returns ['ledger_id' => value for stock_movements.location_id
-     * (NULL for Main / no location), 'non_main_id' => the location whose stock row to change, or null].
-     * A location that is not this tenant's is refused.
-     */
-    private static function resolveLocation(?int $locationId, int $tenantId): array
-    {
-        if (!$locationId) return ['ledger_id' => null, 'non_main_id' => null];
-        $loc = Database::fetchOne('SELECT id, is_main FROM locations WHERE id=? AND tenant_id=?', [$locationId, $tenantId]);
-        if (!$loc) throw new RuntimeException('Unknown stock location.');
-        return (int)$loc['is_main'] === 1
-            ? ['ledger_id' => null, 'non_main_id' => null]
-            : ['ledger_id' => (int)$loc['id'], 'non_main_id' => (int)$loc['id']];
-    }
-
-    /** Lock a non-main location's stock row FOR UPDATE (creating it at 0 if missing); return its quantity. */
-    private static function lockLocationRow(int $productId, int $locationId, int $tenantId): float
-    {
-        $row = Database::fetchOne(
-            'SELECT quantity FROM stock_by_location WHERE tenant_id=? AND location_id=? AND product_id=? FOR UPDATE',
-            [$tenantId, $locationId, $productId]
-        );
-        if ($row === null) {
-            Database::query(
-                'INSERT INTO stock_by_location (tenant_id, location_id, product_id, quantity) VALUES (?,?,?,0)',
-                [$tenantId, $locationId, $productId]
-            );
-            return 0.0;
-        }
-        return (float)$row['quantity'];
-    }
-
-    /** Lock a product's inventory row for the rest of the caller's transaction (serialises it with sales). */
     public static function lockProduct(int $productId, int $tenantId): float
     {
-        return self::lockRow($productId, $tenantId);
-    }
-
-    /** Lock the inventory row FOR UPDATE (creating it at 0 if missing); return current qty. */
-    private static function lockRow(int $productId, int $tenantId): float
-    {
-        $row = Database::fetchOne(
-            'SELECT quantity FROM inventory WHERE product_id=? AND tenant_id=? FOR UPDATE',
-            [$productId, $tenantId]
-        );
-        if ($row === null) {
-            Database::query(
-                'INSERT INTO inventory (tenant_id, product_id, quantity) VALUES (?,?,0)',
-                [$tenantId, $productId]
-            );
-            return 0.0;
-        }
-        return (float)$row['quantity'];
+        return \Ims\Modules\Stock\Stock::lock($tenantId, [$productId])[$productId];
     }
 
     /**
@@ -397,23 +269,6 @@ class InventoryModel
             'transfer' => ['Transfer #' . $refId, 'transfers.php'],
             default    => [ucfirst($refType) . ' #' . $refId, null],
         };
-    }
-
-    /**
-     * The one place a ledger row is written. Records who did it and the product's on-hand total right after
-     * (call it after the on-hand has been updated, inside the caller's transaction).
-     */
-    public static function record(int $tenantId, int $productId, ?int $locationId, string $type, float $qty, ?int $referenceId, string $notes): void
-    {
-        $after = Database::fetchValue('SELECT quantity FROM inventory WHERE product_id = ? AND tenant_id = ?', [$productId, $tenantId]);
-        Database::query(
-            'INSERT INTO stock_movements (tenant_id, product_id, location_id, movement_type, quantity, reference_id, notes, created_by, balance_after, reference_type)
-             VALUES (?,?,?,?,?,?,?,?,?,?)',
-            [$tenantId, $productId, $locationId, $type, $qty, $referenceId, $notes,
-             !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : null,
-             $after !== false && $after !== null ? (float)$after : null,
-             $referenceId ? (self::REFERENCE_TYPES[$type] ?? null) : null]
-        );
     }
 
     /**

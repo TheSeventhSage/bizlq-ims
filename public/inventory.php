@@ -24,16 +24,20 @@ $listFilters = [
     'category' => (int)($_GET['category'] ?? 0),
 ];
 
+$canMoney = Permission::can('financials.view');
+
 // CSV export (backlog B3): same filters as the list, streamed as a download.
 if (($_GET['export'] ?? '') === 'csv') {
     $rows = InventoryModel::exportRows($listFilters);
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="inventory_' . date('Ymd_His') . '.csv"');
     $out = fopen('php://output', 'w');
-    fputcsv($out, ['Product', 'Unit', 'Category', 'Quantity', 'Cost price', 'Selling price', 'Inventory value', 'Reorder level', 'Status']);
+    fputcsv($out, $canMoney ? ['Product', 'Unit', 'Category', 'Quantity', 'Cost price', 'Selling price', 'Inventory value', 'Reorder level', 'Status']
+                            : ['Product', 'Unit', 'Category', 'Quantity', 'Selling price', 'Reorder level', 'Status']);
     foreach ($rows as $r) {
-        fputcsv($out, [$r['name'], $r['unit'], $r['category_name'], $r['quantity'], Money::input((int)$r['cost_price']),
-                       Money::input((int)$r['selling_price']), Money::input((int)$r['inventory_value']), $r['reorder_level'], $r['stock_status']]);
+        fputcsv($out, $canMoney
+            ? [$r['name'], $r['unit'], $r['category_name'], $r['quantity'], Money::input((int)$r['cost_price']), Money::input((int)$r['selling_price']), Money::input((int)$r['inventory_value']), $r['reorder_level'], $r['stock_status']]
+            : [$r['name'], $r['unit'], $r['category_name'], $r['quantity'], Money::input((int)$r['selling_price']), $r['reorder_level'], $r['stock_status']]);
     }
     fclose($out);
     exit;
@@ -106,7 +110,7 @@ if (isset($_GET['movements'])) {
           <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-semibold <?= movementBadge($m['movement_type']) ?>"><?= ucfirst($m['movement_type']) ?></span>
         </td>
         <td class="px-4 py-3 text-right mono font-semibold <?= $m['quantity'] >= 0 ? 'text-success-fg' : 'text-danger-fg' ?>">
-          <?= ($m['quantity'] >= 0 ? '+' : '') . number_format($m['quantity'], 2) ?>
+          <?= ($m['quantity'] >= 0 ? '+' : '') . fmt_qty($m['quantity']) ?>
         </td>
         <td class="px-4 py-3 text-ink-2 text-xs">
           <?php if ($parsed['reason']): ?>
@@ -167,27 +171,26 @@ if (isset($_GET['purchases'])) {
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
         <?= ui_stat(['label' => count($vendors) === 1 ? 'Vendor' : 'Vendors', 'value' => count($vendors)]) ?>
         <?= ui_stat(['label' => 'Total received', 'value' => number_format($totalQty, 2) . ' ' . $product['unit']]) ?>
-        <?= ui_stat(['label' => 'Total spent', 'value' => Money::format($totalSpent), 'prefix' => CURRENCY_SYMBOL]) ?>
+        <?php if ($canMoney): ?><?= ui_stat(['label' => 'Total spent', 'value' => Money::format($totalSpent), 'prefix' => CURRENCY_SYMBOL]) ?><?php endif; ?>
       </div>
       <div class="flex flex-wrap gap-2 mb-4">
         <?php foreach ($vendors as $vname => $vqty): ?>
         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-secondary-soft text-secondary-strong">
-          <?= e($vname) ?> <span class="opacity-70 mono"><?= number_format($vqty, 2) ?></span>
+          <?= e($vname) ?> <span class="opacity-70 mono"><?= fmt_qty($vqty) ?></span>
         </span>
         <?php endforeach; ?>
       </div>
       <?= ui_table_open([
             ['label' => 'Received'], ['label' => 'Vendor'],
-            ['label' => 'Quantity', 'align' => 'right'], ['label' => 'Unit cost', 'align' => 'right'],
-            ['label' => 'Total', 'align' => 'right'], ['label' => 'Reference'],
+            ['label' => 'Quantity', 'align' => 'right'], ...($canMoney ? [['label' => 'Unit cost', 'align' => 'right'], ['label' => 'Total', 'align' => 'right']] : []), ['label' => 'Reference'],
       ]) ?>
         <?php foreach ($history as $h): ?>
         <tr class="hover:bg-surface-2 border-b border-line last:border-0">
           <td class="px-4 py-3 text-sm text-ink-2 mono"><?= date('d M Y, H:i', strtotime($h['received_at'])) ?></td>
           <td class="px-4 py-3 text-sm font-semibold text-ink"><?= e($h['supplier_name']) ?></td>
-          <td class="px-4 py-3 text-right mono"><?= number_format($h['quantity'], 2) ?></td>
-          <td class="px-4 py-3 text-right mono text-ink-2"><?= money($h['unit_cost']) ?></td>
-          <td class="px-4 py-3 text-right mono font-semibold text-ink"><?= money($h['line_total']) ?></td>
+          <td class="px-4 py-3 text-right mono"><?= fmt_qty($h['quantity']) ?></td>
+          <?php if ($canMoney): ?><td class="px-4 py-3 text-right mono text-ink-2"><?= money($h['unit_cost']) ?></td>
+          <td class="px-4 py-3 text-right mono font-semibold text-ink"><?= money($h['line_total']) ?></td><?php endif; ?>
           <td class="px-4 py-3 text-xs text-ink-3 mono">PO #<?= (int)$h['po_id'] ?> &middot; GRN #<?= (int)$h['grn_id'] ?></td>
         </tr>
         <?php endforeach; ?>
@@ -204,7 +207,7 @@ $page   = max(1, (int)($_GET['page'] ?? 1));
 $result = InventoryModel::all($page, null, $listFilters);
 $items  = $result['data'];
 $pg     = $result['pagination'];
-$total  = InventoryModel::totalValue();
+$total  = $canMoney ? InventoryModel::totalValue() : 0;
 $cats   = Database::fetchAll('SELECT id, name FROM categories WHERE tenant_id = ? ORDER BY name', [Tenant::id()]);
 $showPurchases = class_exists('Tier') && Tier::feature('purchasing'); // H1: purchase-history CTA (Enterprise)
 
@@ -228,7 +231,7 @@ ob_start(); ?>
 
   <!-- Total value + filter toolbar -->
   <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-4">
-    <?= ui_stat(['label' => 'Total inventory value', 'value' => Money::format($total), 'prefix' => CURRENCY_SYMBOL]) ?>
+    <?php if ($canMoney): ?><?= ui_stat(['label' => 'Total inventory value', 'value' => Money::format($total), 'prefix' => CURRENCY_SYMBOL]) ?><?php endif; ?>
     <div class="sm:col-span-3">
       <form method="GET" class="flex flex-wrap items-center gap-2">
         <div class="flex items-center gap-2 flex-1 min-w-[200px] px-3 py-2 bg-surface border border-line rounded-lg shadow-sm">
@@ -258,11 +261,11 @@ ob_start(); ?>
 
   <?= ui_table_open([
         ['label' => 'Product'], ['label' => 'Category'],
-        ['label' => 'Quantity', 'align' => 'right'], ['label' => 'Cost price', 'align' => 'right'],
-        ['label' => 'Inv. value', 'align' => 'right'], ['label' => 'Status'], ['label' => 'Actions', 'align' => 'right'],
+        ['label' => 'Quantity', 'align' => 'right'], ...($canMoney ? [['label' => 'Cost price', 'align' => 'right'], ['label' => 'Inv. value', 'align' => 'right']] : []),
+        ['label' => 'Status'], ['label' => 'Actions', 'align' => 'right'],
   ]) ?>
     <?php if (empty($items)): ?>
-    <tr><td colspan="7" class="px-4 py-12"><?= ui_empty(['icon' => 'box', 'title' => 'No products match', 'body' => 'Clear the search or filters to see everything.']) ?></td></tr>
+    <tr><td colspan="<?= $canMoney ? 7 : 5 ?>" class="px-4 py-12"><?= ui_empty(['icon' => 'box', 'title' => 'No products match', 'body' => 'Clear the search or filters to see everything.']) ?></td></tr>
     <?php else: foreach ($items as $item):
       $tone = $item['stock_status'] === 'Out of Stock' ? 'danger' : ($item['stock_status'] === 'Low' ? 'warning' : 'success');
     ?>
@@ -270,10 +273,10 @@ ob_start(); ?>
       <td class="px-4 py-3 text-sm"><span class="font-semibold text-ink"><?= e($item['name']) ?></span> <span class="text-ink-3 text-xs"><?= e($item['unit']) ?></span></td>
       <td class="px-4 py-3 text-sm text-ink-2"><?= e($item['category_name']) ?></td>
       <td class="px-4 py-3 text-right mono <?= $item['quantity'] <= $item['reorder_level'] ? 'text-warning-fg font-bold' : 'text-ink' ?>">
-        <?= number_format($item['quantity'], 2) ?>
+        <?= fmt_qty($item['quantity']) ?>
       </td>
-      <td class="px-4 py-3 text-right mono text-ink-2"><?= money($item['cost_price']) ?></td>
-      <td class="px-4 py-3 text-right mono font-semibold text-ink"><?= money($item['inventory_value']) ?></td>
+      <?php if ($canMoney): ?><td class="px-4 py-3 text-right mono text-ink-2"><?= money($item['cost_price']) ?></td>
+      <td class="px-4 py-3 text-right mono font-semibold text-ink"><?= money($item['inventory_value']) ?></td><?php endif; ?>
       <td class="px-4 py-3"><?= ui_badge($item['stock_status'], $tone) ?></td>
       <td class="px-4 py-3 text-right whitespace-nowrap">
         <button type="button" @click="openAdjust(<?= (int)$item['product_id'] ?>, <?= htmlspecialchars(json_encode($item['name']), ENT_QUOTES) ?>)"

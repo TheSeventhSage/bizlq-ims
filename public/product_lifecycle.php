@@ -66,7 +66,7 @@ ob_start(); ?>
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
   <?php
   $cards = [
-    ['Current Stock',       number_format($sum['currentQty'], 2) . ' ' . $product['unit'], ''],
+    ['Current Stock',       fmt_qty($sum['currentQty']) . ' ' . $product['unit'], ''],
     ['Total Units Stocked', number_format($sum['totalStocked'], 2), ''],
     ['Total Units Sold',    number_format($sum['totalSold'], 2), ''],
     ['Avg Daily Sales',     number_format($sum['avgDailySales'], 2), ''],
@@ -102,12 +102,12 @@ ob_start(); ?>
         <?php else: foreach ($timeline['data'] as $d): ?>
         <tr>
           <td class="px-4 py-3 text-slate-600"><?= e($d['date']) ?></td>
-          <td class="px-4 py-3 text-right font-mono"><?= number_format((float)$d['opening_qty'], 2) ?></td>
+          <td class="px-4 py-3 text-right font-mono"><?= fmt_qty((float)$d['opening_qty']) ?></td>
           <td class="px-4 py-3 text-right font-mono text-red-600"><?= number_format((float)$d['units_sold'], 2) ?></td>
           <td class="px-4 py-3 text-right font-mono"><?= number_format((float)$d['adjustments'], 2) ?></td>
-          <td class="px-4 py-3 text-right font-mono"><?= $d['closing_qty'] !== null ? number_format((float)$d['closing_qty'], 2) : '-' ?></td>
+          <td class="px-4 py-3 text-right font-mono"><?= $d['closing_qty'] !== null ? fmt_qty((float)$d['closing_qty']) : '-' ?></td>
           <td class="px-4 py-3 text-right font-mono <?= $d['variance'] === null ? 'text-slate-400' : ((float)$d['variance'] > 0 ? 'text-green-600' : ((float)$d['variance'] < 0 ? 'text-red-600' : 'text-slate-500')) ?>">
-            <?= $d['variance'] !== null ? ((float)$d['variance'] > 0 ? '+' : '') . number_format((float)$d['variance'], 2) : '-' ?>
+            <?= $d['variance'] !== null ? ((float)$d['variance'] > 0 ? '+' : '') . fmt_qty((float)$d['variance']) : '-' ?>
           </td>
         </tr>
         <?php endforeach; endif; ?>
@@ -143,7 +143,7 @@ ob_start(); ?>
         <tr>
           <td class="px-4 py-3 text-slate-500 text-xs"><?= $m['created_at'] ?></td>
           <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-xs font-medium <?= movementBadge($m['movement_type']) ?>"><?= ucfirst($m['movement_type']) ?></span></td>
-          <td class="px-4 py-3 text-right font-mono <?= $m['quantity'] >= 0 ? 'text-green-700' : 'text-red-600' ?>"><?= ($m['quantity'] >= 0 ? '+' : '') . number_format($m['quantity'], 2) ?></td>
+          <td class="px-4 py-3 text-right font-mono <?= $m['quantity'] >= 0 ? 'text-green-700' : 'text-red-600' ?>"><?= ($m['quantity'] >= 0 ? '+' : '') . fmt_qty($m['quantity']) ?></td>
           <td class="px-4 py-3 text-slate-600 text-xs">
             <?php if ($parsed['reason']): ?><span class="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200 mr-1"><?= e($parsed['reason']) ?></span><?php endif; ?>
             <?= e($parsed['text']) ?>

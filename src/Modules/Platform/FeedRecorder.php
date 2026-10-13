@@ -5,7 +5,7 @@ namespace Ims\Modules\Platform;
 
 use Ims\Modules\Platform\Events\{CustomerSaved, SaleRecorded};
 
-// Outbox: feed pointers are written in the same transaction as the change.
+// Outbox: feed pointers commit in the same transaction as changes.
 final class FeedRecorder
 {
     public static function onSale(SaleRecorded $e): void { \FeedModel::record($e->businessId, 'sale', $e->saleId); }

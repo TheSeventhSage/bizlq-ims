@@ -52,21 +52,21 @@ final class ImsApp extends App
 
     public function loginUrl(): string { return rtrim(BASE_URL, '/') . '/login.php'; }
 
-    // Same rules as Auth::require: active and verified, in its own business.
+    // Same rules as Auth::require: active, verified, own business only.
     public function identify(Request $req, Session $s): ?array
     {
         $uid = (int)$s->get('user_id', 0);
         $tid = (int)$s->get('tenant_id', 0);
         if ($uid <= 0 || $tid <= 0) return null;
         $u = \Database::fetchOne('SELECT id, tenant_id, username, role, role_id, is_active, email_verified FROM users WHERE id = ? AND tenant_id = ?', [$uid, $tid]);
-        // Like Auth::require: a user no longer allowed in is signed out.
+        // Like Auth::require: a user no longer allowed is signed out.
         if (!$u || !(int)$u['is_active'] || !(int)$u['email_verified']) { $s->destroy(); return null; }
         return $u;
     }
 
     public function context(Request $req, ?array $user, Clock $clock, string $nonce, string $requestId): Context
     {
-        // Nothing cached by an earlier request in this process may leak in.
+        // Nothing cached by an earlier request in this process leaks.
         \Bizlq\Core\Kernel\Reset::run();
         \CurrentContext::set(null);
         if ($user === null) {
@@ -93,7 +93,7 @@ final class ImsApp extends App
         return null;
     }
 
-    // Matches today's paywall: an expired business is sent to the plan page.
+    // Matches the paywall: expired businesses go to the plan page.
     public function access(Request $req, Context $ctx, Route $route): ?Response
     {
         if ($ctx->access === 'expired' && !$route->has('skipPaywall')) return Response::redirect(rtrim(BASE_URL, '/') . '/upgrade.php');

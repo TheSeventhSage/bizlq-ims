@@ -8,7 +8,6 @@ require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
 if (!Tier::isEnterprise()) { Flash::error('Units & barcodes are an Enterprise feature.'); redirect('index.php'); }
-Permission::require('products.manage');
 
 $pid = (int)($_GET['product'] ?? 0);
 
@@ -27,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $ok ? Flash::success('Product identity saved.') : Flash::error($e);
     } elseif ($action === 'add_uom') {
-        [$ok, $e] = UomModel::create($pid, Sanitize::string($_POST['name'] ?? '', 50), Sanitize::decimal($_POST['factor'] ?? 0));
+        [$ok, $e] = UomModel::create($pid, Sanitize::string($_POST['name'] ?? '', 50), (string)($_POST['factor'] ?? ''));
         $ok ? Flash::success('Unit added.') : Flash::error($e);
     } elseif ($action === 'del_uom') {
         [$ok, $e] = UomModel::delete((int)($_POST['uom_id'] ?? 0));

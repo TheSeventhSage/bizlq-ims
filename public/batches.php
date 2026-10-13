@@ -9,7 +9,6 @@ require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
 if (!Tier::isEnterprise() || !Tier::feature('batches')) { Flash::error('Batch tracking is an Enterprise feature.'); redirect('index.php'); }
-Permission::require('inventory.manage');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_batch') {
     CSRF::require();
@@ -50,7 +49,7 @@ ob_start(); ?>
     </div>
     <ul class="text-sm text-amber-900 space-y-1">
       <?php foreach ($expiring as $b): $d = (int)$b['days_left']; ?>
-      <li>· <strong><?= e($b['product_name']) ?></strong> - batch <?= e($b['code']) ?>, <?= number_format((float)$b['quantity_remaining'], 2) ?> <?= e($b['unit']) ?>,
+      <li>· <strong><?= e($b['product_name']) ?></strong> - batch <?= e($b['code']) ?>, <?= fmt_qty((float)$b['quantity_remaining']) ?> <?= e($b['unit']) ?>,
         <?= $d < 0 ? '<span class="text-red-700 font-medium">expired ' . abs($d) . 'd ago</span>' : ($d === 0 ? '<span class="text-red-700 font-medium">expires today</span>' : 'expires in ' . $d . 'd') ?>
         (<?= e($b['expiry_date']) ?>)</li>
       <?php endforeach; ?>
@@ -101,8 +100,8 @@ ob_start(); ?>
             <?php elseif ($d <= 30): ?><span class="text-amber-700"><?= e($b['expiry_date']) ?> (<?= $d ?>d)</span>
             <?php else: ?><span class="text-slate-600"><?= e($b['expiry_date']) ?></span><?php endif; ?>
           </td>
-          <td class="px-4 py-3 text-right font-mono"><?= number_format((float)$b['quantity_remaining'], 2) ?> <span class="text-xs text-slate-400"><?= e($b['unit']) ?></span></td>
-          <td class="px-4 py-3 text-right font-mono text-slate-500"><?= number_format((float)$b['quantity_received'], 2) ?></td>
+          <td class="px-4 py-3 text-right font-mono"><?= fmt_qty((float)$b['quantity_remaining']) ?> <span class="text-xs text-slate-400"><?= e($b['unit']) ?></span></td>
+          <td class="px-4 py-3 text-right font-mono text-slate-500"><?= fmt_qty((float)$b['quantity_received']) ?></td>
         </tr>
         <?php endforeach; endif; ?>
       </tbody>

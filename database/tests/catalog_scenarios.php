@@ -121,6 +121,22 @@ $moves = [
 $bad = [];
 foreach ($moves as [$m, $from, $code, $to2]) { $x = http($port, $m, $from, $jo, $m === 'POST' ? ['action' => 'delete', 'id' => '9'] : []); $want = $m === 'POST' ? '/products/9/delete' : $to2; if ($x['status'] !== $code || !str_ends_with($x['location'], $want)) $bad[] = "{$from} => {$x['status']} {$x['location']}"; }
 check('old addresses move to the new ones, actions translated', !$bad, implode('; ', $bad));
+echo "
+=== C7: review fixes ===
+";
+check('a non-numeric id is a 404 (/products/4abc/edit)', http($port, 'GET', '/products/' . $orphan . 'abc/edit', $jo)['status'] === 404);
+Database::query("INSERT INTO tax_classes (tenant_id, name, rate, kind, is_active) VALUES (?, 'Retired VAT', 5, 'standard', 1)", [$T]);
+$retired = (int)Database::lastInsertId();
+Database::query('INSERT INTO categories (tenant_id, name) VALUES (?, ?)', [$T, 'Taxed']); $taxedCat = (int)Database::lastInsertId();
+Database::query("INSERT INTO products (tenant_id, category_id, tax_class_id, name, cost_price, selling_price, unit) VALUES (?, ?, ?, 'Taxed item', 100, 200, 'x')", [$T, $taxedCat, $retired]);
+$taxed = (int)Database::lastInsertId();
+Database::query('UPDATE tax_classes SET is_active = 0 WHERE id = ?', [$retired]);
+$form = http($port, 'GET', "/products/{$taxed}/edit", $jo)['body'];
+check('the edit form still lists a switched-off class the product uses', str_contains($form, 'Retired VAT'));
+http($port, 'POST', "/products/{$taxed}", $jo, ['csrf_token' => $to, 'name' => 'Taxed item', 'category_id' => $taxedCat, 'selling_price' => '2', 'cost_price' => '1', 'unit' => 'x']);
+check('saving without the field keeps the switched-off class', (int)Database::fetchValue('SELECT tax_class_id FROM products WHERE id = ?', [$taxed]) === $retired);
+try { Database::query("INSERT INTO product_uoms (tenant_id, product_id, name, factor) VALUES (?, ?, 'Half', 1)", [$T, $taxed]); $uomIn = true; } catch (PDOException) { $uomIn = false; }
+check('the database refuses a unit factor below 2', !$uomIn);
 stopTestServer($proc);
 
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);

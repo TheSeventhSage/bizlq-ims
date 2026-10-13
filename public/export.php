@@ -4,7 +4,6 @@ require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
 if (!Tier::isEnterprise()) { Flash::error('Exports are an Enterprise feature.'); redirect('index.php'); }
-Permission::require('financials.view');
 
 $type = $_GET['type'] ?? '';
 $from = Sanitize::date($_GET['from'] ?? '') ?: date('Y-m-01');

@@ -52,9 +52,9 @@
     "ledger_revenue": 12900000,
     "ledger_cogs": 10720000,
     "stock": {
-        "rice": "18.00",
-        "oil": "27.00",
-        "water": "190.00"
+        "rice": "18.0000",
+        "oil": "27.0000",
+        "water": "190.0000"
     },
     "stock_equals_ledger": true,
     "vat_report": {

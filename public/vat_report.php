@@ -4,7 +4,6 @@ require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
 if (!Tier::isEnterprise()) { Flash::error('Tax reporting is an Enterprise feature.'); redirect('index.php'); }
-Permission::require('financials.view');
 
 $from = Sanitize::date($_GET['from'] ?? '') ?: date('Y-m-01');
 $to   = Sanitize::date($_GET['to'] ?? '')   ?: date('Y-m-d');

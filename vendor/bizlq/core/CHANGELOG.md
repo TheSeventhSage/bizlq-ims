@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.2 - 2026-10-13
+
+### Changed
+
+- A route segment named `{id}` or `{..._id}` matches digits only, so `/products/4abc/edit` is a 404 instead of opening product 4. Other segments still match any text.
+
+## 2.0.1 - 2026-10-13
+
+### Fixed
+
+- `Money::split` no longer overflows on large amounts (a N100M line with a N10M order discount threw a TypeError). Each share is computed exactly without forming `total x weight`. A negative total or weight is refused with `InvalidArgumentException`.
+
 ## 2.0.0 - 2026-10-12
 
 ### Breaking
