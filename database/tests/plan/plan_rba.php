@@ -34,15 +34,15 @@ http($port, 'POST', '/sales.php', $jc, ['csrf_token' => $tc, 'action' => 'void',
 tcase('RBA-02a', 'a Cashier cannot void a sale (no sales.void)', $ctrl ? $status($saleCas) === 'completed' : null, $ctrl ? 'sale status after cashier post: ' . $status($saleCas) : 'owner control failed', 'RV-01');
 
 $price = fn($id) => (int)Database::fetchValue('SELECT selling_price FROM products WHERE id = ?', [$id]);
-$upd = fn($id, $tokn, $jar) => http($port, 'POST', '/products.php', $jar, ['csrf_token' => $tokn, 'action' => 'update', 'id' => $id, 'category_id' => $cat, 'name' => 'Probe ' . $id, 'cost_price' => '50', 'selling_price' => '1', 'unit' => 'pieces', 'reorder_level' => 0]);
+$upd = fn($id, $tokn, $jar) => http($port, 'POST', '/products/' . $id, $jar, ['csrf_token' => $tokn, 'category_id' => $cat, 'name' => 'Probe ' . $id, 'cost_price' => '50', 'selling_price' => '1', 'unit' => 'pieces', 'reorder_level' => 0]);
 $upd($pOwn, $to, $jo); $ctrl = $price($pOwn) === 100;
 $upd($pCas, $tc, $jc);
 tcase('RBA-02b', 'a Cashier cannot change a selling price (no products.manage)', $ctrl ? $price($pCas) === 10000 : null, $ctrl ? 'price after cashier post: ' . $price($pCas) . ' kobo' : 'owner control failed (price ' . $price($pOwn) . ')', 'RV-01');
 
 $deleted = fn($id) => (int)Database::fetchValue('SELECT is_deleted FROM products WHERE id = ?', [$id]) === 1;
 $pDelO = planProduct($T, 'Delete Probe O', 100, 50, 1); $pDelC = planProduct($T, 'Delete Probe C', 100, 50, 1);
-http($port, 'POST', '/products.php', $jo, ['csrf_token' => $to, 'action' => 'delete', 'id' => $pDelO]); $ctrl = $deleted($pDelO);
-http($port, 'POST', '/products.php', $jc, ['csrf_token' => $tc, 'action' => 'delete', 'id' => $pDelC]);
+http($port, 'POST', '/products/' . $pDelO . '/delete', $jo, ['csrf_token' => $to]); $ctrl = $deleted($pDelO);
+http($port, 'POST', '/products/' . $pDelC . '/delete', $jc, ['csrf_token' => $tc]);
 tcase('RBA-02c', 'a Cashier cannot delete a product', $ctrl ? !$deleted($pDelC) : null, $ctrl ? '' : 'owner control failed', 'RV-01');
 
 $before = onHand($pCas); $ownBefore = onHand($pOwn);
@@ -58,8 +58,8 @@ tcase('RBA-02e', 'a Cashier cannot record an expense (no expenses.manage)', $ctr
 
 $cats = fn() => (int)Database::fetchValue('SELECT COUNT(*) FROM categories WHERE tenant_id = ?', [$T]);
 $c0 = $cats();
-http($port, 'POST', '/categories.php', $jo, ['csrf_token' => $to, 'action' => 'create', 'name' => 'Owner Cat', 'description' => '']); $ctrl = $cats() === $c0 + 1;
-http($port, 'POST', '/categories.php', $jc, ['csrf_token' => $tc, 'action' => 'create', 'name' => 'Cashier Cat', 'description' => '']);
+http($port, 'POST', '/categories', $jo, ['csrf_token' => $to, 'name' => 'Owner Cat', 'description' => '']); $ctrl = $cats() === $c0 + 1;
+http($port, 'POST', '/categories', $jc, ['csrf_token' => $tc, 'name' => 'Cashier Cat', 'description' => '']);
 tcase('RBA-02f', 'a Cashier cannot create a category', $ctrl ? $cats() === $c0 + 1 : null, $ctrl ? 'categories now ' . $cats() : 'owner control failed', 'RV-01');
 
 foreach (['financial.php' => 'Net profit', 'reports.php' => 'Profit', 'analytics.php' => 'Top', 'product_lifecycle.php' => 'lifecycle'] as $page => $needle) {
@@ -87,7 +87,7 @@ $o2 = planUser($T2, 'pl_other');
 $roles2 = RoleModel::ensureSystemRoles($T2); Database::query('UPDATE users SET role_id=? WHERE id=?', [$roles2['Owner'], $o2]);
 $jx = newJar(); loginAs($port, 'pl_other', $jx);
 $leak = [];
-foreach (['/sales.php?action=view&id=' . $saleCas => 'Cashier Probe', '/sales.php?action=receipt&id=' . $saleCas => 'Cashier Probe', '/products.php?action=edit&id=' . $pCas => 'Cashier Probe',
+foreach (['/sales.php?action=view&id=' . $saleCas => 'Cashier Probe', '/sales.php?action=receipt&id=' . $saleCas => 'Cashier Probe', '/products/' . $pCas . '/edit' => 'Cashier Probe',
           '/movements.php?product_id=' . $pCas . '&from=2000-01-01&to=2100-01-01' => 'Cashier Probe', '/inventory.php' => 'Cashier Probe'] as $path => $needle) {
     $r = http($port, 'GET', $path, $jx);
     if (stripos($r['body'], $needle) !== false) $leak[] = $path;
@@ -97,9 +97,9 @@ $tx = csrfFrom($port, '/security.php', $jx);
 asTenant($T, $ownerId);
 $pTen = planProduct($T, 'Isolation Probe', 10000, 5000, 10);
 $saleTen = SaleModel::create(date('Y-m-d'), [['product_id' => $pTen, 'quantity' => 1, 'unit_price' => 10000]])['sale_id'];
-http($port, 'POST', '/products.php', $jx, ['csrf_token' => $tx, 'action' => 'update', 'id' => $pTen, 'category_id' => $cat, 'name' => 'Hijack', 'cost_price' => '1', 'selling_price' => '1', 'unit' => 'pieces', 'reorder_level' => 0]);
+http($port, 'POST', '/products/' . $pTen, $jx, ['csrf_token' => $tx, 'category_id' => $cat, 'name' => 'Hijack', 'cost_price' => '1', 'selling_price' => '1', 'unit' => 'pieces', 'reorder_level' => 0]);
 http($port, 'POST', '/sales.php', $jx, ['csrf_token' => $tx, 'action' => 'void', 'sale_id' => $saleTen]);
-http($port, 'POST', '/products.php', $jx, ['csrf_token' => $tx, 'action' => 'delete', 'id' => $pTen]);
+http($port, 'POST', '/products/' . $pTen . '/delete', $jx, ['csrf_token' => $tx]);
 tcase('TEN-02', 'posting another business ids changes nothing', $price($pTen) === 10000 && Database::fetchValue('SELECT name FROM products WHERE id=?', [$pTen]) === 'Isolation Probe' && $status($saleTen) === 'completed' && !$deleted($pTen), 'price ' . $price($pTen) . ', status ' . $status($saleTen));
 
 echo "\n=== ACC: forms without a token ===\n";

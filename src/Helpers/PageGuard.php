@@ -5,8 +5,6 @@ final class PageGuard
     // page => GET abilities (any one), GET ?action= overrides, POST action => abilities ('*' for the rest).
     public const MAP = [
         'index.php'             => ['get' => []],
-        'products.php'          => ['get' => ['products.view'], 'post' => ['*' => ['products.manage']]],
-        'categories.php'        => ['get' => ['products.view'], 'post' => ['*' => ['products.manage']]],
         'product_units.php'     => ['get' => ['products.manage'], 'post' => ['*' => ['products.manage']]],
         'inventory.php'         => ['get' => ['stock.view'], 'post' => ['*' => ['stock.adjust']]],
         'movements.php'         => ['get' => ['stock.view']],

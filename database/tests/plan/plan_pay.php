@@ -41,6 +41,6 @@ $j = newJar(); loginAs($port, 'pp_expired', $j);
 $r = http($port, 'GET', '/index.php', $j);
 tcase('PLN-01', 'after the trial the app sends the owner to the payment page', in_array($r['status'], [301, 302, 303], true) && str_contains($r['location'], 'upgrade.php'), 'status ' . $r['status'] . ' to ' . $r['location']);
 $r = http($port, 'GET', '/export.php', $j);
-$r2 = http($port, 'GET', '/products.php', $j);
+$r2 = http($port, 'GET', '/products', $j);
 tcase('PLN-06', 'after expiry the owner can still read or export their own records', $r['status'] === 200 || $r2['status'] === 200, 'export ' . $r['status'] . ' ' . $r['location'] . '; products ' . $r2['status'] . ' ' . $r2['location'], 'RV-19');
 stopTestServer($proc);

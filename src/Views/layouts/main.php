@@ -75,8 +75,8 @@ $notifTones = [
         ['href'=>'index.php', 'icon'=>'home', 'label'=>'Dashboard'],
       ]],
       ['label' => 'Catalog', 'items' => [
-        ['href'=>'products.php',   'icon'=>'package', 'label'=>'Products'],
-        ['href'=>'categories.php', 'icon'=>'tag',     'label'=>'Categories'],
+        ['href'=>'products',   'icon'=>'package', 'label'=>'Products'],
+        ['href'=>'categories', 'icon'=>'tag',     'label'=>'Categories'],
       ]],
       ['label' => 'Stock', 'items' => [
         ['href'=>'inventory.php',    'icon'=>'layers',  'label'=>'Inventory'],

@@ -24,6 +24,19 @@ final class ImsApp extends App
         $r->post('/tax-classes/categories', [$tax, 'assign'])->ability('tax.manage')->feature('tax');
         $r->post('/tax-classes/{id}', [$tax, 'update'])->ability('tax.manage')->feature('tax');
         $r->post('/tax-classes/{id}/delete', [$tax, 'delete'])->ability('tax.manage')->feature('tax');
+        $prod = \Ims\Modules\Catalog\Http\ProductHandler::class;
+        $r->get('/products', [$prod, 'index'])->ability('products.view')->name('products');
+        $r->get('/products/new', [$prod, 'create'])->ability('products.manage');
+        $r->get('/products/export', [$prod, 'export'])->ability('products.view');
+        $r->get('/products/{id}/edit', [$prod, 'edit'])->ability('products.manage');
+        $r->post('/products', [$prod, 'store'])->ability('products.manage');
+        $r->post('/products/{id}', [$prod, 'update'])->ability('products.manage');
+        $r->post('/products/{id}/delete', [$prod, 'delete'])->ability('products.manage');
+        $cat = \Ims\Modules\Catalog\Http\CategoryHandler::class;
+        $r->get('/categories', [$cat, 'index'])->ability('products.view')->name('categories');
+        $r->post('/categories', [$cat, 'store'])->ability('products.manage');
+        $r->post('/categories/{id}', [$cat, 'update'])->ability('products.manage');
+        $r->post('/categories/{id}/delete', [$cat, 'delete'])->ability('products.manage');
     }
 
     public function basePath(): string { return rtrim((string)parse_url(BASE_URL, PHP_URL_PATH), '/'); }
