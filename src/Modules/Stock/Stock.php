@@ -10,10 +10,10 @@ use RuntimeException;
 final class Stock
 {
     public const TRANSIT = 0;
-    private const REFERENCE_TYPES = ['sale' => 'sale', 'void' => 'sale', 'purchase' => 'grn', 'return' => 'return', 'transfer' => 'transfer'];
+    private const REFERENCE_TYPES = ['sale' => 'sale', 'void' => 'sale', 'purchase' => 'grn', 'return' => 'return', 'transfer' => 'transfer', 'intake' => 'batch'];
 
     /** Apply a signed change; returns the new product total. Call inside a transaction. */
-    public static function post(int $tid, int $pid, float|int|string $delta, string $type, ?int $ref, string $notes, ?int $locationId = null): float
+    public static function post(int $tid, int $pid, float|int|string $delta, string $type, ?int $ref, string $notes, ?int $locationId = null, ?int $unitCost = null, ?int $grnLineId = null): float
     {
         $d = Qty::of($delta);
         $loc = self::location($locationId, $tid);
@@ -29,11 +29,12 @@ final class Stock
         }
         self::setTotal($pid, $tid, $new);
         self::record($tid, $pid, $loc['ledger'], $type, $d, $ref, $notes);
+        Costing::onMove($tid, $pid, $type, $d, $current, $unitCost, $grnLineId);
         return Qty::float($new);
     }
 
     /** Set a counted quantity; returns the change applied. Call inside a transaction. */
-    public static function count(int $tid, int $pid, float|int|string $target, string $type, ?int $ref, string $notes, ?int $locationId = null): float
+    public static function count(int $tid, int $pid, float|int|string $target, string $type, ?int $ref, string $notes, ?int $locationId = null, ?int $unitCost = null): float
     {
         $t = Qty::of($target);
         $loc = self::location($locationId, $tid);
@@ -48,6 +49,7 @@ final class Stock
         }
         self::setTotal($pid, $tid, $current + $d);
         if ($d !== 0) self::record($tid, $pid, $loc['ledger'], $type, $d, $ref, $notes);
+        Costing::onMove($tid, $pid, $type, $d, $current, $unitCost, null);
         return Qty::float($d);
     }
 

@@ -192,9 +192,8 @@ class SaleModel
         // counts stock held at other locations).
         $availLocId = $locOn ? ($locationId ?? LocationModel::mainId($tenantId)) : null;
 
-        // FR-PUR-05: Enterprise tenants cost sales from FIFO cost lots; SMB keeps the static
-        // product cost (INV-1 - nothing here changes for SMB).
-        $useFifo = class_exists('Tier') && Tier::feature('purchasing');
+        // The business's costing method; simple keeps the product cost.
+        $useFifo = \Ims\Modules\Stock\Costing::method($tenantId) !== 'simple';
         // FR-UOM-01: alternate units are honoured only when the feature is on; otherwise every
         // quantity is already a base quantity (factor 1).
         $uomEnabled = class_exists('Tier') && Tier::feature('uom');
@@ -339,12 +338,7 @@ class SaleModel
                 }
 
                 if ($useFifo) {
-                    // Consume FIFO cost lots for the actual COGS (falls back to the static
-                    // cost for any quantity that pre-dates purchasing). Rewrite the line.
-                    $lineCogs = CostLotModel::consumeFifo(
-                        $saleId, $saleItemId, (int)$item['product_id'],
-                        (float)$item['quantity'], (int)$item['unit_cost'], $tenantId
-                    );
+                    $lineCogs = \Ims\Modules\Stock\Costing::saleCost($tenantId, $saleId, $saleItemId, (int)$item['product_id'], (string)$item['quantity'], (int)$item['unit_cost']);
                     $unitCost = $item['quantity'] > 0 ? Money::perUnit($lineCogs, $item['quantity']) : 0;
                     Database::query(
                         'UPDATE sale_items SET unit_cost=?, line_cogs=?, line_gross_profit=? WHERE id=?',
@@ -356,7 +350,7 @@ class SaleModel
                 }
             }
 
-            // Final COGS: FIFO-derived for Enterprise, static for SMB (identical to $totalCogs).
+            // Final COGS from the costing method; simple equals $totalCogs.
             $finalCogs = $actualCogs;
             if ($useFifo && $finalCogs !== $totalCogs) {
                 Database::query(
@@ -443,8 +437,8 @@ class SaleModel
                     $sale['location_id'] ? (int)$sale['location_id'] : null
                 );
             }
-            // Return any FIFO cost lots the sale consumed (FR-PUR-05). No-op for SMB.
-            CostLotModel::restoreForSale($saleId, $tenantId);
+            // Lots or average cost come back as they left.
+            \Ims\Modules\Stock\Costing::restoreSale($tenantId, $saleId, $items);
             // Put the exact batches back too (FR-BATCH-02). No-op unless the sale drew batches.
             if (class_exists('BatchModel')) {
                 BatchModel::restoreForSale($saleId, $tenantId);

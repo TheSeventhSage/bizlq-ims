@@ -192,9 +192,9 @@ class BatchModel
         try {
             if ($tracked) {
                 $batchId = self::addBatch($productId, $code, $expiry, $qty, $unitCost, null, $tenantId);
-                $newQty  = InventoryModel::postMovement($productId, $qty, 'adjustment', $batchId, "Stock intake, batch {$code}", $tenantId);
+                $newQty  = InventoryModel::postMovement($productId, $qty, 'intake', $batchId, "Stock intake, batch {$code}", $tenantId, null, $unitCost > 0 ? $unitCost : null);
             } else {
-                $newQty  = InventoryModel::postMovement($productId, $qty, 'adjustment', null, 'Stock intake', $tenantId);
+                $newQty  = InventoryModel::postMovement($productId, $qty, 'intake', null, 'Stock intake', $tenantId, null, $unitCost > 0 ? $unitCost : null);
             }
             Database::commit();
             AuditModel::log('stock.intake', 'product', $productId, null, ['quantity' => $qty, 'batch' => $code ?: null, 'unit_cost' => $unitCost], $tenantId);

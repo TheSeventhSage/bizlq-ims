@@ -117,7 +117,6 @@ class ReturnModel
         $refundGross = $refundNet + $refundTax;
         $cogsBack    = array_sum(array_column($prepared, 'line_cogs'));
 
-        $useFifo = class_exists('Tier') && Tier::feature('purchasing');
 
         Database::beginTransaction();
         try {
@@ -144,14 +143,8 @@ class ReturnModel
                 InventoryModel::postMovement(
                     $p['product_id'], $p['quantity'], 'return', $returnId,
                     "Return #{$returnId} (Sale #{$saleId})", $tenantId,
-                    $sale['location_id'] ? (int)$sale['location_id'] : null
+                    $sale['location_id'] ? (int)$sale['location_id'] : null, (int)$p['unit_cost']
                 );
-
-                // Returned goods re-enter inventory as a cost lot at the cost they left at, so
-                // future FIFO consumption values them correctly. No-op for SMB.
-                if ($useFifo) {
-                    CostLotModel::addLot($p['product_id'], $p['unit_cost'], $p['quantity'], null, $tenantId);
-                }
 
                 // FR-BATCH-02: put the goods back into the very batches this line drew from, so a
                 // batch-tracked product keeps Σ(batch remaining) == on-hand and the returned stock

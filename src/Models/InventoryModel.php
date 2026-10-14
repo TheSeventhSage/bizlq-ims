@@ -133,16 +133,16 @@ class InventoryModel
     // Delegates to the Stock module, the single writer.
     public static function postMovement(int $productId, float $delta, string $type,
                                         ?int $referenceId, string $notes, ?int $tenantId = null,
-                                        ?int $locationId = null): float
+                                        ?int $locationId = null, ?int $unitCost = null, ?int $grnLineId = null): float
     {
-        return \Ims\Modules\Stock\Stock::post($tenantId ?? Tenant::id(), $productId, $delta, $type, $referenceId, $notes, $locationId);
+        return \Ims\Modules\Stock\Stock::post($tenantId ?? Tenant::id(), $productId, $delta, $type, $referenceId, $notes, $locationId, $unitCost, $grnLineId);
     }
 
     public static function postCount(int $productId, float $target, string $type,
                                      ?int $referenceId, string $notes, ?int $tenantId = null,
-                                     ?int $locationId = null): float
+                                     ?int $locationId = null, ?int $unitCost = null): float
     {
-        return \Ims\Modules\Stock\Stock::count($tenantId ?? Tenant::id(), $productId, $target, $type, $referenceId, $notes, $locationId);
+        return \Ims\Modules\Stock\Stock::count($tenantId ?? Tenant::id(), $productId, $target, $type, $referenceId, $notes, $locationId, $unitCost);
     }
 
     public static function lockProduct(int $productId, int $tenantId): float
@@ -232,7 +232,7 @@ class InventoryModel
     /** Movement categories for the Stock Changes page: every movement type belongs to exactly one. */
     public const CATEGORIES = [
         'sales'       => ['label' => 'Sales',          'hint' => 'Stock sold, and put back when a sale is voided', 'types' => ['sale', 'void']],
-        'received'    => ['label' => 'Stock received', 'hint' => 'Goods received from suppliers',                  'types' => ['purchase']],
+        'received'    => ['label' => 'Stock received', 'hint' => 'Goods received from suppliers or taken in',      'types' => ['purchase', 'intake']],
         'returns'     => ['label' => 'Returns',        'hint' => 'Goods customers brought back',                   'types' => ['return']],
         'adjustments' => ['label' => 'Adjustments',    'hint' => 'Damage, loss, found stock, corrections',         'types' => ['adjustment', 'reversal']],
         'counts'      => ['label' => 'Counts',         'hint' => 'Opening, closing and cycle counts',              'types' => ['cycle_count', 'opening_count', 'closing_adjustment', 'opening', 'closing']],
@@ -240,7 +240,7 @@ class InventoryModel
     ];
 
     private const TYPE_LABELS = [
-        'sale' => 'Sale', 'void' => 'Sale voided', 'purchase' => 'Goods received', 'return' => 'Customer return',
+        'sale' => 'Sale', 'void' => 'Sale voided', 'purchase' => 'Goods received', 'intake' => 'Stock intake', 'return' => 'Customer return',
         'adjustment' => 'Adjustment', 'reversal' => 'Reversal', 'cycle_count' => 'Cycle count', 'opening_count' => 'Opening count',
         'closing_adjustment' => 'Closing count', 'opening' => 'Opening (old)', 'closing' => 'Closing (old)', 'transfer' => 'Transfer',
     ];

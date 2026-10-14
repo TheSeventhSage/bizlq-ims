@@ -35,6 +35,7 @@ final class SettingsService
         }
         if ($errors) return [false, $errors];
         if (!$clean) return [true, []];
+        try {
         Database::transaction(function () use ($ctx, $clean, $ip) {
             // Re-read under the business lock, so audit "before" is true.
             Database::fetchValue('SELECT id FROM tenants WHERE id = ? FOR UPDATE', [$ctx->requireBusiness()]);
@@ -47,8 +48,15 @@ final class SettingsService
                     Database::query("UPDATE tenants SET `{$col}` = ? WHERE id = ?", [is_bool($v) ? (int)$v : $v, $ctx->requireBusiness()]);
                 }
                 Audit::record($ctx, 'setting.change', 'setting', null, ['key' => $key, 'value' => $current->get($key)], ['key' => $key, 'value' => $v], $ip);
+                if ($key === 'stock.costing') {
+                    $moved = \Ims\Modules\Stock\Costing::switchTo($ctx->requireBusiness(), (string)$current->get($key), (string)$v);
+                    Audit::record($ctx, 'costing.switch', 'setting', null, ['method' => $current->get($key)], ['method' => $v] + $moved, $ip);
+                }
             }
         }, retry: true);
+        } catch (\RuntimeException $e) {
+            return [false, ['stock.costing' => $e->getMessage()]];
+        }
         return [true, []];
     }
 }

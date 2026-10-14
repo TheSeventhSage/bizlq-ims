@@ -22,7 +22,9 @@ final class SettingsRegistry
             ->define('security.require_2fa', 'bool', false, 'Security', 'Require two-step sign-in for everyone',
                 'settings.manage', null, 'Every user must set up an authenticator app before using the system.')
             ->define('cash.variance_threshold', 'money', 0, 'Cash-up', 'Cash difference that needs approval',
-                'settings.manage', null, 'A counted drawer that differs from expected by more than this needs a manager to approve it. 0 means every difference needs approval.', 0, 100_000_000_00);
+                'settings.manage', null, 'A counted drawer that differs from expected by more than this needs a manager to approve it. 0 means every difference needs approval.', 0, 100_000_000_00)
+            ->define('stock.costing', 'enum', 'simple', 'Stock', 'Costing method',
+                'settings.manage', ['simple', 'fifo', 'average'], 'simple uses the cost price on each product; fifo costs the oldest stock first; average uses the weighted average. Change it only with no business day open.');
     }
 
     /** @return array<string,mixed> current value of each legacy column */

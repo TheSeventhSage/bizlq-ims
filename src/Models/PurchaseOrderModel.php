@@ -217,9 +217,8 @@ class PurchaseOrderModel
                 }
 
                 // Typed, append-only stock-in referencing this GRN (FR-PUR-03 / FR-RECON-08).
-                InventoryModel::postMovement((int)$line['product_id'], $baseQty, 'purchase', $grnId, "GRN #{$grnId} (PO #{$poId})", $tenantId);
-                // FIFO cost lot for accurate COGS (FR-PUR-04), valued per base unit.
-                CostLotModel::addLot((int)$line['product_id'], $baseCost, $baseQty, $grnLineId, $tenantId);
+                // The receipt carries its cost; Costing opens the lot.
+                InventoryModel::postMovement((int)$line['product_id'], $baseQty, 'purchase', $grnId, "GRN #{$grnId} (PO #{$poId})", $tenantId, null, $baseCost, $grnLineId);
                 // Advance the line (in ordered units).
                 Database::query('UPDATE po_lines SET quantity_received = quantity_received + ? WHERE id = ? AND tenant_id = ?', [$qty, $lineId, $tenantId]);
             }
