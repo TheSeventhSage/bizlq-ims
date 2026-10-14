@@ -8,30 +8,27 @@ $gate = isset($_GET['gate']);
 // ─── DATA ENTRY (POST) ─────────────────────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     CSRF::require();
-    // Closing can target today OR a past day left open (FR-RECON-06 remediation) -
-    // the form's hidden record_date carries whichever date the gated view was opened for.
     $date = Sanitize::date($_POST['record_date'] ?? '') ?? date('Y-m-d');
-    if (!BusinessDayModel::isOpenOn($date)) {
-        Flash::error('That business day is not open, so it cannot be closed.');
-        redirect('closing_stock.php');
+    if (($_POST['action'] ?? '') === 'reopen') {
+        try { Ims\Modules\Day\Day::reopen(Tenant::id(), $date); AuditModel::log('day.reopen', 'business_day', null, ['status' => 'closed'], ['date' => $date, 'status' => 'open']); Flash::success('The day is open again. This was recorded.'); redirect('index.php'); }
+        catch (RuntimeException $e) { Flash::error($e->getMessage()); redirect('index.php'); }
     }
-    $entries = [];
+    $counts = []; $notes = [];
     foreach ($_POST['physical_qty'] ?? [] as $pid => $qty) {
-        $pid       = (int)$pid;
-        $entries[] = [
-            'product_id'        => $pid,
-            'physical_quantity' => Sanitize::decimal($qty),
-            'expected_quantity' => Sanitize::decimal($_POST['expected_qty'][$pid] ?? 0),
-            'notes'             => Sanitize::string($_POST['notes'][$pid] ?? ''),
-            'reason'            => Sanitize::string($_POST['reason'][$pid] ?? '', 100),
-            'custom_note'       => Sanitize::string($_POST['custom_note'][$pid] ?? ''),
-        ];
+        $pid = (int)$pid;
+        $counts[$pid] = is_string($qty) ? $qty : '';
+        $reason = Sanitize::string($_POST['reason'][$pid] ?? '', 100);
+        $note = Sanitize::string($_POST['notes'][$pid] ?? '');
+        $notes[$pid] = trim(($reason !== '' && $counts[$pid] !== '' ? "[{$reason}] " : '') . $note);
     }
     try {
-        ClosingStockModel::saveBulk($date, $entries);
-        BusinessDayModel::closeDay($date);
-        Flash::success('Business day closed successfully.');
+        $r = Ims\Modules\Day\Day::close(Tenant::id(), $date, $counts, $notes);
+        AuditModel::log('day.close', 'business_day', null, null, ['date' => $date] + $r);
+        Flash::success('Business day closed. ' . $r['counted'] . ' counted, ' . $r['not_counted'] . ' not counted.');
         redirect('index.php');
+    } catch (RuntimeException $e) {
+        Flash::error($e->getMessage());
+        redirect('closing_stock.php?gate=1&date=' . $date);
     } catch (Exception $e) {
         Logger::error('Close day failed: ' . $e->getMessage());
         Flash::error('Failed to close the business day.');
@@ -127,6 +124,18 @@ if (!$gate) {
 $date = Sanitize::date($_GET['date'] ?? date('Y-m-d')) ?? date('Y-m-d');
 if ($date > date('Y-m-d')) $date = date('Y-m-d');
 if (!BusinessDayModel::isOpenOn($date)) {
+    if (BusinessDayModel::isClosedOn($date) && Permission::can('day.reopen')) {
+        ob_start(); ?>
+<div class="bg-white rounded-xl border border-slate-100 shadow-sm p-6 max-w-lg">
+  <p class="text-sm text-slate-700">The day for <strong><?= e(date('D, d M Y', strtotime($date))) ?></strong> is closed.</p>
+  <form method="POST" class="mt-4" data-confirm="Reopen this day? This is recorded, and only allowed while no later day exists.">
+    <?= CSRF::field() ?><input type="hidden" name="action" value="reopen"><input type="hidden" name="record_date" value="<?= e($date) ?>">
+    <button type="submit" class="px-4 py-2 bg-amber-600 text-white rounded-lg text-sm font-semibold">Reopen the day</button>
+  </form>
+</div>
+<?php   renderView('', ['pageTitle' => 'Closing Stock', 'content' => ob_get_clean()]);
+        exit;
+    }
     Flash::error('No open business day for that date to close. Open the day from the dashboard first.');
     redirect('index.php');
 }
@@ -154,7 +163,7 @@ ob_start(); ?>
             <th class="text-right px-4 py-3 font-medium text-slate-600">Opening</th>
             <th class="text-right px-4 py-3 font-medium text-slate-600">Sold</th>
             <th class="text-right px-4 py-3 font-medium text-slate-600">Expected</th>
-            <th class="text-right px-4 py-3 font-medium text-slate-600">Physical Count *</th>
+            <th class="text-right px-4 py-3 font-medium text-slate-600">Physical count (optional)</th>
             <th class="text-right px-4 py-3 font-medium text-slate-600">Variance</th>
             <th class="text-left px-4 py-3 font-medium text-slate-600">Notes</th>
           </tr>
@@ -162,7 +171,7 @@ ob_start(); ?>
         <tbody class="divide-y divide-slate-100" id="closing-tbody">
           <?php foreach ($products as $p):
             $variance = $p['variance'] ?? ($p['physical_quantity'] !== null ? $p['physical_quantity'] - $p['expected_qty'] : null);
-            $prefill  = fmt_qty($p['physical_quantity'] ?? $p['expected_qty'], false);
+            $prefill  = $p['physical_quantity'] !== null ? fmt_qty($p['physical_quantity'], false) : '';
           ?>
           <tr data-pid="<?= $p['product_id'] ?>" data-expected="<?= $p['expected_qty'] ?>">
             <td class="px-4 py-3 font-medium text-slate-900"><?= e($p['name']) ?> <span class="text-slate-400 text-xs"><?= e($p['unit']) ?></span></td>
@@ -171,7 +180,7 @@ ob_start(); ?>
             <td class="px-4 py-3 text-right font-mono font-medium"><?= fmt_qty($p['expected_qty']) ?></td>
             <td class="px-4 py-3 text-right">
               <input type="hidden" name="expected_qty[<?= $p['product_id'] ?>]" value="<?= $p['expected_qty'] ?>">
-              <input type="number" name="physical_qty[<?= $p['product_id'] ?>]" step="0.01" min="0" required
+              <input type="number" name="physical_qty[<?= $p['product_id'] ?>]" step="0.0001" min="0" placeholder="Not counted"
                      value="<?= $prefill ?>"
                      class="variance-input w-28 px-2 py-1 border border-slate-300 rounded text-sm text-right"
                      data-expected="<?= $p['expected_qty'] ?>">

@@ -112,9 +112,11 @@ echo "\n=== DAY: business day rules ===\n";
 $T3 = planTenant('day', 'smb'); $u3 = planUser($T3, 'pm_day'); asTenant($T3, $u3);
 Database::query("INSERT INTO business_days (tenant_id, `date`, `status`, opened_at) VALUES (?, ?, 'open', ?)", [$T3, date('Y-m-d', strtotime('-1 day')), date('Y-m-d 18:00:00', strtotime('-1 day'))]);
 tcase('DAY-05', 'a day opened at 18:00 yesterday still allows sales after midnight', ReconPolicy::salesAllowed($T3), 'sales allowed: ' . var_export(ReconPolicy::salesAllowed($T3), true), 'RV-11');
+// A business with one day: open, close, then try to open it again.
+$T6 = planTenant('day6', 'smb'); $u6 = planUser($T6, 'pm_day6'); asTenant($T6, $u6);
 BusinessDayModel::openDay(); BusinessDayModel::closeDay();
-$closed = BusinessDayModel::isClosed($T3);
-BusinessDayModel::openDay();
-$reopened = BusinessDayModel::isOpen($T3);
-$audited = (int)Database::fetchValue("SELECT COUNT(*) FROM tenant_audit_log WHERE tenant_id = ? AND action LIKE 'day.%'", [$T3]);
+$closed = BusinessDayModel::isClosedOn(date('Y-m-d'), $T6);
+try { BusinessDayModel::openDay(); } catch (RuntimeException) {}
+$reopened = BusinessDayModel::isOpenOn(date('Y-m-d'), $T6);
+$audited = (int)Database::fetchValue("SELECT COUNT(*) FROM tenant_audit_log WHERE tenant_id = ? AND action LIKE 'day.%'", [$T6]);
 tcase('DAY-06', 'reopening a closed day is controlled and recorded', $closed && (!$reopened || $audited > 0), 'closed=' . var_export($closed, true) . ', reopened=' . var_export($reopened, true) . ', day audit entries=' . $audited, 'RV-25');

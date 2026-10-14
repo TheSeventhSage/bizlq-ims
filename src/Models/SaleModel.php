@@ -139,11 +139,12 @@ class SaleModel
     {
         $tenantId = Tenant::id();
 
-        // FR-RECON-04: sales post only to the current (open) business day. Backdating
-        // would bypass an already-finalized day's reconciliation.
-        if ($date !== date('Y-m-d')) {
+        // Sales post to the open business day, even past midnight (RV-11).
+        $bizDate = \Ims\Modules\Day\Day::businessDate($tenantId, date('Y-m-d'));
+        if ($date !== date('Y-m-d') && $date !== $bizDate) {
             return ['success' => false, 'error' => 'Sales can only be recorded for the current business day.'];
         }
+        $date = $bizDate;
 
         // FR-CUST-02/03: an Enterprise sale MAY be attributed to a customer, and MAY be a
         // credit sale (which raises a receivable). Resolved only when the feature is on; for
@@ -200,6 +201,8 @@ class SaleModel
 
         Database::beginTransaction();
         try {
+            // A shared day lock, so a close cannot slip in (F-059).
+            $date = \Ims\Modules\Day\Day::forPosting($tenantId, $date);
             $totalRevenue   = 0;
             $totalCogs      = 0;
             $totalDiscount  = 0;
@@ -409,7 +412,7 @@ class SaleModel
         $sale = self::find($saleId, $tenantId);
         if (!$sale) return ['success' => false, 'error' => 'Sale not found.'];
         if ($sale['status'] === 'cancelled') return ['success' => false, 'error' => 'Sale already cancelled.'];
-        if ($sale['sale_date'] !== date('Y-m-d')) {
+        if ($sale['sale_date'] !== \Ims\Modules\Day\Day::businessDate($tenantId, date('Y-m-d'))) {
             return ['success' => false, 'error' => 'Sales can only be voided on the same day.'];
         }
         // FR-RECON-03/11: once the period is reconciled, adding a sale's stock back would

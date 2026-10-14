@@ -13,7 +13,7 @@ final class PageGuard
         'batches.php'           => ['get' => ['stock.view'], 'post' => ['*' => ['stock.receive']]],
         'transfers.php'         => ['get' => ['transfers.manage'], 'post' => ['*' => ['transfers.manage']]],
         'opening_stock.php'     => ['get' => ['day.open', 'day.close'], 'post' => ['*' => ['day.open']]],
-        'closing_stock.php'     => ['get' => ['day.open', 'day.close'], 'post' => ['*' => ['day.close']]],
+        'closing_stock.php'     => ['get' => ['day.open', 'day.close', 'day.reopen'], 'post' => ['reopen' => ['day.reopen'], '*' => ['day.close']]],
         'sales.php'             => ['get' => ['sales.record', 'sales.view_all'], 'get_action' => ['new' => ['sales.record']],
                                     'post' => ['create_sale' => ['sales.record'], 'save_note' => ['sales.record'], 'void' => ['sales.void'], '*' => ['sales.record']]],
         'returns.php'           => ['get' => ['returns.create', 'sales.view_all'], 'get_action' => ['new' => ['returns.create']], 'post' => ['*' => ['returns.create']]],

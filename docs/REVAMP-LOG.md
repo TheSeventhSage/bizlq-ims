@@ -434,3 +434,47 @@ Reports: [waveB-logic.md](reviews/waveB-logic.md) and [waveB-tests.md](reviews/w
 **Withdrawn claims:** F-049 is closed in the calculator only; live sales still use the old split until Wave D. F-058 is now closed by the locks and keys above.
 
 **Kept for their waves:** the location page's stock-by-location table and stock value come back with the Stock pages (Wave C); category sorting and pagination; the kernel database gate failed once in 6 runs under load (logged as flaky, like the lookup timing check).
+
+## Wave C (branch `revamp/wave-c`)
+
+### Stock
+
+- **Single writer.** `Ims\Modules\Stock\Stock` is the only code that writes `inventory`, `stock_by_location` and `stock_movements`; the architecture gate fails on any other writer. `InventoryModel` and `TransferModel` delegate to it.
+- **Quantities keep four decimals (RV-03).** Migration 041 widens the 20 quantity columns to DECIMAL(14,4), keeping each column's nullability and default. Stock arithmetic runs on integers of ten-thousandths (`Qty`). Input, rounding and displays (`fmt_qty`) follow. The golden stock figures changed only in scale ("18.00" to "18.0000").
+- **Every movement names its location (S14).** Main movements store Main's id; transit stays 0. Migration 042 backfills old rows.
+- **Main is derived and never stored (F-054).** The upgrade wizard no longer writes a full-quantity Main row, and 042 removes existing ones.
+- **The instant transfer checks stock under the product lock (F-053),** and transfers take shared locks on both locations.
+- **Costing (RV-17, F-055).** `Costing` supports simple (the product cost price), FIFO and weighted average, chosen with the `stock.costing` setting:
+  - every stock-in is costed: receipts, intake (now its own movement type), found stock, count gains and restocked returns;
+  - losses consume the oldest lots, so lots always equal stock;
+  - the average is kept to four decimals of a kobo, and zero or negative stock takes the incoming cost;
+  - a void puts stock back at the cost it left at;
+  - switching needs no open day; it closes every lot (audited) and opens one per product at the old method's cost;
+  - an unset setting keeps FIFO for Enterprise and simple for others, so no figure changes (045).
+
+### Finance core
+
+- **`Ledger::post`** is the only writer of `financial_ledger`, and every row names its location (Main by default). Migration 046 backfills old rows.
+- **Document numbers (F-052).** `Sequences::next` uses `INSERT … ON DUPLICATE KEY UPDATE next = LAST_INSERT_ID(next + 1)` inside the posting transaction, so a rollback returns the number. Invoices, credit notes and the new per-business receipt numbers (`RCP`, taken last) use it; 046 seeds each sequence from the highest number. Three processes taking 153 numbers with rollbacks gave no duplicate and no gap.
+
+### Day
+
+- **A day trades past midnight until closed (RV-11).** The business date is the open day's date.
+- **The day lock (F-059).** Sales and returns take a shared lock on the open day row inside their transaction; close takes an exclusive one. `SaleModel::create` now refuses a sale with no open day itself; before, only the page checked. Plan case RACE-02 passes.
+- **Expected stock is read under the locks at save time (RV-02).** The form's expected figure is no longer trusted.
+- **Counts are optional (RV-23).** The opening and closing forms start blank; a blank product is recorded as "not counted" with no figure and no variance (047).
+- **Reopen (RV-25).** Opening never revives a closed day. `day.reopen` reopens one only while no later day exists, and it is audited. The closing page shows the Reopen button to those who hold the ability.
+- **Day mode** is a setting (daily or continuous, continuous on Enterprise only), written to the old `operating_mode` column during the bridge.
+
+### Evidence
+
+- Gates: costing 23/23, finance 11/11, day 18/18. Each fails when its key rule is removed (the costing gate on two mutations, the day gate when the service-side lock is removed).
+- `run_all --plan`: 1,761 of 1,761; the dev database is untouched.
+- Plan cases: 37 pass and 24 fail, up from 33 and 28. Newly passing: RACE-02, RACE-05, DAY-04 and DAY-06. DAY-06 was rewritten: it assumed the calendar-day model and counted opening the next day as a reopen.
+
+### Deviations from the plan, with reason
+
+- **The Stock pages stay old pages behind the guard:** inventory, stock changes, transfers, cycle count, intake, batches, and units and barcodes. Wave C moved all stock and money logic into the modules, which is what the later waves build on. The seven pages already call the new services. They become routed pages in Phase 5, with the remaining strangler work, so Waves D to F are not held up by UI work.
+- **Expenses carry no location yet;** they use Main until the Expenses module (Wave D) adds the drawer and location choice.
+
+**Review agents:** _(running)_

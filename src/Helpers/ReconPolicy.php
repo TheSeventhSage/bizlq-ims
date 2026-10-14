@@ -80,8 +80,8 @@ class ReconPolicy
             $lock = self::periodLockDate($tenantId);
             return $lock !== null && $date <= $lock;
         }
-        // Daily: the original guard - only relevant for today's (open) day being closed.
-        return BusinessDayModel::isClosed($tenantId);
+        // Daily: the day of that date is closed.
+        return BusinessDayModel::isClosedOn($date, $tenantId);
     }
 
     /** A human reason when isLocked() is true, tailored to the mode. */

@@ -52,7 +52,7 @@ class ReturnModel
                                   string $reason = '', ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
-        $today = date('Y-m-d');
+        $today = \Ims\Modules\Day\Day::businessDate($tenantId, date('Y-m-d'));
 
         $sale = SaleModel::find($saleId, $tenantId);
         if (!$sale) return ['success' => false, 'error' => 'Sale not found.'];
@@ -120,6 +120,7 @@ class ReturnModel
 
         Database::beginTransaction();
         try {
+            $today = \Ims\Modules\Day\Day::forPosting($tenantId, $today);
             Database::query(
                 'INSERT INTO `returns` (tenant_id, sale_id, customer_id, return_date, refund_method,
                                         refund_net, refund_tax, refund_gross, cogs_restored, reason, created_by)

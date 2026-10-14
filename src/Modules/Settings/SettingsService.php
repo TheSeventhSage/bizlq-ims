@@ -31,6 +31,7 @@ final class SettingsService
             [$ok, $v] = $schema->validate($key, $value);
             if (!$ok && $def['type'] === 'money') $v = preg_replace_callback('/-?\d+/', fn($m) => '₦' . number_format((int)$m[0] / 100, 2), $v);
             if (!$ok) { $errors[$key] = $def['label'] . ' ' . $v . '.'; continue; }
+            if ($key === 'day.mode' && $v === 'continuous' && !$ctx->feature('locations')) { $errors[$key] = 'Continuous mode is an Enterprise feature.'; continue; }
             if ($v !== $current->get($key)) $clean[$key] = $v;
         }
         if ($errors) return [false, $errors];

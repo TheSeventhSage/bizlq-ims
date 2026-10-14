@@ -8,24 +8,22 @@ $gate = isset($_GET['gate']);
 // ─── DATA ENTRY (POST) ─────────────────────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     CSRF::require();
-    $date    = date('Y-m-d'); // opening a new day always targets today
-    $entries = [];
+    $date   = date('Y-m-d');
+    $counts = [];
+    $notes  = [];
     foreach ($_POST['qty'] ?? [] as $pid => $qty) {
-        $pid       = (int)$pid;
-        $entries[] = [
-            'product_id'    => $pid,
-            'quantity'      => Sanitize::decimal($qty),
-            'notes'         => Sanitize::string($_POST['notes'][$pid] ?? ''),
-            'suggested_qty' => Sanitize::decimal($_POST['suggested'][$pid] ?? 0),
-            'reason'        => Sanitize::string($_POST['reason'][$pid] ?? '', 100),
-            'custom_note'   => Sanitize::string($_POST['custom_note'][$pid] ?? ''),
-        ];
+        $counts[(int)$pid] = is_string($qty) ? $qty : '';
+        $reason = Sanitize::string($_POST['reason'][$pid] ?? '', 100);
+        $notes[(int)$pid] = trim(($reason !== '' ? "[{$reason}] " : '') . Sanitize::string($_POST['custom_note'][$pid] ?? ''));
     }
     try {
-        OpeningStockModel::saveBulk($date, $entries);
-        BusinessDayModel::openDay();
+        Ims\Modules\Day\Day::open(Tenant::id(), $date, $counts, $notes);
+        AuditModel::log('day.open', 'business_day', null, null, ['date' => $date]);
         Flash::success('Business day opened successfully.');
         redirect('index.php');
+    } catch (RuntimeException $e) {
+        Flash::error($e->getMessage());
+        redirect('opening_stock.php?gate=1');
     } catch (Exception $e) {
         Logger::error('Open day failed: ' . $e->getMessage());
         Flash::error('Failed to open the business day.');
@@ -129,8 +127,8 @@ ob_start(); ?>
             <td class="px-4 py-3 text-right font-mono"><?= fmt_qty($p['current_quantity']) ?></td>
             <td class="px-4 py-3 text-right">
               <input type="hidden" name="suggested[<?= $p['product_id'] ?>]" value="<?= $prefill ?>">
-              <input type="number" name="qty[<?= $p['product_id'] ?>]" step="0.01" min="0" required
-                     value="<?= $prefill ?>" data-original="<?= $prefill ?>"
+              <input type="number" name="qty[<?= $p['product_id'] ?>]" step="0.0001" min="0" placeholder="Not counted (<?= e($prefill) ?>)"
+                     value="" data-original="<?= $prefill ?>"
                      class="opening-qty w-28 px-2 py-1 border border-slate-300 rounded text-sm text-right">
             </td>
             <td class="px-4 py-3">

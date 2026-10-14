@@ -167,7 +167,7 @@ OpeningStockModel::saveBulk($TODAY, [[
     'product_id' => $pG, 'quantity' => 50, 'suggested_qty' => 0,
     'reason' => 'Counting Error', 'custom_note' => 'initial', 'notes' => '',
 ]]);
-BusinessDayModel::openDay(); // reopen (day was closed in E) so this scenario is realistic
+\Ims\Modules\Day\Day::reopen($TENANT, $TODAY); // the recorded reopen path (RV-25)
 CycleCountModel::record([['product_id' => $pG, 'counted' => 47, 'note' => 'found 3 damaged']], $TENANT);
 $ccMove = (float)Database::fetchValue("SELECT COALESCE(SUM(quantity),0) FROM stock_movements WHERE product_id=? AND tenant_id=? AND movement_type='cycle_count'", [$pG, $TENANT]);
 check('cycle count on-hand corrected to 47', abs(onHand($TENANT, $pG) - 47) < 0.001, 'on-hand=' . onHand($TENANT, $pG));
