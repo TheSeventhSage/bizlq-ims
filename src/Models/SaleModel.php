@@ -425,6 +425,12 @@ class SaleModel
 
         Database::beginTransaction();
         try {
+            // Locked; a sale with any return is never voided (F-050).
+            Database::fetchValue('SELECT id FROM sales WHERE id = ? AND tenant_id = ? FOR UPDATE', [$saleId, $tenantId]);
+            if (\Ims\Modules\Returns\Returns::hasReturns($tenantId, $saleId)) {
+                Database::rollback();
+                return ['success' => false, 'error' => 'This sale has a return, so it cannot be voided. Return the rest instead.'];
+            }
             $items = self::items($saleId, $tenantId);
             foreach ($items as $item) {
                 // Restore inventory via the append-only primitive (FR-RECON-08).

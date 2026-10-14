@@ -115,7 +115,7 @@ $notifTones = [
     // carries its own permission, so a Cashier can process returns without seeing the VAT report.
     if (class_exists('Tier') && Auth::check() && (Tier::feature('returns') || Tier::feature('tax'))) {
         $taxItems = [];
-        if (Tier::feature('returns') && Permission::can('sales.void'))      $taxItems[] = ['href'=>'returns.php',     'icon'=>'refresh', 'label'=>'Returns'];
+        if (Tier::feature('returns') && Permission::can('returns.create')) $taxItems[] = ['href'=>'returns.php',     'icon'=>'refresh', 'label'=>'Returns'];
         if (Tier::feature('tax') && Permission::can('tax.manage'))          $taxItems[] = ['href'=>'tax-classes', 'icon'=>'percent', 'label'=>'Tax Classes'];
         if (Tier::feature('tax') && Permission::can('financials.view'))     $taxItems[] = ['href'=>'vat_report.php',  'icon'=>'receipt', 'label'=>'VAT Report'];
         if ($taxItems) $navSections[] = ['label' => 'Returns & Tax', 'items' => $taxItems];
@@ -173,6 +173,7 @@ $notifTones = [
             ['href'=>'roles.php', 'icon'=>'shield', 'label'=>'Roles'],
         ]];
     }
+    if (class_exists('Tier') && Auth::check() && !Tier::feature('returns')) $navSections[] = ['label' => 'Refunds', 'items' => [['href'=>'returns.php', 'icon'=>'refresh', 'label'=>'Refunds']]];
     $navSections[] = ['label' => 'Business', 'items' => [['href'=>'settings', 'icon'=>'shield', 'label'=>'Settings']]];
     if (Plan::isPro()) {
         $navSections[] = ['label' => 'Pro Analytics', 'pro' => true, 'items' => [

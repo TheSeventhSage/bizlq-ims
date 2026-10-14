@@ -66,118 +66,16 @@ class ReturnModel
             return ['success' => false, 'error' => 'Open the business day before recording a return.'];
         }
 
-        $refundMethod = $refundMethod === 'credit_note' ? 'credit_note' : 'cash';
-        $customerId   = $sale['customer_id'] ? (int)$sale['customer_id'] : null;
-        if ($refundMethod === 'credit_note' && !$customerId) {
-            return ['success' => false, 'error' => 'A credit note needs a customer - this was an anonymous sale. Refund cash instead.'];
-        }
-
-        // Resolve and validate every requested line before touching anything.
-        $prepared = [];
-        foreach ($lines as $req) {
-            $qty = round((float)($req['quantity'] ?? 0), 4);
-            if ($qty <= 0) continue;
-            $si = Database::fetchOne(
-                'SELECT * FROM sale_items WHERE id = ? AND sale_id = ? AND tenant_id = ?',
-                [(int)($req['sale_item_id'] ?? 0), $saleId, $tenantId]
-            );
-            if (!$si) return ['success' => false, 'error' => 'A line does not belong to this sale.'];
-
-            $already    = self::returnedQty((int)$si['id'], $tenantId);
-            $returnable = round((float)$si['quantity'] - $already, 4);
-            if ($qty - $returnable > self::EPS) {
-                return ['success' => false, 'error' => "Cannot return {$qty} - only {$returnable} of that line remains returnable."];
-            }
-
-            // Refund the NET price actually charged (pro-rata of any discount), plus its tax. Both the
-            // refund and the cost restored are the returned share of the ORIGINAL line, so returning
-            // the whole line reverses its revenue and cost to the kobo.
-            $lineNet  = Money::ratio((int)$si['line_revenue'], $qty, (float)$si['quantity']);
-            $taxRate  = (float)$si['tax_rate'];
-            $lineTax  = Money::pct($lineNet, $taxRate);
-            $unitCost = (int)$si['unit_cost'];     // post-FIFO actual cost of the original line
-            $lineCogs = Money::ratio((int)$si['line_cogs'], $qty, (float)$si['quantity']);
-
-            $prepared[] = [
-                'sale_item_id' => (int)$si['id'],
-                'product_id'   => (int)$si['product_id'],
-                'quantity'     => $qty,
-                'unit_price'   => (int)$si['unit_price'],
-                'unit_cost'    => $unitCost,
-                'line_net'     => $lineNet,
-                'tax_rate'     => $taxRate,
-                'tax_amount'   => $lineTax,
-                'line_cogs'    => $lineCogs,
-            ];
-        }
-        if (!$prepared) return ['success' => false, 'error' => 'Select at least one line (with a quantity) to return.'];
-
-        $refundNet   = array_sum(array_column($prepared, 'line_net'));
-        $refundTax   = array_sum(array_column($prepared, 'tax_amount'));
-        $refundGross = $refundNet + $refundTax;
-        $cogsBack    = array_sum(array_column($prepared, 'line_cogs'));
-
-
-        Database::beginTransaction();
         try {
-            $today = \Ims\Modules\Day\Day::forPosting($tenantId, $today);
-            Database::query(
-                'INSERT INTO `returns` (tenant_id, sale_id, customer_id, return_date, refund_method,
-                                        refund_net, refund_tax, refund_gross, cogs_restored, reason, created_by)
-                 VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-                [$tenantId, $saleId, $customerId, $today, $refundMethod,
-                 $refundNet, $refundTax, $refundGross, $cogsBack, $reason ?: null, $_SESSION['user_id'] ?? null]
-            );
-            $returnId = (int)Database::lastInsertId();
-
-            foreach ($prepared as $p) {
-                Database::query(
-                    'INSERT INTO return_lines (tenant_id, return_id, sale_item_id, product_id, quantity,
-                                               unit_price, unit_cost, line_net, tax_rate, tax_amount, line_cogs)
-                     VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-                    [$tenantId, $returnId, $p['sale_item_id'], $p['product_id'], $p['quantity'],
-                     $p['unit_price'], $p['unit_cost'], $p['line_net'], $p['tax_rate'], $p['tax_amount'], $p['line_cogs']]
-                );
-
-                // FR-RET-02: restock via the append-only primitive, typed `return`, dated today.
-                // Restocked where the goods were sold from (NULL = Main / no locations).
-                InventoryModel::postMovement(
-                    $p['product_id'], $p['quantity'], 'return', $returnId,
-                    "Return #{$returnId} (Sale #{$saleId})", $tenantId,
-                    $sale['location_id'] ? (int)$sale['location_id'] : null, (int)$p['unit_cost']
-                );
-
-                // FR-BATCH-02: put the goods back into the very batches this line drew from, so a
-                // batch-tracked product keeps Σ(batch remaining) == on-hand and the returned stock
-                // carries its original expiry. Inert for untracked products and for SMB.
-                if (class_exists('BatchModel') && BatchModel::isTracked($p['product_id'], $tenantId)) {
-                    BatchModel::restoreForSaleItem($p['sale_item_id'], $p['quantity'], $tenantId);
-                }
-            }
-
-            // FR-RET-02: reverse revenue and COGS with contra entries dated TODAY, referencing the
-            // return. Never edits or deletes the original sale's rows - the ledger stays append-only
-            // and the original (possibly closed) day's totals are untouched (FR-RET-04).
-            $retLoc = $sale['location_id'] ? (int)$sale['location_id'] : null;
-            \Ims\Modules\Finance\Ledger::post($tenantId, 'revenue', -$refundNet, 'return', $returnId, $today, "Return #{$returnId} of Sale #{$saleId}", $retLoc);
-            \Ims\Modules\Finance\Ledger::post($tenantId, 'cogs', -$cogsBack, 'return', $returnId, $today, "Return #{$returnId} of Sale #{$saleId}", $retLoc);
-
-            // FR-RET-03: a credit note offsets the customer's balance (settled against their open
-            // invoices oldest-first; any remainder stays as standing credit). A cash refund needs
-            // no AR entry - money simply went back over the counter.
-            $creditNoteId = null;
-            if ($refundMethod === 'credit_note') {
-                $creditNoteId = CreditNoteModel::issueInTransaction($customerId, $refundGross, $returnId, $today, $tenantId);
-            }
-
-            Database::commit();
-            AuditModel::log('return.create', 'return', $returnId, null, ['sale_id' => $saleId, 'refund_gross' => $refundGross, 'method' => $refundMethod, 'reason' => $reason], $tenantId);
-            return ['success' => true, 'return_id' => $returnId, 'credit_note_id' => $creditNoteId];
-        } catch (Throwable $e) {
-            Database::rollback();
-            Logger::error('Return failed: ' . $e->getMessage());
+            $r = \Ims\Modules\Returns\Returns::record($tenantId, $saleId, $lines, $refundMethod, $reason, $today, !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : null);
+        } catch (RuntimeException $e) {
             return ['success' => false, 'error' => $e->getMessage()];
+        } catch (Throwable $e) {
+            Logger::error('Return failed: ' . $e->getMessage());
+            return ['success' => false, 'error' => 'The return could not be recorded.'];
         }
+        AuditModel::log('return.create', 'return', $r['return_id'], null, ['sale_id' => $saleId, 'refund_gross' => $r['refund_gross'], 'method' => $refundMethod, 'reason' => $reason], $tenantId);
+        return ['success' => true, 'return_id' => $r['return_id'], 'credit_note_id' => $r['credit_note_id']];
     }
 
     public static function find(int $id, ?int $tenantId = null): ?array

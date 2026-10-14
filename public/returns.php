@@ -1,9 +1,10 @@
 <?php
-/** Returns & refunds (FR-RET). Enterprise; requires 'sales.void' (reversing a sale). */
+// Returns and refunds; small shops when later-day refunds are on.
 require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
-if (!Tier::isEnterprise()) { Flash::error('Returns are an Enterprise feature.'); redirect('index.php'); }
+$laterDay = (new Ims\Modules\Settings\SettingsService())->forBusiness(Tenant::id())->get('returns.later_day');
+if (!Tier::isEnterprise() && !$laterDay) { Flash::error('Refunds on a later day are switched off in Settings.'); redirect('index.php'); }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     CSRF::require();
@@ -11,7 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $lines  = [];
     foreach ($_POST['lines'] ?? [] as $saleItemId => $l) {
         $qty = Sanitize::decimal($l['quantity'] ?? 0);
-        if ($qty > 0) $lines[] = ['sale_item_id' => (int)$saleItemId, 'quantity' => $qty];
+        if ($qty > 0) $lines[] = ['sale_item_id' => (int)$saleItemId, 'quantity' => $qty, 'write_off' => !empty($l['write_off'])];
     }
     $res = ReturnModel::create(
         $saleId, $lines,
@@ -19,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         Sanitize::string($_POST['reason'] ?? '', 255)
     );
     if ($res['success']) {
-        $msg = "Return #{$res['return_id']} recorded - stock restocked.";
+        $msg = "Return #{$res['return_id']} recorded.";
         if (!empty($res['credit_note_id'])) $msg .= ' Credit note issued against the customer balance.';
         Flash::success($msg);
         redirect('returns.php?action=view&id=' . $res['return_id']);
@@ -166,8 +167,9 @@ if ($action === 'new') {
                 <td class="px-4 py-3 text-right font-mono font-medium"><?= fmt_qty($l['returnable_qty']) ?></td>
                 <td class="px-4 py-3 text-right">
                   <?php if ($l['returnable_qty'] > 0.005): ?>
-                  <input type="number" name="lines[<?= $l['id'] ?>][quantity]" step="0.01" min="0" max="<?= $l['returnable_qty'] ?>"
+                  <input type="number" name="lines[<?= $l['id'] ?>][quantity]" step="0.0001" min="0" max="<?= $l['returnable_qty'] ?>"
                          placeholder="0" class="w-24 px-2 py-1.5 border border-slate-300 rounded text-sm text-right">
+                  <label class="mt-1 flex items-center justify-end gap-1 text-xs text-slate-500"><input type="checkbox" name="lines[<?= $l['id'] ?>][write_off]" value="1"> Damaged: write off</label>
                   <?php else: ?><span class="text-xs text-slate-400">-</span><?php endif; ?>
                 </td>
               </tr>

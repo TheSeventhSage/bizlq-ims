@@ -81,10 +81,11 @@ tcase('RET-01', 'three returns of one item refund exactly the line (60 kobo) and
 $dmg = planProduct($T, 'Damaged return', 1000, 500, 10);
 $s = $sale([['product_id' => $dmg, 'quantity' => 1, 'unit_price' => 1000]]);
 $si = Database::fetchOne('SELECT id FROM sale_items WHERE sale_id = ?', [$s['sale_id']]);
-$ref = new ReflectionMethod('ReturnModel', 'create');
-$hasChoice = count(array_filter($ref->getParameters(), fn($p) => preg_match('/restock|condition|damag|write/i', $p->getName()))) > 0;
-ReturnModel::create((int)$s['sale_id'], [['sale_item_id' => $si['id'], 'quantity' => 1]], 'cash', 'arrived broken', $T);
-tcase('RET-02', 'a damaged return can be written off instead of going back on the shelf', $hasChoice, 'no option; on hand went back to ' . onHand($dmg), 'RV-14');
+$beforeWo = onHand($dmg);
+$wo = ReturnModel::create((int)$s['sale_id'], [['sale_item_id' => $si['id'], 'quantity' => 1, 'write_off' => true]], 'cash', 'arrived broken', $T);
+$woLine = Database::fetchOne('SELECT disposition, line_cogs FROM return_lines WHERE sale_item_id = ?', [$si['id']]);
+tcase('RET-02', 'a damaged return can be written off instead of going back on the shelf', ($wo['success'] ?? false) && abs(onHand($dmg) - $beforeWo) < 0.0001 && ($woLine['disposition'] ?? '') === 'write_off',
+      'return ' . (($wo['success'] ?? false) ? 'ok' : 'refused') . '; on hand ' . $beforeWo . ' -> ' . onHand($dmg) . '; disposition ' . ($woLine['disposition'] ?? 'none'), 'RV-14');
 
 echo "\n=== UOM: weighed goods ===\n";
 $kg = planProduct($T, 'Rice (kg)', 150000, 100000, 10, 'kg');
