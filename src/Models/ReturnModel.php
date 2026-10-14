@@ -157,16 +157,9 @@ class ReturnModel
             // FR-RET-02: reverse revenue and COGS with contra entries dated TODAY, referencing the
             // return. Never edits or deletes the original sale's rows - the ledger stays append-only
             // and the original (possibly closed) day's totals are untouched (FR-RET-04).
-            Database::query(
-                'INSERT INTO financial_ledger (tenant_id, type, amount, reference_id, reference_type, ledger_date, description)
-                 VALUES (?,"revenue",?,?,"return",?,?)',
-                [$tenantId, -$refundNet, $returnId, $today, "Return #{$returnId} of Sale #{$saleId}"]
-            );
-            Database::query(
-                'INSERT INTO financial_ledger (tenant_id, type, amount, reference_id, reference_type, ledger_date, description)
-                 VALUES (?,"cogs",?,?,"return",?,?)',
-                [$tenantId, -$cogsBack, $returnId, $today, "Return #{$returnId} of Sale #{$saleId}"]
-            );
+            $retLoc = $sale['location_id'] ? (int)$sale['location_id'] : null;
+            \Ims\Modules\Finance\Ledger::post($tenantId, 'revenue', -$refundNet, 'return', $returnId, $today, "Return #{$returnId} of Sale #{$saleId}", $retLoc);
+            \Ims\Modules\Finance\Ledger::post($tenantId, 'cogs', -$cogsBack, 'return', $returnId, $today, "Return #{$returnId} of Sale #{$saleId}", $retLoc);
 
             // FR-RET-03: a credit note offsets the customer's balance (settled against their open
             // invoices oldest-first; any remainder stays as standing credit). A cash refund needs

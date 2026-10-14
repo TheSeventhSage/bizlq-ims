@@ -84,11 +84,7 @@ class ExpenseModel
                 [$tenantId, $_SESSION['user_id'] ?? null, $category, $amount, $date, $desc, $receiptPath]
             );
             $id = (int)Database::lastInsertId();
-            Database::query(
-                'INSERT INTO financial_ledger (tenant_id, type, amount, reference_id, reference_type, ledger_date, description)
-                 VALUES (?,"expense",?,?,"expense",?,?)',
-                [$tenantId, $amount, $id, $date, "{$category}: {$desc}"]
-            );
+            \Ims\Modules\Finance\Ledger::post($tenantId, 'expense', $amount, 'expense', $id, $date, "{$category}: {$desc}");
             Database::commit();
             AuditModel::log('expense.create', 'expense', $id, null, ['category' => $category, 'amount' => $amount, 'date' => $date, 'description' => $desc], $tenantId);
             return $id;
@@ -114,17 +110,9 @@ class ExpenseModel
             // FR-RECON-08: append-only ledger - reverse the prior entry with a contra row
             // and post the corrected one, rather than mutating history in place.
             if ($old) {
-                Database::query(
-                    'INSERT INTO financial_ledger (tenant_id, type, amount, reference_id, reference_type, ledger_date, description)
-                     VALUES (?,"expense",?,?,"expense",?,?)',
-                    [$tenantId, -(int)$old['amount'], $id, $old['expense_date'], "Reversal (edit) of expense #{$id}"]
-                );
+                \Ims\Modules\Finance\Ledger::post($tenantId, 'expense', -(int)$old['amount'], 'expense', $id, $old['expense_date'], "Reversal (edit) of expense #{$id}");
             }
-            Database::query(
-                'INSERT INTO financial_ledger (tenant_id, type, amount, reference_id, reference_type, ledger_date, description)
-                 VALUES (?,"expense",?,?,"expense",?,?)',
-                [$tenantId, $amount, $id, $date, "{$category}: {$desc}"]
-            );
+            \Ims\Modules\Finance\Ledger::post($tenantId, 'expense', $amount, 'expense', $id, $date, "{$category}: {$desc}");
             Database::commit();
             AuditModel::log('expense.update', 'expense', $id,
                 AuditModel::snap($old, ['category', 'amount', 'expense_date', 'description']),
@@ -146,11 +134,7 @@ class ExpenseModel
             // FR-RECON-08: reverse the ledger with a contra entry rather than deleting
             // the original row, keeping the audit trail intact (ledger nets to zero).
             if ($exp) {
-                Database::query(
-                    'INSERT INTO financial_ledger (tenant_id, type, amount, reference_id, reference_type, ledger_date, description)
-                     VALUES (?,"expense",?,?,"expense",?,?)',
-                    [$tenantId, -(int)$exp['amount'], $id, $exp['expense_date'], "Reversal (delete) of expense #{$id}"]
-                );
+                \Ims\Modules\Finance\Ledger::post($tenantId, 'expense', -(int)$exp['amount'], 'expense', $id, $exp['expense_date'], "Reversal (delete) of expense #{$id}");
             }
             Database::commit();
             if ($exp) AuditModel::log('expense.delete', 'expense', $id, AuditModel::snap($exp, ['category', 'amount', 'expense_date', 'description']), null, $tenantId);

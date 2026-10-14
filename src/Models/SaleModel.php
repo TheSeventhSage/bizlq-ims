@@ -360,16 +360,8 @@ class SaleModel
             }
 
             // Financial ledger entries (COGS uses the final, possibly FIFO-derived value).
-            Database::query(
-                'INSERT INTO financial_ledger (tenant_id, type, amount, reference_id, reference_type, ledger_date, description)
-                 VALUES (?,"revenue",?,?,"sale",?,?)',
-                [$tenantId, $totalRevenue, $saleId, $date, "Revenue from Sale #{$saleId}"]
-            );
-            Database::query(
-                'INSERT INTO financial_ledger (tenant_id, type, amount, reference_id, reference_type, ledger_date, description)
-                 VALUES (?,"cogs",?,?,"sale",?,?)',
-                [$tenantId, $finalCogs, $saleId, $date, "COGS from Sale #{$saleId}"]
-            );
+            \Ims\Modules\Finance\Ledger::post($tenantId, 'revenue', $totalRevenue, 'sale', $saleId, $date, "Revenue from Sale #{$saleId}", $locationId);
+            \Ims\Modules\Finance\Ledger::post($tenantId, 'cogs', $finalCogs, 'sale', $saleId, $date, "COGS from Sale #{$saleId}", $locationId);
 
             // FR-CUST-02/03: attribute the sale to a customer and, for a credit sale, raise a
             // receivable - all inside this transaction. Revenue is still recognised above
@@ -399,6 +391,8 @@ class SaleModel
                 FeedModel::record($tenantId, 'sale', $saleId);
             }
 
+            // The receipt number is taken last, per the lock order.
+            Database::query('UPDATE sales SET receipt_number = ? WHERE id = ? AND tenant_id = ?', [\Ims\Modules\Finance\Sequences::next($tenantId, 'receipt'), $saleId, $tenantId]);
             Database::commit();
             AuditModel::log('sale.create', 'sale', $saleId, null, ['gross_total' => $grossTotal, 'customer_id' => $customerId, 'location_id' => $locationId, 'credit' => $credit], $tenantId);
             return ['success' => true, 'sale_id' => $saleId, 'invoice_id' => $invoiceId];
@@ -458,16 +452,9 @@ class SaleModel
             // FR-RECON-08: reverse the ledger with contra entries - never DELETE. The
             // original revenue/cogs rows stay; these negate them so the ledger nets to
             // zero while preserving the full audit trail.
-            Database::query(
-                'INSERT INTO financial_ledger (tenant_id, type, amount, reference_id, reference_type, ledger_date, description)
-                 VALUES (?,"revenue",?,?,"sale",?,?)',
-                [$tenantId, -(int)$sale['revenue'], $saleId, $sale['sale_date'], "Reversal (void) of Sale #{$saleId}"]
-            );
-            Database::query(
-                'INSERT INTO financial_ledger (tenant_id, type, amount, reference_id, reference_type, ledger_date, description)
-                 VALUES (?,"cogs",?,?,"sale",?,?)',
-                [$tenantId, -(int)$sale['cogs'], $saleId, $sale['sale_date'], "Reversal (void) of Sale #{$saleId}"]
-            );
+            $saleLoc = $sale['location_id'] ? (int)$sale['location_id'] : null;
+            \Ims\Modules\Finance\Ledger::post($tenantId, 'revenue', -(int)$sale['revenue'], 'sale', $saleId, $sale['sale_date'], "Reversal (void) of Sale #{$saleId}", $saleLoc);
+            \Ims\Modules\Finance\Ledger::post($tenantId, 'cogs', -(int)$sale['cogs'], 'sale', $saleId, $sale['sale_date'], "Reversal (void) of Sale #{$saleId}", $saleLoc);
             Database::commit();
             AuditModel::log('sale.void', 'sale', $saleId, ['status' => 'completed', 'gross_total' => $sale['gross_total']], ['status' => 'cancelled'], $tenantId);
             return ['success' => true];

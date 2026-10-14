@@ -74,7 +74,7 @@ $b = SaleModel::create($today, $items, 'same note', ['customer_phone' => '080312
 check('both sales were recorded', $a['success'] === true && $b['success'] === true);
 $ra = Database::fetchOne('SELECT * FROM sales WHERE id = ?', [$a['sale_id']]);
 $rb = Database::fetchOne('SELECT * FROM sales WHERE id = ?', [$b['sale_id']]);
-foreach (['id', 'created_at'] as $k) unset($ra[$k], $rb[$k]);
+foreach (['id', 'created_at', 'receipt_number'] as $k) unset($ra[$k], $rb[$k]);
 check('the sale written with phone input is identical, column for column, to the one written without', $ra === $rb);
 check('the new columns are NULL on both', $rb['customer_phone'] === null && $rb['customer_name'] === null && $rb['crm_customer_id'] === null && $rb['voided_at'] === null
     && $rb['payment_method'] === null && $rb['payment_ref'] === null && $rb['order_ref'] === null);

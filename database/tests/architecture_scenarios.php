@@ -47,6 +47,14 @@ foreach ([__DIR__ . '/../../src', __DIR__ . '/../../public'] as $root) {
     }
 }
 check('only the Stock module writes the stock tables', !$writers, implode(', ', $writers));
+$ledgerWriters = [];
+foreach ([__DIR__ . '/../../src', __DIR__ . '/../../public'] as $root) {
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)) as $f) {
+        if ($f->getExtension() !== 'php' || str_contains(strtr($f->getPathname(), '\\', '/'), 'Modules/Finance/')) continue;
+        if (preg_match('/(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+`?(financial_ledger|document_sequences)\b/i', (string)file_get_contents($f->getPathname()))) $ledgerWriters[] = basename($f->getPathname());
+    }
+}
+check('only the Finance module writes the ledger and sequences', !$ledgerWriters, implode(', ', $ledgerWriters));
 
 // A real call to Auth::require() (not SuperAdminAuth, not a comment).
 function calls_auth_require(string $code): bool

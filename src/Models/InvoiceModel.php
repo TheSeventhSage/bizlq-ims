@@ -16,8 +16,7 @@ class InvoiceModel
                                          string $invoiceDate, ?string $dueDate, ?int $tenantId = null): int
     {
         $tenantId ??= Tenant::id();
-        $n = (int)Database::fetchValue('SELECT COUNT(*) FROM invoices WHERE tenant_id = ?', [$tenantId]) + 1;
-        $number = 'INV-' . str_pad((string)$n, 6, '0', STR_PAD_LEFT);
+        $number = \Ims\Modules\Finance\Sequences::next($tenantId, 'invoice');
         $status = $total <= 0 ? 'paid' : 'unpaid';
         Database::query(
             'INSERT INTO invoices (tenant_id, customer_id, sale_id, invoice_number, invoice_date, due_date, total, amount_paid, status)

@@ -30,6 +30,7 @@ function roleBusiness(string $tier = 'enterprise'): array
         ['__ROLES__ ' . uniqid(), 'roles' . uniqid() . '@bizlq.local', $tier]);
     $t = (int)Database::lastInsertId();
     $_SESSION['tenant_id'] = $t;
+    \Ims\Modules\Locations\LocationService::ensureMain($t);
     $roles = RoleModel::ensureSystemRoles($t);
     $users = [];
     foreach (['Owner', 'Manager', 'Cashier', 'Accountant'] as $role) {

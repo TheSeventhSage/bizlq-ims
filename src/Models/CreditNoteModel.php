@@ -23,8 +23,7 @@ class CreditNoteModel
     {
         if ($amount <= 0) throw new RuntimeException('Credit note amount must be greater than zero.');
 
-        $n = (int)Database::fetchValue('SELECT COUNT(*) FROM credit_notes WHERE tenant_id = ?', [$tenantId]) + 1;
-        $number = 'CN-' . str_pad((string)$n, 6, '0', STR_PAD_LEFT);
+        $number = \Ims\Modules\Finance\Sequences::next($tenantId, 'credit_note');
 
         Database::query(
             'INSERT INTO credit_notes (tenant_id, customer_id, return_id, note_number, amount, applied_amount, issued_on)
