@@ -106,10 +106,18 @@ class UserModel
         $tenantId ??= Tenant::id();
         $user = self::find($id, $tenantId);
         if (!$user) return [false, 'User not found.'];
-        if (!$active && self::isOwnerRow($user, $tenantId) && self::ownerCount($tenantId) <= 1) {
-            return [false, 'You cannot deactivate the last Owner.'];
-        }
-        Database::query('UPDATE users SET is_active = ? WHERE id = ? AND tenant_id = ?', [$active ? 1 : 0, $id, $tenantId]);
+        // Owner rows are locked in id order before the count (F-061).
+        $ok = Database::transaction(function () use ($id, $active, $user, $tenantId) {
+            if (!$active && self::isOwnerRow($user, $tenantId)) {
+                $ownerRoleId = RoleModel::ownerRoleId($tenantId);
+                // Counted from the locked rows, never from a stale snapshot.
+                $owners = Database::fetchAll("SELECT id, is_active FROM users WHERE tenant_id = ? AND (role = 'tenant_admin' OR role_id = ?) ORDER BY id FOR UPDATE", [$tenantId, $ownerRoleId ?? 0]);
+                if (count(array_filter($owners, fn($o) => (int)$o['is_active'] === 1)) <= 1) return false;
+            }
+            Database::query('UPDATE users SET is_active = ? WHERE id = ? AND tenant_id = ?', [$active ? 1 : 0, $id, $tenantId]);
+            return true;
+        }, retry: true);
+        if (!$ok) return [false, 'You cannot deactivate the last Owner.'];
         AuditModel::log($active ? 'user.activate' : 'user.deactivate', 'user', $id, null,
             ['username' => $user['username']], $tenantId);
         return [true, ''];

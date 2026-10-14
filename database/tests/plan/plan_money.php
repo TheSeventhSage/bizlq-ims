@@ -88,10 +88,10 @@ tcase('RET-02', 'a damaged return can be written off instead of going back on th
 
 echo "\n=== UOM: weighed goods ===\n";
 $kg = planProduct($T, 'Rice (kg)', 150000, 100000, 10, 'kg');
-[$okU, $gram] = UomModel::create($kg, 'gram', 0.001);
-$s = $sale([['product_id' => $kg, 'quantity' => 1, 'unit_price' => 150, 'uom_id' => $gram]]);
+// Whole unit factors (F-060): weighed goods sell in fractions of the base unit.
+$s = $sale([['product_id' => $kg, 'quantity' => 0.001, 'unit_price' => 150000]]);
 tcase('UOM-02a', 'selling 1 g of rice kept in kg leaves 9.999 kg', $s['success'] && abs(onHand($kg) - 9.999) < 0.0001, ($s['success'] ? 'on hand ' . onHand($kg) . ' kg' : 'refused: ' . ($s['error'] ?? '')), 'RV-03');
-$s = $sale([['product_id' => $kg, 'quantity' => 250, 'unit_price' => 150, 'uom_id' => $gram]]);
+$s = $sale([['product_id' => $kg, 'quantity' => 0.25, 'unit_price' => 150000]]);
 tcase('UOM-02b', 'selling 250 g more leaves 9.749 kg', abs(onHand($kg) - 9.749) < 0.0001, 'on hand ' . onHand($kg) . ' kg', 'RV-03');
 
 echo "\n=== STK: ledger after everything above ===\n";
