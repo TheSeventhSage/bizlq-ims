@@ -10,7 +10,9 @@ final class Qty
 
     public static function of(float|int|string|null $q): int
     {
-        return (int)round((float)$q * self::SCALE);
+        $v = (int)round((float)$q * self::SCALE);
+        if (abs($v) > 99_999_999_999_999) throw new \RuntimeException('That quantity is too large.');
+        return $v;
     }
 
     public static function str(int $scaled): string

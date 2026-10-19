@@ -84,7 +84,7 @@ ob_start(); ?>
       <p class="text-xs text-ink-3 mb-4" x-text="product ? ('Unit: ' + product.unit) : ''"></p>
 
       <div class="grid grid-cols-2 gap-3">
-        <?= ui_field('<input type="number" x-ref="qtyInput" x-model.number="form.quantity" step="0.01" min="0.01" inputmode="decimal"
+        <?= ui_field('<input type="number" x-ref="qtyInput" x-model.number="form.quantity" step="0.0001" min="0.0001" inputmode="decimal"
                        class="w-full px-3 py-2 border border-line rounded-lg text-sm bg-surface text-ink text-right">',
                      ['label' => 'Quantity received', 'required' => true]) ?>
         <?= ui_field('<input type="number" x-model.number="form.unit_cost" step="0.01" min="0" inputmode="decimal"

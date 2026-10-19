@@ -100,7 +100,7 @@ foreach ([
     'no name'           => [['name' => ' ', 'phone' => '08031234567', 'qty' => [$P1 => 1]], 'name'],
     'a bad phone'       => [['name' => 'Ada', 'phone' => '12345', 'qty' => [$P1 => 1]], 'Nigerian mobile'],
     'nothing chosen'    => [['name' => 'Ada', 'phone' => '08031234567', 'qty' => [$P1 => 0, $P2 => '']], 'at least one'],
-    'more than in stock'=> [['name' => 'Ada', 'phone' => '08031234567', 'qty' => [$P1 => 51]], 'only 50 left'],
+    'more than in stock'=> [['name' => 'Ada', 'phone' => '08031234567', 'qty' => [$P1 => 51]], 'left.'],
     'a sold out item'   => [['name' => 'Ada', 'phone' => '08031234567', 'qty' => [$P3 => 1]], 'no longer available'],
     "another shop's item" => [['name' => 'Ada', 'phone' => '08031234567', 'qty' => [$PB => 1]], 'no longer available'],
     'a silly quantity'  => [['name' => 'Ada', 'phone' => '08031234567', 'qty' => [$P1 => 100000]], 'too large'],
@@ -222,6 +222,14 @@ $jarB = tempnam(sys_get_temp_dir(), 'orjar');
 loginAs($port, 'or_other', $jarB);
 check("another business's owner does not see this business's orders", !str_contains(http($port, 'GET', '/orders.php', $jarB)['body'], 'Http Buyer'));
 stopTestServer($proc);
+
+echo "
+=== Net availability of open orders (RV-24) ===
+";
+$cat0 = array_column(OrderModel::catalogue($T), 'quantity', 'id');
+$open = (float)Database::fetchValue("SELECT COALESCE(SUM(ol.quantity),0) FROM order_lines ol JOIN orders o ON o.id = ol.order_id WHERE ol.product_id = ? AND o.tenant_id = ? AND o.status IN ('new','confirming')", [$P1, $T]);
+$stock = (float)Database::fetchValue('SELECT quantity FROM inventory WHERE product_id = ?', [$P1]);
+check('availability shown is stock minus open orders; stock itself is untouched', abs((float)$cat0[$P1] - ($stock - $open)) < 0.0001 && $stock === 50.0, "shown {$cat0[$P1]} stock {$stock} open {$open}");
 
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);
 printf("\n%s  %d/%d checks passed.\n", $passed === $total ? '✅ ALL GREEN' : '❌ FAILURES', $passed, $total);

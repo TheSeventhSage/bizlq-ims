@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'expiry' => Sanitize::date($b['expiry'] ?? '') ?: null,
             ];
         }
-        [$ok, $e] = PurchaseOrderModel::receive((int)$_POST['id'], $recv, Sanitize::string($_POST['note'] ?? '', 255), null, $batchInfo);
+        [$ok, $e] = PurchaseOrderModel::receive((int)$_POST['id'], $recv, Sanitize::string($_POST['note'] ?? '', 255), null, $batchInfo, Tier::feature('locations') && !empty($_POST['location_id']) ? (int)$_POST['location_id'] : null);
         $ok ? Flash::success('Goods received - stock updated.') : Flash::error($e);
         redirect('purchase_orders.php?id=' . (int)$_POST['id']);
     }
@@ -90,7 +90,7 @@ if ($id && ($po = PurchaseOrderModel::find($id))) {
                 <?php if ($canReceive): ?>
                 <td class="px-4 py-3 text-right align-top">
                   <?php if ($out > 0.0001): ?>
-                  <input type="number" name="recv[<?= $l['id'] ?>]" step="0.01" min="0" max="<?= $out ?>" placeholder="0"
+                  <input type="number" name="recv[<?= $l['id'] ?>]" step="0.0001" min="0" max="<?= $out ?>" placeholder="0"
                          class="w-24 px-2 py-1 border border-slate-300 rounded text-sm text-right">
                   <div class="text-[11px] text-slate-400">of <?= number_format($out, 2) ?><?= (float)($l['uom_factor'] ?? 1) != 1.0 ? ' × ' . rtrim(rtrim(number_format((float)$l['uom_factor'],2),'0'),'.') : '' ?></div>
                   <?php if (BatchModel::isTracked((int)$l['product_id'])): ?>
@@ -114,6 +114,11 @@ if ($id && ($po = PurchaseOrderModel::find($id))) {
 
         <div class="flex flex-wrap items-center gap-3 mt-4">
           <?php if ($canReceive): ?>
+          <?php if (Tier::feature('locations')): ?>
+          <select name="location_id" aria-label="Receive into" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+            <?php foreach (LocationModel::all(null, true) as $loc): ?><option value="<?= (int)$loc['id'] ?>"><?= e($loc['name']) ?></option><?php endforeach; ?>
+          </select>
+          <?php endif; ?>
           <input type="text" name="note" placeholder="Receipt note (optional)" maxlength="255" class="flex-1 min-w-[12rem] px-3 py-2 border border-slate-300 rounded-lg text-sm">
           <button type="submit" name="action" value="receive" class="px-5 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-semibold">Receive goods</button>
           <?php endif; ?>
@@ -194,7 +199,7 @@ ob_start(); ?>
               <template x-for="u in (uoms[line.pid]||[])" :key="u.id"><option :value="u.id" x-text="u.name"></option></template>
             </select>
             <?php endif; ?>
-            <input :name="'quantity['+i+']'" type="number" step="0.01" min="0" placeholder="Qty" class="col-span-2 px-2 py-1.5 border border-slate-300 rounded text-sm text-right" x-model="line.qty">
+            <input :name="'quantity['+i+']'" type="number" step="0.0001" min="0" placeholder="Qty" class="col-span-2 px-2 py-1.5 border border-slate-300 rounded text-sm text-right" x-model="line.qty">
             <input :name="'unit_cost['+i+']'" type="number" step="0.01" min="0" placeholder="Cost" class="col-span-<?= $poUomEnabled ? '3' : '3' ?> px-2 py-1.5 border border-slate-300 rounded text-sm text-right" x-model="line.cost">
             <button type="button" @click="removeLine(i)" class="col-span-1 text-slate-400 hover:text-red-600">✕</button>
           </div>

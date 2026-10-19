@@ -37,9 +37,12 @@ final class Stock
     public static function count(int $tid, int $pid, float|int|string $target, string $type, ?int $ref, string $notes, ?int $locationId = null, ?int $unitCost = null): float
     {
         $t = Qty::of($target);
+        if ($t < 0) throw new RuntimeException('A count cannot be negative.');
         $loc = self::location($locationId, $tid);
         $current = self::lockRow($pid, $tid);
         if ($locationId === null) {
+            // A count of the whole product cannot go below what other locations hold.
+            if ($t < self::heldElsewhere($pid, $tid)) throw new RuntimeException('The count is below the stock held at other locations. Count each location instead.');
             $d = $t - $current;
         } elseif ($loc['non_main'] !== null) {
             $d = $t - self::lockLocationRow($pid, $loc['non_main'], $tid);
@@ -115,6 +118,7 @@ final class Stock
     {
         $q = Database::fetchValue('SELECT quantity FROM inventory WHERE product_id = ? AND tenant_id = ? FOR UPDATE', [$pid, $tid]);
         if ($q === false || $q === null) {
+            if (!Database::fetchValue('SELECT 1 FROM products WHERE id = ? AND tenant_id = ?', [$pid, $tid])) throw new RuntimeException('Unknown product.');
             Database::query('INSERT INTO inventory (tenant_id, product_id, quantity) VALUES (?, ?, 0)', [$tid, $pid]);
             return 0;
         }

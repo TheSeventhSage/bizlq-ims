@@ -24,7 +24,7 @@ final class Day
 
     public static function businessDate(int $tid, string $today): string
     {
-        return self::openRow($tid)['date'] ?? $today;
+        return self::continuous($tid) ? $today : (self::openRow($tid)['date'] ?? $today);
     }
 
     /** Inside the posting transaction: shared lock on the open day (F-059). */
@@ -45,7 +45,9 @@ final class Day
             if (self::openRow($tid)) throw new RuntimeException('A business day is already open. Close it first.');
             $same = Database::fetchValue('SELECT status FROM business_days WHERE tenant_id = ? AND `date` = ?', [$tid, $today]);
             if ($same === 'closed') throw new RuntimeException('Today was already closed. Reopen it instead (this is recorded).');
+            $mine = array_map('intval', array_column(Database::fetchAll('SELECT id FROM products WHERE tenant_id = ?', [$tid]), 'id'));
             foreach (self::counted($counts) as $pid => $q) {
+                if (!in_array($pid, $mine, true)) throw new RuntimeException('A count names a product that is not yours.');
                 Database::query('INSERT INTO opening_stock_records (tenant_id, product_id, record_date, quantity_recorded, notes) VALUES (?,?,?,?,NULL)
                                  ON DUPLICATE KEY UPDATE quantity_recorded = VALUES(quantity_recorded)', [$tid, $pid, $today, Qty::str($q)]);
                 Stock::count($tid, $pid, Qty::str($q), 'opening_count', null, ($notes[$pid] ?? '') !== '' ? $notes[$pid] : "Opening count for {$today}");
@@ -55,9 +57,9 @@ final class Day
     }
 
     // Expected stock is read under the locks at save time (RV-02).
-    public static function close(int $tid, string $date, array $counts = [], array $notes = []): array
+    public static function close(int $tid, string $date, array $counts = [], array $notes = [], array $reasons = []): array
     {
-        return Database::transaction(function () use ($tid, $date, $counts, $notes) {
+        return Database::transaction(function () use ($tid, $date, $counts, $notes, $reasons) {
             $day = Database::fetchOne('SELECT id, status FROM business_days WHERE tenant_id = ? AND `date` = ? FOR UPDATE', [$tid, $date]);
             if (!$day || $day['status'] !== 'open') throw new RuntimeException('That business day is not open, so it cannot be closed.');
             $counted = self::counted($counts);
@@ -66,10 +68,12 @@ final class Day
             foreach ($pids as $pid) {
                 $expected = Qty::of($onHand[$pid] ?? 0);
                 $phys = $counted[$pid] ?? null;
-                Database::query('INSERT INTO closing_stock_records (tenant_id, product_id, record_date, physical_quantity, expected_quantity, variance, notes)
-                                 VALUES (?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE physical_quantity = VALUES(physical_quantity), expected_quantity = VALUES(expected_quantity),
-                                 variance = VALUES(variance), notes = VALUES(notes)',
-                    [$tid, $pid, $date, $phys === null ? null : Qty::str($phys), Qty::str($expected), $phys === null ? null : Qty::str($phys - $expected), ($notes[$pid] ?? '') !== '' ? $notes[$pid] : null]);
+                $differs = $phys !== null && $phys !== $expected;
+                Database::query('INSERT INTO closing_stock_records (tenant_id, product_id, record_date, physical_quantity, expected_quantity, variance, notes, edit_reason, edit_note)
+                                 VALUES (?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE physical_quantity = VALUES(physical_quantity), expected_quantity = VALUES(expected_quantity),
+                                 variance = VALUES(variance), notes = VALUES(notes), edit_reason = VALUES(edit_reason), edit_note = VALUES(edit_note)',
+                    [$tid, $pid, $date, $phys === null ? null : Qty::str($phys), Qty::str($expected), $phys === null ? null : Qty::str($phys - $expected), ($notes[$pid] ?? '') !== '' ? $notes[$pid] : null,
+                     $differs && ($reasons[$pid]['reason'] ?? '') !== '' ? $reasons[$pid]['reason'] : null, $differs && ($reasons[$pid]['note'] ?? '') !== '' ? $reasons[$pid]['note'] : null]);
                 if ($phys !== null && $phys !== $expected) Stock::count($tid, $pid, Qty::str($phys), 'closing_adjustment', null, "Closing count for {$date}");
             }
             Database::query("UPDATE business_days SET status = 'closed', closed_at = NOW() WHERE id = ?", [(int)$day['id']]);

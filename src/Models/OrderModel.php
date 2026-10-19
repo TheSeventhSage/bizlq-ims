@@ -69,16 +69,20 @@ class OrderModel
 
     // ── what the customer sees ────────────────────────────────────────────────
 
-    /** Products that can be ordered now: in stock, with their price in kobo. Cost is never exposed. */
+    // Shown net of open orders, a display hold with no ledger change (RV-24).
+    // Products that can be ordered now, with their price in kobo; cost is never exposed.
     public static function catalogue(int $tenantId): array
     {
         return Database::fetchAll(
-            "SELECT p.id, p.name, p.unit, p.image_path, p.description, p.selling_price AS price_kobo, COALESCE(i.quantity,0) AS quantity,
+            "SELECT p.id, p.name, p.unit, p.image_path, p.description, p.selling_price AS price_kobo,
+                    COALESCE(i.quantity,0) - COALESCE((SELECT SUM(ol.quantity) FROM order_lines ol JOIN orders o ON o.id = ol.order_id
+                        WHERE ol.product_id = p.id AND o.tenant_id = p.tenant_id AND o.status IN ('new','confirming')), 0) AS quantity,
                     COALESCE(c.name, 'Other') AS category
                FROM products p
                LEFT JOIN categories c ON c.id = p.category_id
                LEFT JOIN inventory i ON i.product_id = p.id
-              WHERE p.is_deleted = 0 AND p.tenant_id = ? AND COALESCE(i.quantity,0) > 0 AND p.selling_price > 0
+              WHERE p.is_deleted = 0 AND p.tenant_id = ? AND p.selling_price > 0
+              HAVING quantity > 0
               ORDER BY c.name, p.name",
             [$tenantId]
         );
@@ -229,6 +233,7 @@ class OrderModel
             $res = SaleModel::create(date('Y-m-d'), $items, mb_substr($note, 0, 1000), [
                 'customer_phone' => $o['customer_phone'],
                 'customer_name'  => $o['customer_name'],
+                'idem_key'       => 'order-' . $orderId,
             ]);
         } catch (Throwable $e) {
             error_log('Order confirm failed: ' . $e->getMessage());
@@ -238,6 +243,7 @@ class OrderModel
             Database::query("UPDATE orders SET status = 'new' WHERE id = ? AND tenant_id = ? AND status = 'confirming'", [$orderId, $tenantId]);
             return ['ok' => false, 'error' => (string)($res['error'] ?? 'The sale could not be recorded.')];
         }
+        Database::query('UPDATE sales SET order_ref = ? WHERE id = ? AND tenant_id = ?', [$o['ref'], (int)$res['sale_id'], $tenantId]);
         Database::query(
             "UPDATE orders SET status = 'confirmed', sale_id = ?, handled_by = ?, handled_at = NOW() WHERE id = ? AND tenant_id = ?",
             [(int)$res['sale_id'], $userId, $orderId, $tenantId]

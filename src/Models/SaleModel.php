@@ -135,7 +135,17 @@ class SaleModel
      * (always true for SMB) tax = 0 and discount = 0, so revenue == gross == qty × price and every
      * figure equals the pre-Phase-6 behaviour exactly (FR-TAX-06).
      */
+    // A deadlock or lock timeout retries the whole sale, up to twice (plan 3.8).
     public static function create(string $date, array $items, string $notes = '', array $opts = []): array
+    {
+        for ($try = 0; ; $try++) {
+            $r = self::createOnce($date, $items, $notes, $opts);
+            if (empty($r['retry']) || $try >= 2) return $r + ['success' => false];
+            usleep(20000 * ($try + 1));
+        }
+    }
+
+    private static function createOnce(string $date, array $items, string $notes = '', array $opts = []): array
     {
         $tenantId = Tenant::id();
 
@@ -198,8 +208,6 @@ class SaleModel
         // counts stock held at other locations).
         $availLocId = $locOn ? ($locationId ?? LocationModel::mainId($tenantId)) : null;
 
-        // The business's costing method; simple keeps the product cost.
-        $useFifo = \Ims\Modules\Stock\Costing::method($tenantId) !== 'simple';
         // FR-UOM-01: alternate units are honoured only when the feature is on; otherwise every
         // quantity is already a base quantity (factor 1).
         $uomEnabled = class_exists('Tier') && Tier::feature('uom');
@@ -208,6 +216,11 @@ class SaleModel
         try {
             // A shared day lock, so a close cannot slip in (F-059).
             $date = \Ims\Modules\Day\Day::forPosting($tenantId, $date);
+            // The costing method is read under a shared business lock, so a switch cannot slip in.
+            Database::fetchValue('SELECT id FROM tenants WHERE id = ? LOCK IN SHARE MODE', [$tenantId]);
+            $useFifo = \Ims\Modules\Stock\Costing::method($tenantId) !== 'simple';
+            // Products are locked in ascending id, whatever the cart order (plan 3.8).
+            \Ims\Modules\Stock\Stock::lock($tenantId, array_map('intval', array_column($items, 'product_id')));
             $totalRevenue   = 0;
             $totalCogs      = 0;
             $totalDiscount  = 0;
@@ -430,6 +443,7 @@ class SaleModel
             return ['success' => true, 'sale_id' => $saleId, 'invoice_id' => $invoiceId];
         } catch (Exception $e) {
             Database::rollback();
+            if ($e instanceof PDOException && in_array((int)($e->errorInfo[1] ?? 0), [1213, 1205], true)) return ['success' => false, 'retry' => true, 'error' => 'The system was busy. Please try again.'];
             if ($idem !== null && $e instanceof PDOException && str_contains($e->getMessage(), 'uq_sales_idem')) {
                 $dup = Database::fetchOne('SELECT id FROM sales WHERE tenant_id = ? AND idem_key = ?', [$tenantId, $idem]);
                 if ($dup) return ['success' => true, 'sale_id' => (int)$dup['id'], 'invoice_id' => null, 'duplicate' => true];
@@ -458,8 +472,13 @@ class SaleModel
 
         Database::beginTransaction();
         try {
-            // Locked; a sale with any return is never voided (F-050).
-            Database::fetchValue('SELECT id FROM sales WHERE id = ? AND tenant_id = ? FOR UPDATE', [$saleId, $tenantId]);
+            // Lock order: day, then the sale. A closed day or a return stops the void (F-059, F-050).
+            \Ims\Modules\Day\Day::forPosting($tenantId, $sale['sale_date']);
+            $locked = Database::fetchOne('SELECT status FROM sales WHERE id = ? AND tenant_id = ? FOR UPDATE', [$saleId, $tenantId]);
+            if (!$locked || $locked['status'] === 'cancelled') {
+                Database::rollback();
+                return ['success' => false, 'error' => 'Sale already cancelled.'];
+            }
             if (\Ims\Modules\Returns\Returns::hasReturns($tenantId, $saleId)) {
                 Database::rollback();
                 return ['success' => false, 'error' => 'This sale has a return, so it cannot be voided. Return the rest instead.'];
@@ -507,22 +526,18 @@ class SaleModel
         }
     }
 
+    // Dashboard tiles read the ledger, so a return shows at once (RV-06).
     public static function todayRevenue(?int $tenantId = null): int
     {
-        $tenantId ??= Tenant::id();
-        return (int)Database::fetchValue(
-            "SELECT COALESCE(SUM(revenue),0) FROM sales WHERE sale_date=? AND status='completed' AND tenant_id=?",
-            [date('Y-m-d'), $tenantId]
-        );
+        $d = \Ims\Modules\Day\Day::businessDate($tenantId ?? Tenant::id(), date('Y-m-d'));
+        return \Ims\Modules\Reports\Reports::totals($tenantId ?? Tenant::id(), $d, $d)['revenue'];
     }
 
     public static function todayGrossProfit(?int $tenantId = null): int
     {
-        $tenantId ??= Tenant::id();
-        return (int)Database::fetchValue(
-            "SELECT COALESCE(SUM(gross_profit),0) FROM sales WHERE sale_date=? AND status='completed' AND tenant_id=?",
-            [date('Y-m-d'), $tenantId]
-        );
+        $d = \Ims\Modules\Day\Day::businessDate($tenantId ?? Tenant::id(), date('Y-m-d'));
+        $t = \Ims\Modules\Reports\Reports::totals($tenantId ?? Tenant::id(), $d, $d);
+        return $t['revenue'] - $t['cogs'];
     }
 
     public static function trend(int $days = 30, ?int $tenantId = null): array

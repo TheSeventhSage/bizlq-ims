@@ -60,8 +60,9 @@ class BusinessDayModel
         return Database::fetchAll(
             'SELECT `date`, `opened_at` FROM business_days
              WHERE tenant_id = ? AND `status` = "open" AND `date` < ?
+               AND `date` < (SELECT MAX(`date`) FROM business_days WHERE tenant_id = ? AND `status` = "open")
              ORDER BY `date` DESC',
-            [$tenantId, date('Y-m-d')]
+            [$tenantId, date('Y-m-d'), $tenantId]
         );
     }
 }

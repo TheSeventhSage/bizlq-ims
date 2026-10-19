@@ -74,7 +74,7 @@ class NotificationModel
 
         // Near expiry (batch-tracked, Enterprise)
         if ((int)$prefs['near_expiry'] === 1 && $prefs['near_expiry_last_sent'] !== $today
-            && class_exists('BatchModel') && Tier::feature('batches')) {
+            && class_exists('BatchModel') && Database::fetchValue('SELECT tier FROM tenants WHERE id = ?', [$tenantId]) === 'enterprise') {
             $exp = BatchModel::expiring(30, $tenantId);
             if ($exp) {
                 $rows = implode('', array_map(
@@ -108,8 +108,10 @@ class NotificationModel
         // Daily sales summary (yesterday)
         if ((int)$prefs['daily_summary'] === 1 && $prefs['daily_summary_last_sent'] !== $today) {
             $y = date('Y-m-d', strtotime('-1 day'));
-            $rev = (int)Database::fetchValue("SELECT COALESCE(SUM(revenue),0) FROM sales WHERE tenant_id=? AND status='completed' AND sale_date=?", [$tenantId, $y]);
-            $gp  = (int)Database::fetchValue("SELECT COALESCE(SUM(gross_profit),0) FROM sales WHERE tenant_id=? AND status='completed' AND sale_date=?", [$tenantId, $y]);
+            // Yesterday's figures come from the ledger, so returns are in (RV-06).
+            $led = \Ims\Modules\Reports\Reports::totals($tenantId, $y, $y);
+            $rev = $led['revenue'];
+            $gp  = $led['revenue'] - $led['cogs'];
             $cnt = (int)Database::fetchValue("SELECT COUNT(*) FROM sales WHERE tenant_id=? AND status='completed' AND sale_date=?", [$tenantId, $y]);
             self::queueEmail($to, "Daily summary for {$y}",
                 "<h2>Summary - {$y}</h2><p>Sales: <strong>{$cnt}</strong><br>Revenue: <strong>" . Money::format($rev)

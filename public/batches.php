@@ -68,7 +68,7 @@ ob_start(); ?>
         </select></div>
       <div><label class="block text-xs font-medium text-slate-600 mb-1">Batch code</label><input name="code" required maxlength="80" class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm"></div>
       <div><label class="block text-xs font-medium text-slate-600 mb-1">Expiry</label><input type="date" name="expiry_date" class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm"></div>
-      <div><label class="block text-xs font-medium text-slate-600 mb-1">Quantity</label><input type="number" name="quantity" step="0.01" min="0.01" required class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm text-right"></div>
+      <div><label class="block text-xs font-medium text-slate-600 mb-1">Quantity</label><input type="number" name="quantity" step="0.0001" min="0.0001" required class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm text-right"></div>
       <div><label class="block text-xs font-medium text-slate-600 mb-1">Unit cost</label><input type="number" name="unit_cost" step="0.01" min="0" value="0" class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm text-right"></div>
       <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">Add batch</button>
       <p class="sm:col-span-5 text-xs text-slate-400">Adds stock to this product (a typed adjustment). For received goods, use Purchasing instead.</p>

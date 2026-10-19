@@ -522,3 +522,43 @@ Reports: [waveB-logic.md](reviews/waveB-logic.md) and [waveB-tests.md](reviews/w
 - **Not built yet in Expenses and Cash-up:** the expense category list and input tax (RV-28 for expenses), pay-ins, drops and supplier payments in the expected cash, and the blind count with `cash.count`. The drawer figure above is the part the plan cases test.
 
 **Review agents:** _(running)_
+
+## Wave C review results (fixed on `revamp/wave-e`)
+
+Reports: [waveC-logic.md](reviews/waveC-logic.md) and [waveC-tests.md](reviews/waveC-tests.md). The logic reviewer's brute tests over costing (7 seeds, up to 1,500 operations each) and 4,000,000 quantity conversions found no drift; sequences held under 6 processes. New gate `wavec_scenarios.php`, 11/11; with the ascending product lock removed it fails (13 of 48 sales deadlock).
+
+**Fixed, each with a test:**
+- **Sales deadlocked and nothing retried (High).** A sale locked products in cart order. Products are now locked in ascending id first, and the whole sale retries a deadlock or lock timeout up to twice.
+- **Void took no day lock or sale lock (High).** Four parallel voids of one sale all succeeded, and a void could land after the close. A void now runs in one transaction: day (shared), then the sale row, with the status re-checked under the lock. Exactly one of four parallel voids succeeds, and stock returns once.
+- **A count of the whole product could drive Main negative (High).** A count below what other locations hold is refused with a clear message; a negative count is a clear refusal too.
+- **A costing switch raced with sales in continuous mode (High).** A sale takes a shared lock on the business row and reads the costing method after it, so a switch (which holds the exclusive lock) cannot slip in.
+- **An opening count could name another business's product (Medium).** The Day service and the Stock writer both refuse it.
+- **Oversize quantities were clamped silently (Medium).** They are refused ("That quantity is too large"), since strict SQL mode is off on this server.
+- **Closing a day lost the variance reason and note (Medium).** Both are stored again.
+- **After midnight the "Close Day" button was a dead end, and a legitimate past-midnight day was reported as an earlier day left open (Medium).** The button carries the open day's date, and the newest open day is not "earlier".
+- **A stale open day dated continuous-mode sales to an old day (Medium).** In continuous mode the business date is today.
+- **Eight forms blocked four-decimal quantities** (`step="0.01"`); they now accept them, and the stock-change summary tiles show four decimals.
+- **Migrations:** 044 keeps the oldest Main when a business has two and no longer uses the MariaDB-only `PERSISTENT`; 045 opens a lot for FIFO stock that had none. The Void button follows the business date.
+- **Documentation:** the log's plan-case count for Wave C (38 pass, 23 fail, DAY-05 included) and the widened column count (22) are corrected here.
+
+**Kept, with reason:**
+- **Closing a multi-location business counts the whole product against Main (tester 4).** The refusal above stops the damage; per-location closing counts need the day screens rebuilt in Phase 5.
+- **Average cost: a sale then a void moves the average by up to a kobo, and a costing switch rounds lot cost to whole kobo (Medium).** The fix is to keep per-unit costs at four decimals in lots and sale lines; it touches every cost reader, so it is scheduled with the Phase 5 column clean-up rather than patched here.
+- **Smaller points:** the expected stock at close is per business, not per location (same Phase 5 item); the average is stored by truncation; `reorder_level` is still an integer; the day gate does not prove the share lock (the new void test does, in parallel).
+
+## Wave E (branch `revamp/wave-e`)
+
+- **Reports (RV-06):**
+  - P&L revenue, cost and expenses come from the ledger, so returns and voids are already in;
+  - the dashboard tiles and the daily digest read the ledger too;
+  - `Reports::byProduct` gives the breakdown from sale lines minus return lines, and `Reports::reconcile` is the invariant: the breakdown adds up to the ledger. Gate `reports_scenarios.php` 6/6 over 40 random sales, 10 returns (some written off) and 4 voids.
+  - Plan cases FIN-02, FIN-03, FIN-03b and FIN-01 pass.
+- **Purchasing:** receiving locks the order and re-checks over-receipt under the lock; goods can be received into a chosen location instead of always Main; the input-tax rate on a line comes from the tax resolver.
+- **Orders (RV-24):** the order page shows availability net of open orders (a display hold with no ledger change); confirming records `order_ref` on the sale and uses a per-order key, so confirming twice makes one sale.
+- **Notifications:** the digest sweep no longer borrows a business session; every call takes the business id explicitly.
+
+**Deviations from the plan, with reason:**
+- **The report pages, the order page and the notification page stay old pages behind the guard.** Their logic moved into services; routed pages come in Phase 5.
+- **`order_pages` table and the kernel route for the public order page are not built.** `/o/<slug>` works today through its rewrite. Moving it needs the same Phase 5 front-end pass.
+- **The throttle state table for digests is not built;** the `*_last_sent` columns already throttle once a day.
+- **"One CSV response" (F-057) is not done:** five pages still write their own CSV. Core has the safe `Csv` helper; swapping them is Phase 5 clean-up.

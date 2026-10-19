@@ -13,16 +13,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try { Ims\Modules\Day\Day::reopen(Tenant::id(), $date); AuditModel::log('day.reopen', 'business_day', null, ['status' => 'closed'], ['date' => $date, 'status' => 'open']); Flash::success('The day is open again. This was recorded.'); redirect('index.php'); }
         catch (RuntimeException $e) { Flash::error($e->getMessage()); redirect('index.php'); }
     }
-    $counts = []; $notes = [];
+    $counts = []; $notes = []; $reasons = [];
     foreach ($_POST['physical_qty'] ?? [] as $pid => $qty) {
         $pid = (int)$pid;
         $counts[$pid] = is_string($qty) ? $qty : '';
         $reason = Sanitize::string($_POST['reason'][$pid] ?? '', 100);
         $note = Sanitize::string($_POST['notes'][$pid] ?? '');
-        $notes[$pid] = trim(($reason !== '' && $counts[$pid] !== '' ? "[{$reason}] " : '') . $note);
+        $notes[$pid] = $note;
+        $reasons[$pid] = ['reason' => $reason, 'note' => Sanitize::string($_POST['custom_note'][$pid] ?? '')];
     }
     try {
-        $r = Ims\Modules\Day\Day::close(Tenant::id(), $date, $counts, $notes);
+        $r = Ims\Modules\Day\Day::close(Tenant::id(), $date, $counts, $notes, $reasons);
         AuditModel::log('day.close', 'business_day', null, null, ['date' => $date] + $r);
         Flash::success('Business day closed. ' . $r['counted'] . ' counted, ' . $r['not_counted'] . ' not counted.');
         redirect('index.php');

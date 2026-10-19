@@ -185,14 +185,8 @@ class FinancialModel
     public static function pnl(string $from, string $to, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
-        $revenue = (int)Database::fetchValue(
-            "SELECT COALESCE(SUM(revenue),0) FROM sales WHERE sale_date BETWEEN ? AND ? AND status='completed' AND tenant_id=?",
-            [$from, $to, $tenantId]
-        );
-        $cogs = (int)Database::fetchValue(
-            "SELECT COALESCE(SUM(cogs),0) FROM sales WHERE sale_date BETWEEN ? AND ? AND status='completed' AND tenant_id=?",
-            [$from, $to, $tenantId]
-        );
+        // Totals from the ledger, so returns and voids are already in (RV-06).
+        ['revenue' => $revenue, 'cogs' => $cogs] = \Ims\Modules\Reports\Reports::totals($tenantId, $from, $to);
         $grossProfit = $revenue - $cogs;
 
         $expenses       = ExpenseModel::summaryByCategory($from, $to, $tenantId);

@@ -52,7 +52,6 @@ if (isset($opts['notify'])) {
     $tenants = Database::fetchAll("SELECT id FROM tenants WHERE tier = 'enterprise'");
     $enq = 0;
     foreach ($tenants as $t) {
-        $_SESSION['tenant_id'] = (int)$t['id'];
         try { $enq += NotificationModel::enqueueDigests((int)$t['id']); }
         catch (Throwable $e) { Logger::error('Digest sweep failed for tenant ' . $t['id'] . ': ' . $e->getMessage()); }
     }

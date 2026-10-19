@@ -61,7 +61,7 @@ ob_start(); ?>
           <?php foreach ($locations as $i => $l): ?><option value="<?= $l['id'] ?>" <?= $i === 1 ? 'selected' : '' ?>><?= e($l['name']) ?></option><?php endforeach; ?>
         </select></div>
       <div><label class="block text-xs font-medium text-slate-600 mb-1">Qty</label>
-        <input type="number" name="quantity" step="0.01" min="0.01" required class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm text-right"></div>
+        <input type="number" name="quantity" step="0.0001" min="0.0001" required class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm text-right"></div>
       <div class="sm:col-span-3"><input name="note" maxlength="255" placeholder="Note (optional)" class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm"></div>
       <label class="text-xs text-slate-600 flex items-center gap-2"><input type="checkbox" name="instant" value="1" class="rounded border-slate-300"> Move at once (skip transit)</label>
       <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">Send</button>

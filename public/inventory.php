@@ -76,9 +76,9 @@ if (isset($_GET['movements'])) {
 
     <!-- Summary strip for the filtered period -->
     <div class="grid grid-cols-3 gap-3 mb-5">
-      <?= ui_stat(['label' => 'Total in',    'value' => '+' . number_format((float)$summary['total_in'], 2)]) ?>
-      <?= ui_stat(['label' => 'Total out',   'value' => number_format((float)$summary['total_out'], 2)]) ?>
-      <?= ui_stat(['label' => 'Net change',  'value' => ((float)$summary['net'] >= 0 ? '+' : '') . number_format((float)$summary['net'], 2)]) ?>
+      <?= ui_stat(['label' => 'Total in',    'value' => '+' . fmt_qty((float)$summary['total_in'])]) ?>
+      <?= ui_stat(['label' => 'Total out',   'value' => fmt_qty((float)$summary['total_out'])]) ?>
+      <?= ui_stat(['label' => 'Net change',  'value' => ((float)$summary['net'] >= 0 ? '+' : '') . fmt_qty((float)$summary['net'])]) ?>
     </div>
 
     <!-- Filters -->
@@ -314,7 +314,7 @@ ob_start(); ?>
         ) ?>
         <?php endif; ?>
         <?= ui_field(
-              '<input type="number" name="delta" step="0.01" required class="w-full px-3 py-2 border border-line rounded-lg text-sm bg-surface text-ink">',
+              '<input type="number" name="delta" step="0.0001" required class="w-full px-3 py-2 border border-line rounded-lg text-sm bg-surface text-ink">',
               ['label' => 'Quantity change', 'hint' => 'Positive adds stock, negative removes it.']
         ) ?>
         <?= ui_field(

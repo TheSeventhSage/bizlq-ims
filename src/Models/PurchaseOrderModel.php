@@ -115,7 +115,7 @@ class PurchaseOrderModel
             foreach ($clean as $l) {
                 // FR-TAX-05: capture the input-tax rate in force now, so the VAT report values
                 // receipts at the rate that actually applied. 0 when tax isn't configured.
-                $rate = TaxModel::rateForProduct((int)$l['product_id'], $tenantId);
+                $rate = (class_exists('Tier') && Tier::feature('tax')) ? \Ims\Modules\Tax\TaxService::resolve($tenantId, (int)$l['product_id'])['rate'] : 0.0;
                 Database::query(
                     'INSERT INTO po_lines (tenant_id, po_id, product_id, uom_id, uom_factor, quantity_ordered, unit_cost, tax_rate) VALUES (?,?,?,?,?,?,?,?)',
                     [$tenantId, $poId, $l['product_id'], $l['uom_id'], $l['uom_factor'], $l['quantity'], $l['unit_cost'], $rate]
@@ -152,7 +152,7 @@ class PurchaseOrderModel
      * $batchInfo = [po_line_id => ['code'=>?, 'expiry'=>?]] supplies batch details for
      * batch-tracked products (FR-BATCH-01); ignored for untracked products and SMB.
      */
-    public static function receive(int $poId, array $receive, string $note = '', ?int $tenantId = null, array $batchInfo = []): array
+    public static function receive(int $poId, array $receive, string $note = '', ?int $tenantId = null, array $batchInfo = [], ?int $locationId = null): array
     {
         $tenantId ??= Tenant::id();
         $po = self::find($poId, $tenantId);
@@ -179,8 +179,19 @@ class PurchaseOrderModel
         }
         if (!$toReceive) return [false, 'Enter at least one quantity to receive.'];
 
+        if ($locationId !== null && !LocationModel::find($locationId, $tenantId)) return [false, 'Choose one of your locations.'];
         Database::beginTransaction();
         try {
+            // Over-receipt is checked again under the order's lock (plan 3.8).
+            $st = Database::fetchValue('SELECT status FROM purchase_orders WHERE id = ? AND tenant_id = ? FOR UPDATE', [$poId, $tenantId]);
+            if (in_array($st, ['cancelled', 'received'], true)) { Database::rollback(); return [false, 'This purchase order cannot receive more goods.']; }
+            $locked = array_column(Database::fetchAll('SELECT id, quantity_ordered, quantity_received FROM po_lines WHERE po_id = ? AND tenant_id = ? ORDER BY id FOR UPDATE', [$poId, $tenantId]), null, 'id');
+            foreach ($toReceive as $lineId => $qty) {
+                if ($qty - ((float)$locked[$lineId]['quantity_ordered'] - (float)$locked[$lineId]['quantity_received']) > 0.0000001) {
+                    Database::rollback();
+                    return [false, "Cannot receive more than outstanding for {$byId[$lineId]['product_name']}; it was received meanwhile."];
+                }
+            }
             Database::query(
                 'INSERT INTO goods_receipts (tenant_id, po_id, supplier_id, note, received_by) VALUES (?,?,?,?,?)',
                 [$tenantId, $poId, $po['supplier_id'], $note ?: null, $_SESSION['user_id'] ?? null]
@@ -218,7 +229,7 @@ class PurchaseOrderModel
 
                 // Typed, append-only stock-in referencing this GRN (FR-PUR-03 / FR-RECON-08).
                 // The receipt carries its cost; Costing opens the lot.
-                InventoryModel::postMovement((int)$line['product_id'], $baseQty, 'purchase', $grnId, "GRN #{$grnId} (PO #{$poId})", $tenantId, null, $baseCost, $grnLineId);
+                InventoryModel::postMovement((int)$line['product_id'], $baseQty, 'purchase', $grnId, "GRN #{$grnId} (PO #{$poId})", $tenantId, $locationId, $baseCost, $grnLineId);
                 // Advance the line (in ordered units).
                 Database::query('UPDATE po_lines SET quantity_received = quantity_received + ? WHERE id = ? AND tenant_id = ?', [$qty, $lineId, $tenantId]);
             }

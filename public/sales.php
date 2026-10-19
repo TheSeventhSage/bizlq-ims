@@ -432,7 +432,7 @@ if ($action === 'new') {
           <div class="flex gap-2">
             <div class="flex-1">
               <label class="text-xs text-slate-500">Qty</label>
-              <input type="number" name="items[${idx}][quantity]" step="0.01" min="0.01"
+              <input type="number" name="items[${idx}][quantity]" step="0.0001" min="0.0001"
                      id="qty-${idx}" data-input="recalcLine" data-idx="${idx}"
                      class="w-full px-2 py-1 border border-slate-300 rounded text-sm">
             </div>
@@ -729,7 +729,7 @@ if ($action === 'view' && isset($_GET['id'])) {
           <?php endif; ?>
         </tfoot>
       </table>
-      <?php if ($sale['status'] === 'completed' && $sale['sale_date'] === date('Y-m-d')): ?>
+      <?php if ($sale['status'] === 'completed' && $sale['sale_date'] === \Ims\Modules\Day\Day::businessDate(Tenant::id(), date('Y-m-d'))): ?>
       <form method="POST" data-confirm="Void this sale? Inventory will be restored." class="mb-6">
         <?= CSRF::field() ?>
         <input type="hidden" name="action" value="void">

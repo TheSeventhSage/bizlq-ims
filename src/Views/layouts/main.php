@@ -311,7 +311,7 @@ $notifTones = [
     <?php if (class_exists('Auth') && Auth::check()): ?>
     <?php if (!$continuousMode): /* daily-mode day button; continuous tenants have no open/close day (FR-RECON-10) */ ?>
     <?php if ($dayState === 'open'): ?>
-    <a href="<?= BASE_URL ?>/closing_stock.php?gate=1"
+    <a href="<?= BASE_URL ?>/closing_stock.php?gate=1&amp;date=<?= e((string)($dayRec['date'] ?? date('Y-m-d'))) ?>"
        class="inline-flex items-center gap-2 px-3.5 py-2 bg-ink hover:opacity-90 text-white rounded-lg text-sm font-semibold whitespace-nowrap">
       <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="<?= $notifIcons['lock'] ?>"/></svg>
       <span class="hidden sm:inline">Close Day</span>

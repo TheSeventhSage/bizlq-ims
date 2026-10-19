@@ -64,7 +64,7 @@ tcase('FIN-03', 'P&L revenue equals the financial ledger', $pnl['revenue'] === $
 $vatR = TaxModel::vatReport($today, $today, $T2);
 $vatNet = (int)$vatR['sales_net'] - (int)$vatR['returns_net'];
 tcase('FIN-03b', 'P&L and VAT report agree on net sales', $vatNet === $pnl['revenue'], 'VAT report net ' . $vatNet . ' vs P&L ' . $pnl['revenue'], 'RV-06');
-tcase('FIN-01', 'dashboard revenue today equals independent SQL on completed sales', SaleModel::todayRevenue($T2) === (int)Database::fetchValue("SELECT SUM(revenue) FROM sales WHERE tenant_id=? AND sale_date=? AND status='completed'", [$T2, $today]));
+tcase('FIN-01', 'dashboard revenue today equals completed sales minus returns, by independent SQL', SaleModel::todayRevenue($T2) === (int)Database::fetchValue("SELECT (SELECT COALESCE(SUM(revenue),0) FROM sales WHERE tenant_id=? AND sale_date=? AND status='completed') - (SELECT COALESCE(SUM(refund_net),0) FROM `returns` WHERE tenant_id=? AND return_date=?)", [$T2, $today, $T2, $today]));
 
 echo "\n=== CUS: credit limit ===\n";
 asTenant($T, $u);
