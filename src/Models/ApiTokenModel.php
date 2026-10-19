@@ -28,7 +28,9 @@ class ApiTokenModel
     {
         $tenantId ??= Tenant::id();
         $name  = trim($name) !== '' ? trim($name) : 'API token';
-        $scopes = $scopes === 'read,write' ? 'read,write' : 'read';
+        // 'read' is every resource; 'read:products,read:sales' limits a token to those (F-046).
+        $list = array_values(array_unique(array_filter(array_map('trim', explode(',', $scopes)), fn($x) => preg_match('/^(read|write|read:(products|inventory|sales|purchase-orders))$/', $x))));
+        $scopes = $list ? implode(',', $list) : 'read';
         $secret = self::PREFIX . bin2hex(random_bytes(24));
         $hash   = hash('sha256', $secret);
         Database::query(
@@ -71,6 +73,8 @@ class ApiTokenModel
 
     public static function hasScope(array $token, string $scope): bool
     {
-        return in_array($scope, array_map('trim', explode(',', (string)$token['scopes'])), true);
+        $have = array_map('trim', explode(',', (string)$token['scopes']));
+        // A plain read scope covers every resource.
+        return in_array($scope, $have, true) || (str_starts_with($scope, 'read:') && in_array('read', $have, true));
     }
 }

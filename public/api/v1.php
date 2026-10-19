@@ -65,6 +65,8 @@ if ($method !== 'GET') {
     apiOut(['error' => 'No writable endpoints in v1.'], 501);
 }
 
+if (!ApiTokenModel::hasScope($token, 'read:' . $resource)) apiOut(['error' => 'This token may not read that resource.'], 403);
+
 AuditModel::log('api.request', 'api', (int)$token['id'], null, ['resource' => $resource, 'method' => $method], $tenantId);
 
 switch ($resource) {

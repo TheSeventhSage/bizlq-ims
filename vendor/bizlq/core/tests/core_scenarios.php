@@ -105,6 +105,13 @@ check('a float amount of money is refused (money is integer kobo)', Schema::vali
 check('a decimal-string amount is refused', Schema::validate('sale.upserted', $mut(fn(&$s) => $s['data']['items'][0]['unit_price_kobo'] = '4500.00')) !== []);
 check('an un-normalised phone is refused', Schema::validate('sale.upserted', $mut(fn(&$s) => $s['data']['customer']['phone'] = '08031234567')) !== []);
 check('an unknown status is refused', Schema::validate('sale.upserted', $mut(fn(&$s) => $s['data']['status'] = 'refunded')) !== []);
+$erased = Schema::example('customer.upserted'); $erased['data'] = ['ims_customer_id' => 57, 'name' => 'Erased customer', 'phone' => null, 'email' => null, 'is_active' => false, 'erased' => true];
+check('an erased customer event (phone null) is valid', Schema::validate('customer.upserted', $erased) === []);
+$badPhone = Schema::example('customer.upserted'); $badPhone['data']['phone'] = '08031234567';
+check('a live customer still needs a normalised phone', Schema::validate('customer.upserted', $badPhone) !== []);
+check('the changes page may carry an epoch', Schema::validate('changes.response', Schema::example('changes.response') + ['epoch' => 'abc']) === [] && isset(Schema::example('changes.response')['epoch']));
+$ack = Schema::example('ack.request'); $ack['links'][0]['tenant_id'] = 4;
+check('an ack link may name its business', Schema::validate('ack.request', $ack) === []);
 check('a missing required field is refused', Schema::validate('sale.upserted', $mut(function (&$s) { unset($s['data']['sale_id']); })) !== []);
 check('an extra unknown field is accepted (additive changes within a major)', Schema::validate('sale.upserted', $mut(fn(&$s) => $s['data']['loyalty_points'] = 5)) === []);
 check('a timestamp without an offset is refused', Schema::validate('sale.upserted', $mut(fn(&$s) => $s['occurred_at'] = '2026-10-06 14:05:00')) !== []);

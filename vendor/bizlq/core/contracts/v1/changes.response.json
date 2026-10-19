@@ -4,13 +4,51 @@
   "description": "200 response of GET changes.php: a page of feed events in feed-id order.",
   "schema": {
     "type": "object",
-    "required": ["ok", "head_id", "next_after_id", "events"],
+    "required": [
+      "ok",
+      "head_id",
+      "next_after_id",
+      "events"
+    ],
     "properties": {
-      "ok": { "type": "boolean", "enum": [true] },
-      "head_id": { "type": "integer", "minimum": 0 },
-      "next_after_id": { "type": ["integer", "null"] },
-      "events": { "type": "array", "items": { "type": "object", "required": ["feed_id", "type", "tenant_id", "data"] } }
+      "ok": {
+        "type": "boolean",
+        "enum": [
+          true
+        ]
+      },
+      "head_id": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "next_after_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "events": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "feed_id",
+            "type",
+            "tenant_id",
+            "data"
+          ]
+        }
+      },
+      "epoch": {
+        "type": "string"
+      }
     }
   },
-  "example": { "ok": true, "head_id": 90500, "next_after_id": null, "events": [] }
+  "example": {
+    "ok": true,
+    "head_id": 90500,
+    "next_after_id": null,
+    "events": [],
+    "epoch": "a1b2c3d4e5f60718"
+  }
 }

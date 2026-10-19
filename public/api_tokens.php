@@ -10,7 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     CSRF::require();
     $action = $_POST['action'] ?? '';
     if ($action === 'create') {
-        [$secret] = ApiTokenModel::create(Sanitize::string($_POST['name'] ?? '', 120), ($_POST['scopes'] ?? 'read') === 'read,write' ? 'read,write' : 'read');
+        [$secret] = ApiTokenModel::create(Sanitize::string($_POST['name'] ?? '', 120), Sanitize::string($_POST['scopes'] ?? 'read', 120));
         // Show the plaintext exactly once via a one-shot flash-like session var.
         $_SESSION['new_api_token'] = $secret;
         Flash::success('Token created - copy it now, it will not be shown again.');
@@ -46,7 +46,7 @@ ob_start(); ?>
       <?= CSRF::field() ?><input type="hidden" name="action" value="create">
       <div class="sm:col-span-2"><label class="block text-xs font-medium text-slate-600 mb-1">Name</label><input name="name" required maxlength="120" placeholder="e.g. Reporting integration" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
       <div><label class="block text-xs font-medium text-slate-600 mb-1">Scope</label>
-        <select name="scopes" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"><option value="read">Read only</option><option value="read,write">Read &amp; write (reserved)</option></select></div>
+        <select name="scopes" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"><option value="read">Read only</option><option value="read:products,read:inventory">Read products and stock only</option><option value="read:sales">Read sales only</option><option value="read:purchase-orders">Read purchase orders only</option><option value="read,write">Read &amp; write (reserved)</option></select></div>
       <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">Generate token</button>
     </form>
   </div>

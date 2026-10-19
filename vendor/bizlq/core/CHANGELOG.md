@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.0 - 2026-10-19
+
+### Added (additive contract changes, contract version 1 unchanged)
+
+- `changes.response` and `changes.resync` answers may carry `epoch`, the feed's generation id. A new epoch means the feed was reset and the Customers app must resync (CRM-006).
+- `ack.request` links and failures may carry `tenant_id`. The IMS refuses a link whose business does not own the row (CRM-007).
+- `customer.upserted` may carry `phone: null` with `erased: true`: the customer's personal data was erased under the NDPA, and the Customers app must erase its copy (CRM-002).
+
 ## 2.0.2 - 2026-10-13
 
 ### Changed

@@ -41,6 +41,21 @@ class FeedModel
         Database::query('INSERT INTO integration_state (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [$name, $value]);
     }
 
+    // The feed's generation id; the CRM resyncs when it changes (CRM-006).
+    public static function epoch(): string
+    {
+        $e = self::state('feed_epoch');
+        if ($e === null) { $e = bin2hex(random_bytes(8)); self::setState('feed_epoch', $e); }
+        return $e;
+    }
+
+    public static function rotateEpoch(): string
+    {
+        $e = bin2hex(random_bytes(8));
+        self::setState('feed_epoch', $e);
+        return $e;
+    }
+
     public static function headId(): int
     {
         return (int)Database::fetchValue('SELECT COALESCE(MAX(id), 0) FROM integration_feed');
@@ -179,6 +194,9 @@ class FeedModel
     public static function customerData(int $customerId, int $tenantId): ?array
     {
         $c = Database::fetchOne('SELECT * FROM customers WHERE id = ? AND tenant_id = ?', [$customerId, $tenantId]);
+        if ($c && !empty($c['erased_at'])) {
+            return ['ims_customer_id' => (int)$c['id'], 'name' => 'Erased customer', 'phone' => null, 'email' => null, 'is_active' => false, 'erased' => true];
+        }
         if (!$c || empty($c['phone_e164'])) return null;
         return [
             'ims_customer_id' => (int)$c['id'], 'name' => (string)$c['name'], 'phone' => $c['phone_e164'],
@@ -256,7 +274,7 @@ class FeedModel
                 $entity = $f['entity'] ?? '';
                 if (!in_array($entity, ['sale', 'customer'], true)) continue;
                 $tenant = self::ownerOf($entity, (int)$f['entity_id']);
-                if ($tenant === null) continue;
+                if ($tenant === null || (isset($f['tenant_id']) && (int)$f['tenant_id'] !== $tenant)) continue;
                 Database::query(
                     'INSERT INTO integration_failures (tenant_id, feed_id, entity, entity_id, code, message) VALUES (?,?,?,?,?,?)
                      ON DUPLICATE KEY UPDATE feed_id = VALUES(feed_id), code = VALUES(code), message = VALUES(message), reported_at = NOW()',
@@ -269,7 +287,7 @@ class FeedModel
                 if (!in_array($entity, ['sale', 'customer'], true) || $crmId <= 0) continue;
                 // Only a business with Customer sync on can link.
                 $owner = self::ownerOf($entity, (int)$l['entity_id']);
-                if ($owner === null || !(int)Database::fetchValue('SELECT crm_enabled FROM tenants WHERE id = ?', [$owner])) continue;
+                if ($owner === null || (isset($l['tenant_id']) && (int)$l['tenant_id'] !== $owner) || !(int)Database::fetchValue('SELECT crm_enabled FROM tenants WHERE id = ?', [$owner])) continue;
                 Database::query($entity === 'sale' ? 'UPDATE sales SET crm_customer_id = ? WHERE id = ?' : 'UPDATE customers SET crm_customer_id = ? WHERE id = ?', [$crmId, (int)$l['entity_id']]);
                 // An entity that now links has been applied: its earlier failure is resolved.
                 Database::query('DELETE FROM integration_failures WHERE entity = ? AND entity_id = ?', [$entity, (int)$l['entity_id']]);

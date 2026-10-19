@@ -4,13 +4,57 @@
   "description": "409 response of GET changes.php when the cursor is older than the oldest retained feed row. The IMS never skips ahead silently: the CRM records head_id, runs the snapshot backfill, sets its cursor to head_id and resumes.",
   "schema": {
     "type": "object",
-    "required": ["ok", "error", "head_id", "oldest_retained_id"],
+    "required": [
+      "ok",
+      "error",
+      "head_id",
+      "oldest_retained_id"
+    ],
     "properties": {
-      "ok": { "type": "boolean", "enum": [false] },
-      "error": { "type": "object", "required": ["code", "message"], "properties": { "code": { "type": "string", "enum": ["resync_needed"] }, "message": { "type": "string" } } },
-      "head_id": { "type": "integer", "minimum": 0 },
-      "oldest_retained_id": { "type": "integer", "minimum": 0 }
+      "ok": {
+        "type": "boolean",
+        "enum": [
+          false
+        ]
+      },
+      "error": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "resync_needed"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "head_id": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "oldest_retained_id": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "epoch": {
+        "type": "string"
+      }
     }
   },
-  "example": { "ok": false, "error": { "code": "resync_needed", "message": "Your cursor is older than the retained feed." }, "head_id": 90500, "oldest_retained_id": 88011 }
+  "example": {
+    "ok": false,
+    "error": {
+      "code": "resync_needed",
+      "message": "Your cursor is older than the retained feed."
+    },
+    "head_id": 90500,
+    "oldest_retained_id": 88011
+  }
 }

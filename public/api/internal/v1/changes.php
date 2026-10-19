@@ -21,7 +21,7 @@ if ($page['resync']) {
     InternalApi::respond(409, [
         'ok' => false,
         'error' => ['code' => 'resync_needed', 'message' => 'Your cursor is older than the retained feed.'],
-        'head_id' => $page['head_id'], 'oldest_retained_id' => $page['oldest_retained_id'],
+        'epoch' => FeedModel::epoch(), 'head_id' => $page['head_id'], 'oldest_retained_id' => $page['oldest_retained_id'],
     ]);
 }
-InternalApi::respond(200, ['ok' => true, 'head_id' => $page['head_id'], 'next_after_id' => $page['next_after_id'], 'events' => $page['events']]);
+InternalApi::respond(200, ['ok' => true, 'epoch' => FeedModel::epoch(), 'head_id' => $page['head_id'], 'next_after_id' => $page['next_after_id'], 'events' => $page['events']]);

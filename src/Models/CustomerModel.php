@@ -118,6 +118,24 @@ class CustomerModel
     }
 
     /** Delete a customer only if it has no invoices (protect history). */
+    // NDPA erasure: personal data goes, the money history stays, the Customers app is told.
+    public static function erase(int $id, ?int $tenantId = null): array
+    {
+        $tenantId ??= Tenant::id();
+        $old = self::find($id, $tenantId);
+        if (!$old) return [false, 'Customer not found.'];
+        if (!empty($old['erased_at'])) return [false, 'This customer was already erased.'];
+        Database::transaction(function () use ($id, $tenantId, $old) {
+            Database::query("UPDATE customers SET name = 'Erased customer', email = NULL, phone = NULL, phone_e164 = NULL, address = NULL, notes = NULL, is_active = 0, erased_at = NOW() WHERE id = ? AND tenant_id = ?", [$id, $tenantId]);
+            $sales = array_column(Database::fetchAll('SELECT id FROM sales WHERE customer_id = ? AND tenant_id = ?', [$id, $tenantId]), 'id');
+            Database::query('UPDATE sales SET customer_phone = NULL, customer_name = NULL WHERE customer_id = ? AND tenant_id = ?', [$id, $tenantId]);
+            FeedModel::record($tenantId, 'customer', $id);
+            foreach ($sales as $sid) FeedModel::record($tenantId, 'sale', (int)$sid);
+            AuditModel::log('customer.erase', 'customer', $id, ['name' => $old['name']], ['erased' => true], $tenantId);
+        }, retry: true);
+        return [true, ''];
+    }
+
     public static function delete(int $id, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();

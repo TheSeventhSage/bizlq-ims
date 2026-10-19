@@ -35,6 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'create')     { [$ok, $e] = CustomerModel::create($data); }
     elseif ($action === 'update') { [$ok, $e] = CustomerModel::update((int)$_POST['id'], $data); }
     elseif ($action === 'delete') { [$ok, $e] = CustomerModel::delete((int)$_POST['id']); }
+    elseif ($action === 'erase')  { [$ok, $e] = CustomerModel::erase((int)$_POST['id']); }
     else { $ok = false; $e = 'Unknown action.'; }
     $ok ? Flash::success('Saved.') : Flash::error($e);
     redirect('customers.php');
@@ -186,6 +187,9 @@ ob_start(); ?>
               <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">Save</button>
             </div>
           </form>
+          <?php if (empty($c['erased_at'])): ?>
+          <form method="POST" class="mt-2" data-confirm="Erase the personal details of <?= e($c['name']) ?>? Their invoices and payments stay, with the name removed. This cannot be undone."><?= CSRF::field() ?><input type="hidden" name="action" value="erase"><input type="hidden" name="id" value="<?= (int)$c['id'] ?>"><button class="text-xs font-medium text-red-600 hover:text-red-700">Erase personal data</button></form>
+          <?php endif; ?>
           <?php if ((float)$c['balance'] <= 0): ?>
           <form method="POST" class="mt-2" data-confirm="Delete <?= e(($c['name'])) ?>?"><?= CSRF::field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= $c['id'] ?>"><button class="text-xs font-medium text-red-600 hover:text-red-700">Delete customer</button></form>
           <?php endif; ?>
