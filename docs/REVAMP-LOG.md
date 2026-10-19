@@ -478,3 +478,12 @@ Reports: [waveB-logic.md](reviews/waveB-logic.md) and [waveB-tests.md](reviews/w
 - **Expenses carry no location yet;** they use Main until the Expenses module (Wave D) adds the drawer and location choice.
 
 **Review agents:** _(running)_
+
+## Where the work stands (handoff, 2026-10-19)
+
+- **Branches:** `revamp/wave-c` (Wave C, closed, commit d4c78f2) and `revamp/wave-d` (in progress, commit 3649cdd, cut from wave-c). Nothing is merged to `main`.
+- **Wave D done so far:** the last-Owner race (F-061) and the Returns module (RV-14, RV-15, RV-16, F-050, F-051). Plan cases pass 43 of 57 on the last full run; the full gate suite was 1,761 of 1,761 before the Returns module, and the Returns gate (10/10) and the plan suites passed after it. A full run after the last commit has not been done.
+- **Wave D still to build:** Sales (pricing through `Pricing`, VAT-inclusive setting, discount and price-override limits with the below-cost rule, tenders, credit limit under the customer lock, idempotent submit; closes SAL-05, SAL-06a, SAL-06b, SAL-07, CUS-01, F-049), Customers (AR), Expenses, Cash-up (CSH-01, RV-05).
+- **Wave C review:** both agents were cut off by the weekly usage limit (resets 2026-10-16, already passed) before writing reports. Resume them with `SendMessage` to `a69a147fb0c3ec440` (logic) and `ae0ab1f8bc139d56b` (tests); their worktrees are `_review/wc-logic`, `_review/wc-qa` and `_review/wc-qa-old`. Their databases are `ims_wcl_test` and `ims_wcq_test`. Wave A and B reports are filed in `docs/reviews/` and their findings are fixed.
+- **Not started:** Waves E and F, Phase 4 (the Customers app, session `crm-1b`), Phases 5 and 6.
+- **Owner decisions outstanding:** the dev-data clean-up (1,010 rows from `data_health`); `mysqlcheck -uroot --repair mysql db`; whether the default Cashier role should include `orders.manage`.
