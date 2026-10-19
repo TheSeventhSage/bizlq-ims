@@ -487,3 +487,38 @@ Reports: [waveB-logic.md](reviews/waveB-logic.md) and [waveB-tests.md](reviews/w
 - **Wave C review:** both agents were cut off by the weekly usage limit (resets 2026-10-16, already passed) before writing reports. Resume them with `SendMessage` to `a69a147fb0c3ec440` (logic) and `ae0ab1f8bc139d56b` (tests); their worktrees are `_review/wc-logic`, `_review/wc-qa` and `_review/wc-qa-old`. Their databases are `ims_wcl_test` and `ims_wcq_test`. Wave A and B reports are filed in `docs/reviews/` and their findings are fixed.
 - **Not started:** Waves E and F, Phase 4 (the Customers app, session `crm-1b`), Phases 5 and 6.
 - **Owner decisions outstanding:** the dev-data clean-up (1,010 rows from `data_health`); `mysqlcheck -uroot --repair mysql db`; whether the default Cashier role should include `orders.manage`.
+
+## Wave D (branch `revamp/wave-d`)
+
+### Built
+
+- **Returns module (RV-14, RV-15, RV-16, F-050, F-051).**
+  - One transaction in the plan's lock order (day, products, sale); returnable quantity is read under the sale lock.
+  - Refund, tax and restored cost are cumulative shares that end exactly on the line totals.
+  - Each line is restocked or written off (migration 048): a write-off reverses revenue and tax, restores no stock and keeps its cost.
+  - A sale with any return cannot be voided.
+  - Small shops refund on a later day while the `returns.later_day` setting is on.
+- **Last Owner kept under concurrency (F-061).** Owner rows are locked in id order and counted from the locked rows.
+- **Sales (RV-04, RV-07, RV-12, RV-13, F-049):**
+  - sales price through `Pricing` (no negative share; the default tax class now applies through `TaxService::resolve`; VAT added or included by the `vat_inclusive` setting);
+  - `SalePolicy`: a discount, a price change or a sale below cost needs its ability, and the role's limit applies. An over-limit discount is refused with no PIN (the owner's default). A 100% discount must be marked as a free item. Allowed overrides are audited;
+  - tenders per sale (`sale_payments`: cash, POS, transfer, USSD, split), and the payments must add up to the total;
+  - a credit sale checks the customer's limit under the customer lock; only an explicit, audited override passes (a limit of 0 means no limit);
+  - a repeated submit with the same key returns the first sale;
+  - the sale form gets "Paid by" and a submit key.
+- **Cash-up (RV-05, CSH-01).** Expected cash = opening float + cash tenders + cash receipts - cash refunds - drawer expenses. Expenses carry `paid_from` (drawer or bank, new ones default to drawer) and a location. The float is the `cash.opening_float` setting.
+- Migration 049 adds the tenders table, the VAT-inclusive column, expense source and location, sale keys, and backfills a cash tender and payment method for old cash sales.
+
+### Evidence
+
+- Gates: returns 10/10 and sales 19/19, each written to fail without its rule. `run_all --plan`: 1,790 of 1,790; the dev database is untouched.
+- Plan cases newly passing: RACE-01, RACE-03, RACE-04, RET-01, RET-02, RET-03, UOM-02a, UOM-02b, CSH-01, CUS-01, SAL-06a, SAL-06b, SAL-07, SAL-05 and CAT-03. Four of those were rewritten because they assumed the old model: UOM-02 (no fractional units; it sells 0.001 kg), RET-02 (a real write-off), CSH-01 (it needs tenders and a float) and CAT-03 (the owner picks weighted average).
+- The plan suites now pass all but FIN-02, FIN-03, FIN-03b (reports, Wave E), INT-05 (Wave F) and PLN-03 to PLN-06 (billing, Wave F).
+
+### Deviations from the plan, with reason
+
+- **The customer, invoice, expense and cash-up pages stay old pages behind the guard.** Their rules moved into services (credit limit, sequences, tenders, drawer expenses). Routed pages and the `PrintDocument` invoice come with Phase 5, as for the Wave C pages.
+- **Not built yet in Customers (AR):** the ageing setting, "created at the till with `customers.create`" for new customers. They need UI that Phase 5 builds.
+- **Not built yet in Expenses and Cash-up:** the expense category list and input tax (RV-28 for expenses), pay-ins, drops and supplier payments in the expected cash, and the blind count with `cash.count`. The drawer figure above is the part the plan cases test.
+
+**Review agents:** _(running)_
