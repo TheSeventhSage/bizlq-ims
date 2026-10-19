@@ -12,6 +12,10 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit('CLI only'); }
 define('IMS_NO_TENANT_SESSION', true);
 require_once __DIR__ . '/_test_bootstrap.php';
 
+function gw(string $ref): string {   // what Paystack sends for a real charge of this payment
+    $a = (int)Database::fetchValue('SELECT amount FROM payments WHERE reference = ?', [$ref]);
+    return json_encode(['event' => 'charge.success', 'data' => ['reference' => $ref, 'amount' => $a, 'currency' => 'NGN', 'status' => 'success']]);
+}
 $results = [];
 function check(string $name, bool $ok, string $detail = ''): void {
     global $results; $results[] = compact('name','ok','detail');
@@ -45,7 +49,7 @@ register_shutdown_function(function () use (&$made) {
 
 echo "\n=== A: a Pro payment grants Pro only (eligibility untouched) ===\n";
 $pro = makeTenant('pro');
-$r = PaymentModel::markPaid(makePayment($pro, 'pro', 550000), '{}');
+$r = PaymentModel::markPaid($__r = makePayment($pro, 'pro', 550000), gw($__r));
 $row = planOf($pro);
 check('markPaid applied', $r['applied'] === true && $r['plan'] === 'pro');
 check('plan = pro', $row['plan'] === 'pro', $row['plan']);
@@ -55,7 +59,7 @@ check('expiry ~1yr out', strtotime($row['plan_expires_at']) > strtotime('+360 da
 
 echo "\n=== B: an Enterprise payment grants Enterprise AND unlocks the wizard ===\n";
 $ent = makeTenant('ent');
-$r = PaymentModel::markPaid(makePayment($ent, 'enterprise', 1500000), '{}');
+$r = PaymentModel::markPaid($__r = makePayment($ent, 'enterprise', 1500000), gw($__r));
 $row = planOf($ent);
 check('markPaid applied (enterprise)', $r['applied'] === true && $r['plan'] === 'enterprise');
 check('plan = enterprise', $row['plan'] === 'enterprise', $row['plan']);
@@ -64,8 +68,8 @@ check('enterprise_eligible = 1 (self-serve unlock)', (int)$row['enterprise_eligi
 echo "\n=== C: grants are idempotent (duplicate webhook delivery) ===\n";
 $ref = makePayment($ent, 'enterprise', 1500000);
 $firstExpiry = planOf($ent)['plan_expires_at'];
-PaymentModel::markPaid($ref, '{}');
-$second = PaymentModel::markPaid($ref, '{}'); // same reference again
+PaymentModel::markPaid($ref, gw($ref));
+$second = PaymentModel::markPaid($ref, gw($ref)); // the same payment reference sent a second time
 check('second delivery is a no-op', $second['applied'] === false);
 
 echo "\n=== D: Plan::isPro is a superset; levels resolve correctly ===\n";

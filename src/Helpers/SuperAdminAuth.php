@@ -82,6 +82,7 @@ class SuperAdminAuth
             [$admin['id']]
         );
         session_regenerate_id(true);
+        unset($_SESSION['csrf_token']);
         $_SESSION['super_admin_id'] = $admin['id'];
         $_SESSION['super_admin_username'] = $admin['username'];
         $_SESSION['last_activity']  = time();

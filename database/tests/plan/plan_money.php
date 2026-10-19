@@ -48,8 +48,8 @@ Database::query("UPDATE tenants SET operating_mode = 'daily' WHERE id = ?", [$T2
 Database::query("INSERT INTO tenant_settings (tenant_id, `key`, `value`, updated_at) VALUES (?, 'cash.opening_float', '1000000', NOW())", [$T2]);
 $g = planProduct($T2, 'Goods', 1000000, 500000, 100);
 $cashSale = SaleModel::create($today, [['product_id' => $g, 'quantity' => 5, 'unit_price' => 1000000]]);      // N50,000 paid in cash
-SaleModel::create($today, [['product_id' => $g, 'quantity' => 3, 'unit_price' => 1000000]], '', ['payments' => [['method' => 'pos', 'amount' => 3000000]]]);       // N30,000 by POS
-SaleModel::create($today, [['product_id' => $g, 'quantity' => 2, 'unit_price' => 1000000]], '', ['payments' => [['method' => 'transfer', 'amount' => 2000000]]]);  // N20,000 by transfer
+SaleModel::create($today, [['product_id' => $g, 'quantity' => 3, 'unit_price' => 1000000]], '', ['payments' => [['method' => 'pos', 'amount' => 3000000]]]);       // thirty thousand naira paid by the POS terminal
+SaleModel::create($today, [['product_id' => $g, 'quantity' => 2, 'unit_price' => 1000000]], '', ['payments' => [['method' => 'transfer', 'amount' => 2000000]]]);  // twenty thousand naira paid by bank transfer today
 $item = Database::fetchOne('SELECT id FROM sale_items WHERE sale_id = ?', [$cashSale['sale_id']]);
 ReturnModel::create((int)$cashSale['sale_id'], [['sale_item_id' => $item['id'], 'quantity' => 0.2]], 'cash', 'refund', $T2); // N2,000 cash refund
 ExpenseModel::create('Fuel', 500000, $today, 'paid from the drawer');                                         // N5,000 from the drawer
@@ -90,7 +90,7 @@ tcase('RET-02', 'a damaged return can be written off instead of going back on th
 
 echo "\n=== UOM: weighed goods ===\n";
 $kg = planProduct($T, 'Rice (kg)', 150000, 100000, 10, 'kg');
-// Whole unit factors (F-060): weighed goods sell in fractions of the base unit.
+// Weighed goods sell in fractions of the base unit (F-060).
 $s = $sale([['product_id' => $kg, 'quantity' => 0.001, 'unit_price' => 150000]]);
 tcase('UOM-02a', 'selling 1 g of rice kept in kg leaves 9.999 kg', $s['success'] && abs(onHand($kg) - 9.999) < 0.0001, ($s['success'] ? 'on hand ' . onHand($kg) . ' kg' : 'refused: ' . ($s['error'] ?? '')), 'RV-03');
 $s = $sale([['product_id' => $kg, 'quantity' => 0.25, 'unit_price' => 150000]]);

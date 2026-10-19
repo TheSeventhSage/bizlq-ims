@@ -9,7 +9,7 @@ if ($bad > 0) throw new RuntimeException("044: {$bad} unit(s) are not whole fact
 $pdo->exec('ALTER TABLE product_uoms MODIFY factor INT UNSIGNED NOT NULL');
 if (!$has('product_uoms', 'chk_uom_factor')) $pdo->exec('ALTER TABLE product_uoms ADD CONSTRAINT chk_uom_factor CHECK (factor >= 2)');
 
-// A business with two Main rows keeps the oldest as Main.
+// A business with two Main rows keeps its oldest one.
 $pdo->exec('UPDATE locations l JOIN (SELECT tenant_id, MIN(id) AS keep FROM locations WHERE is_main = 1 GROUP BY tenant_id) m ON m.tenant_id = l.tenant_id SET l.is_main = 0 WHERE l.is_main = 1 AND l.id <> m.keep');
 if (!$col('locations', 'main_guard')) $pdo->exec('ALTER TABLE locations ADD COLUMN main_guard TINYINT AS (IF(is_main = 1, 1, NULL)) STORED, ADD UNIQUE KEY uq_location_one_main (tenant_id, main_guard)');
 

@@ -32,11 +32,19 @@ final class Returns
             if (count($items) !== count($want)) throw new RuntimeException('A line does not belong to this sale.');
             // Lock order: day, products, customer, then the sale (plan 3.8).
             Stock::lock($tid, array_column($items, 'product_id'));
+            $cid = Database::fetchValue('SELECT customer_id FROM sales WHERE id = ? AND tenant_id = ?', [$saleId, $tid]);
+            if ($cid) Database::fetchValue('SELECT id FROM customers WHERE id = ? AND tenant_id = ? FOR UPDATE', [(int)$cid, $tid]);
             $sale = Database::fetchOne('SELECT * FROM sales WHERE id = ? AND tenant_id = ? FOR UPDATE', [$saleId, $tid]);
             if (!$sale || $sale['status'] !== 'completed') throw new RuntimeException('This sale was cancelled - there is nothing to return.');
             $customerId = $sale['customer_id'] ? (int)$sale['customer_id'] : null;
             if ($refundMethod === 'credit_note' && !$customerId) throw new RuntimeException('A credit note needs a customer - this was an anonymous sale. Refund cash instead.');
 
+            // An unpaid credit sale refunds by credit note, never cash.
+            if ($refundMethod === 'cash' && ($sale['payment_type'] ?? 'cash') === 'credit'
+                && (int)Database::fetchValue("SELECT COALESCE(SUM(total - amount_paid),0) FROM invoices WHERE sale_id = ? AND tenant_id = ? AND status IN ('unpaid','partial')", [$saleId, $tid]) > 0) {
+                throw new RuntimeException('This credit sale is not fully paid yet, so refund it by credit note.');
+            }
+            $inclusive = (bool)Database::fetchValue('SELECT vat_inclusive FROM tenants WHERE id = ?', [$tid]);
             $prepared = [];
             foreach ($items as $si) {
                 $sid = (int)$si['id'];
@@ -50,8 +58,15 @@ final class Returns
                 if ($done + $q > $sold) throw new RuntimeException('Cannot return ' . fmt_qty(Qty::float($q)) . ' - only ' . fmt_qty(Qty::float($sold - $done)) . ' of that line remains returnable.');
                 // Cumulative shares end exactly on the line totals (RV-16).
                 $soldS = Qty::str($sold);
-                $net = Money::ratio((int)$si['line_revenue'], Qty::str($done + $q), $soldS) - (int)$before['net'];
-                $tax = Money::ratio((int)$si['tax_amount'], Qty::str($done + $q), $soldS) - (int)$before['tax'];
+                if ($inclusive) {
+                    // With VAT included, share gross and tax; net is left.
+                    $gross = Money::ratio((int)$si['line_revenue'] + (int)$si['tax_amount'], Qty::str($done + $q), $soldS) - ((int)$before['net'] + (int)$before['tax']);
+                    $tax = min($gross, Money::ratio((int)$si['tax_amount'], Qty::str($done + $q), $soldS) - (int)$before['tax']);
+                    $net = $gross - $tax;
+                } else {
+                    $net = Money::ratio((int)$si['line_revenue'], Qty::str($done + $q), $soldS) - (int)$before['net'];
+                    $tax = Money::ratio((int)$si['tax_amount'], Qty::str($done + $q), $soldS) - (int)$before['tax'];
+                }
                 $restocked = Qty::of($before['rq']) + ($writeOff ? 0 : $q);
                 $cogs = $writeOff ? 0 : Money::ratio((int)$si['line_cogs'], Qty::str($restocked), $soldS) - (int)$before['cogs'];
                 $prepared[] = ['si' => $si, 'q' => $q, 'net' => $net, 'tax' => $tax, 'cogs' => $cogs, 'write_off' => $writeOff];

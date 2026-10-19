@@ -144,10 +144,12 @@ ob_start(); ?>
   <!-- Expected cash breakdown -->
   <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 mb-4">
     <h3 class="text-sm font-semibold text-slate-700 mb-3">Expected drawer cash · <?= e($date) ?><?= count($cashLocs) > 1 ? ' · all locations' : '' ?></h3>
-    <div class="grid sm:grid-cols-4 gap-3 text-sm">
-      <div><div class="text-xs text-slate-500">Cash sales</div><div class="font-semibold text-slate-900"><?= money($breakdown['sales']) ?></div></div>
+    <div class="grid sm:grid-cols-6 gap-3 text-sm">
+      <div><div class="text-xs text-slate-500">Opening float</div><div class="font-semibold text-slate-900"><?= money($breakdown['float'] ?? 0) ?></div></div>
+      <div><div class="text-xs text-slate-500">+ Cash sales</div><div class="font-semibold text-slate-900"><?= money($breakdown['sales']) ?></div></div>
       <div><div class="text-xs text-slate-500">+ Cash receipts</div><div class="font-semibold text-green-700"><?= money($breakdown['receipts']) ?></div></div>
       <div><div class="text-xs text-slate-500">− Cash refunds</div><div class="font-semibold text-red-600"><?= money($breakdown['refunds']) ?></div></div>
+      <div><div class="text-xs text-slate-500">− Drawer expenses</div><div class="font-semibold text-red-600"><?= money($breakdown['drawer_expenses'] ?? 0) ?></div></div>
       <div class="border-l border-slate-100 pl-3"><div class="text-xs text-slate-500">Expected</div><div class="font-bold text-slate-900"><?= money($breakdown['expected']) ?></div></div>
     </div>
     <p class="text-xs text-slate-400 mt-2">Credit sales are excluded - they are receivables, not drawer cash.<?= count($cashLocs) > 1 ? ' A cash-up for one location counts the cash sales and refunds made there; customer receipts belong to the all-locations figure.' : '' ?></p>

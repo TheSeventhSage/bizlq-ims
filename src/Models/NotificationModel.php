@@ -108,7 +108,7 @@ class NotificationModel
         // Daily sales summary (yesterday)
         if ((int)$prefs['daily_summary'] === 1 && $prefs['daily_summary_last_sent'] !== $today) {
             $y = date('Y-m-d', strtotime('-1 day'));
-            // Yesterday's figures come from the ledger, so returns are in (RV-06).
+            // Yesterday's figures come from the ledger, returns included (RV-06).
             $led = \Ims\Modules\Reports\Reports::totals($tenantId, $y, $y);
             $rev = $led['revenue'];
             $gp  = $led['revenue'] - $led['cogs'];

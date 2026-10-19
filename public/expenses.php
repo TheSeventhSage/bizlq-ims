@@ -27,7 +27,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($postAction === 'create') {
-            ExpenseModel::create($cat, $amount, $date, $desc, $receiptPath);
+            $paidFrom = ($_POST['paid_from'] ?? 'drawer') === 'bank' ? 'bank' : 'drawer';
+            $locId = Tier::feature('locations') && !empty($_POST['location_id']) && LocationModel::find((int)$_POST['location_id']) ? (int)$_POST['location_id'] : null;
+            ExpenseModel::create($cat, $amount, $date, $desc, $receiptPath, $paidFrom, $locId);
             $msg = 'Expense recorded.';
         } else {
             ExpenseModel::update($id, $cat, $amount, $date, $desc, $receiptPath);
@@ -78,6 +80,20 @@ ob_start(); ?>
       <?= CSRF::field() ?>
       <input type="hidden" name="action" value="<?= $editExp ? 'update' : 'create' ?>">
       <?php if ($editExp): ?><input type="hidden" name="id" value="<?= $editExp['id'] ?>"><?php endif; ?>
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1" for="paid_from">Paid from</label>
+        <select id="paid_from" name="paid_from" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+          <option value="drawer">Cash drawer</option><option value="bank">Bank or transfer</option>
+        </select>
+      </div>
+      <?php if (Tier::feature('locations')): ?>
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1" for="exp_loc">Location</label>
+        <select id="exp_loc" name="location_id" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+          <?php foreach (LocationModel::all(null, true) as $loc): ?><option value="<?= (int)$loc['id'] ?>"><?= e($loc['name']) ?></option><?php endforeach; ?>
+        </select>
+      </div>
+      <?php endif; ?>
       <div>
         <label class="block text-xs font-medium text-slate-700 mb-1">Category *</label>
         <select name="category" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">

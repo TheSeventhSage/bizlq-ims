@@ -14,6 +14,10 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit('CLI only'); }
 define('IMS_NO_TENANT_SESSION', true);
 require_once __DIR__ . '/_test_bootstrap.php';
 
+function gw(string $ref): string {   // what Paystack sends for a real charge of this payment
+    $a = (int)Database::fetchValue('SELECT amount FROM payments WHERE reference = ?', [$ref]);
+    return json_encode(['event' => 'charge.success', 'data' => ['reference' => $ref, 'amount' => $a, 'currency' => 'NGN', 'status' => 'success']]);
+}
 $results = [];
 function check(string $name, bool $ok, string $detail = ''): void {
     global $results; $results[] = compact('name','ok','detail');
@@ -50,14 +54,14 @@ $T = makeTenant('paid', 'free');
 $_SESSION['tenant_id'] = $T;
 NotificationModel::save(['email_to' => 'owner@rel.test', 'payment_receipt' => 1], $T);
 $ref = mkPayment($T, 'enterprise', 'pending');
-$r1 = PaymentModel::markPaid($ref, '{"ok":1}');
+$r1 = PaymentModel::markPaid($ref, gw($ref));
 check('markPaid applied', $r1['applied'] === true && $r1['plan'] === 'enterprise');
 $tenant = Database::fetchOne('SELECT plan, plan_source, plan_expires_at, enterprise_eligible FROM tenants WHERE id=?', [$T]);
 check('plan granted enterprise via paystack', $tenant['plan'] === 'enterprise' && $tenant['plan_source'] === 'paystack');
 check('enterprise_eligible unlocked', (int)$tenant['enterprise_eligible'] === 1);
 check('expiry ~1 year out', strtotime($tenant['plan_expires_at']) > strtotime('+300 days'));
 check('receipt email queued', (int)Database::fetchValue("SELECT COUNT(*) FROM jobs WHERE tenant_id=? AND type='email'", [$T]) === 1);
-$r2 = PaymentModel::markPaid($ref, '{"ok":1}');
+$r2 = PaymentModel::markPaid($ref, gw($ref));
 check('second markPaid is a no-op (idempotent)', $r2['applied'] === false);
 check('no duplicate receipt queued', (int)Database::fetchValue("SELECT COUNT(*) FROM jobs WHERE tenant_id=? AND type='email'", [$T]) === 1);
 
@@ -83,7 +87,7 @@ $refFail  = mkPayment($G, 'pro', 'pending', 'DATE_SUB(NOW(), INTERVAL 10 MINUTE)
 $refWait  = mkPayment($G, 'pro', 'pending', 'DATE_SUB(NOW(), INTERVAL 10 MINUTE)');
 $refFresh = mkPayment($G, 'pro', 'pending', 'NOW()');   // too new: excluded by the 300s age gate
 $fakeMap = [
-    $refWin  => ['status' => true, 'data' => ['status' => 'success']],
+    $refWin  => ['status' => true, 'data' => ['status' => 'success', 'reference' => $refWin, 'amount' => (int)Database::fetchValue('SELECT amount FROM payments WHERE reference = ?', [$refWin]), 'currency' => 'NGN']],
     $refFail => ['status' => true, 'data' => ['status' => 'failed']],
     $refWait => ['status' => true, 'data' => ['status' => 'ongoing']],
 ];

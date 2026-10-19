@@ -105,7 +105,9 @@ check('a user deactivated after signing in is signed out', $r['status'] === 302 
 Database::query('UPDATE users SET is_active = 1 WHERE username = ?', [$cashier]);
 Database::query("UPDATE tenants SET plan = 'free', trial_ends_at = NOW() - INTERVAL 1 DAY WHERE id = ?", [$T]);
 $r = http($port, 'GET', '/settings', $jo);
-check('an expired business is sent to the plan page', $r['status'] === 302 && str_contains($r['head'], 'upgrade.php'));
+check('an expired business can still read its settings (read-only, RV-19)', $r['status'] === 200 && str_contains($r['body'], 'read-only'));
+$r = http($port, 'POST', '/settings', $jo, ['csrf_token' => token($r['body']), 'security__require_2fa' => '1']);
+check('...but a write is sent to the plan page', str_contains($r['head'] . $r['body'], 'upgrade.php'));
 Database::query("UPDATE tenants SET plan = 'pro', trial_ends_at = NULL WHERE id = ?", [$T]);
 stopTestServer($proc);
 

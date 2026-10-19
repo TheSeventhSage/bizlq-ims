@@ -562,3 +562,47 @@ Reports: [waveC-logic.md](reviews/waveC-logic.md) and [waveC-tests.md](reviews/w
 - **`order_pages` table and the kernel route for the public order page are not built.** `/o/<slug>` works today through its rewrite. Moving it needs the same Phase 5 front-end pass.
 - **The throttle state table for digests is not built;** the `*_last_sent` columns already throttle once a day.
 - **"One CSV response" (F-057) is not done:** five pages still write their own CSV. Core has the safe `Csv` helper; swapping them is Phase 5 clean-up.
+
+## Wave D review results (fixed on `revamp/wave-f`)
+
+Reports: [waveD-logic.md](reviews/waveD-logic.md) and [waveD-tests.md](reviews/waveD-tests.md). The logic reviewer checked 685 baskets against an independent bcmath implementation and 1,359 cumulative returns: no failure. Extra checks in the sales gate (now 28/28) cover each finding below.
+
+**Fixed, each with a test:**
+- **Two concurrent voids of one sale both succeeded, and a void took no day lock (High).** Fixed in the Wave C fixes; the void now runs day, products ascending, then the sale, re-checks the status under the lock, and retries a deadlock.
+- **The credit limit was not held under concurrency (High).** The balance was read from a stale snapshot after the customer lock. It is now a locking read; four parallel credit sales over one limit let exactly one through.
+- **A credit sale could be refunded in cash while its invoice stayed unpaid (High).** Refused; the refund goes by credit note.
+- **A unit-of-measure line skipped the price-override rule (High/Medium).** The list price per ordered unit is compared, so a carton sold far below list is refused.
+- **`returns.writeoff` and `credit.sell` were never checked.** Both are enforced.
+- **Inclusive-mode returns rounded wrongly (plan 3.11).** Returns share the gross and the tax, and net is what is left; three thirds refund the gross exactly, each within a kobo of a third.
+- **Discount and price limits stacked (a Manager sold 27% below list).** A line with both is held to the larger of the two limits.
+- **The sale preview used the old algorithm.** It now splits by largest remainder, adds or includes VAT, and uses the same tax rates as the server.
+- **The till could not send "free" or a credit override, and typing a price of 0 skipped the free rule.** Two checkboxes were added, and any zero-value line must be marked free.
+- **The expense page could not choose drawer or bank, or a location; the Main drawer ignored expenses with no location; the cash-up page did not show float and drawer expenses.** All three fixed.
+- **An empty basket created a sale and used a receipt number;** it is refused.
+- **Returns took no customer lock;** they now lock day, products, customer, then the sale.
+- **The Void button showed after a return;** it is hidden.
+- **Comment rule:** over-long comments in the new code were rewritten.
+
+**Kept, with reason:**
+- The audit rows for sale create, void and return are written after commit (Audit-in-transaction is a Platform item in Phase 5).
+- A zero-value return by credit note is refused (cosmetic).
+- Cash refunds of POS-paid sales still reduce the drawer, because the refund method is only cash or credit note; a refund tender needs the payment form rework in Phase 5.
+- Returns and sales have no per-user idempotency key beyond the basket key.
+
+## Wave F (branch `revamp/wave-f`)
+
+- **Billing (RV-08, RV-09, RV-10, RV-19):**
+  - a payment is granted by a guarded update (`status = 'pending'` to `'success'`), so webhook and callback racing give one grant (PLN-03: 15 of 15 trials single);
+  - the gateway's amount and currency must match the order, and a payload with no amount is refused (PLN-04);
+  - Paystack calls have a 5 s connect and 15 s total timeout (PLN-05);
+  - after expiry the records stay readable and exportable by every signed-in user, and writes go to the plan page; the dashboard sends the owner there and staff get a plan-ended notice (PLN-06). A banner says the business is read-only.
+- **Integration (RV-21):** an acknowledgement links a sale or customer only for a business that has Customer sync on (INT-05).
+- **Upgrade wizard (RV-26, F-054):** the tax class, batch tracking and default supplier chosen in the wizard are applied at commit; the owner picks daily or continuous trading at upgrade; Enterprise gets an explicit FIFO setting.
+- **Identity:** the form token is renewed at sign-in (tenant and super-admin), and super-admin sign-out is a POST with a token.
+- **Evidence:** the Wave F gate passes 18/18. **`run_all --plan`: 1,836 of 1,836, and all 61 plan cases pass** (they were 33 pass and 28 fail after Wave A); the dev database is untouched.
+
+**Deviations from the plan, with reason:**
+- **The Api, SuperAdmin and Public modules stay old pages behind the guard** (login, registration, 2FA, the public order page, API tokens, super-admin screens). Their logic and rules are covered above; moving them onto the kernel front end is part of Phase 5.
+- **Not built:** the Api token lookup under an explicit context, and the Public `AuthShell` pages. They need the shell merge in Phase 5.
+
+**Review agents (Waves E and F together, to save a cycle):** _(running)_

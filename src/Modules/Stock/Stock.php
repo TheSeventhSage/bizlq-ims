@@ -41,7 +41,7 @@ final class Stock
         $loc = self::location($locationId, $tid);
         $current = self::lockRow($pid, $tid);
         if ($locationId === null) {
-            // A count of the whole product cannot go below what other locations hold.
+            // A whole-product count cannot go below stock held elsewhere.
             if ($t < self::heldElsewhere($pid, $tid)) throw new RuntimeException('The count is below the stock held at other locations. Count each location instead.');
             $d = $t - $current;
         } elseif ($loc['non_main'] !== null) {

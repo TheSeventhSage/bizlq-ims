@@ -1,5 +1,5 @@
 <?php
-// Gate: report totals from the ledger and the breakdown invariant (RV-06).
+// Gate: report totals from the ledger, and the breakdown invariant.
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit('CLI only'); }
 define('IMS_NO_TENANT_SESSION', true);
 require_once __DIR__ . '/_test_bootstrap.php';

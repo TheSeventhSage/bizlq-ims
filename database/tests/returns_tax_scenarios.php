@@ -140,12 +140,6 @@ check('return movement typed `return`',
 check('ledger contra rows dated TODAY',
     (int)Database::fetchValue("SELECT COUNT(*) FROM financial_ledger WHERE tenant_id=? AND reference_type='return' AND reference_id=? AND ledger_date=?", [$T, $ret['return_id'], date('Y-m-d')]) === 2);
 
-echo "\n=== H: over-return is blocked (only 6 of that line remain) ===\n";
-$bad = ReturnModel::create($creditSaleId, [['sale_item_id'=>$si['id'], 'quantity'=>7]], 'cash');
-check('over-return blocked', $bad['success'] === false, $bad['error'] ?? '');
-$ok2 = ReturnModel::create($creditSaleId, [['sale_item_id'=>$si['id'], 'quantity'=>6]], 'cash');
-check('returning the exact remainder is allowed', $ok2['success'] === true, $ok2['error'] ?? '');
-
 echo "\n=== I: the credit note offset the customer's balance ===\n";
 // Invoice was 1075; a 430 credit note settles part of it → balance 645.
 check('balance reduced by the credit note', abs(K(CustomerModel::balance($cust)) - 645) < 0.01, 'bal=' . K(CustomerModel::balance($cust)));
@@ -155,6 +149,12 @@ check('settled through the AR subledger',
     (int)Database::fetchValue("SELECT COUNT(*) FROM customer_payments WHERE tenant_id=? AND method='credit_note'", [$T]) >= 1);
 check('no revenue double-count: credit note posted nothing to the ledger',
     (int)Database::fetchValue("SELECT COUNT(*) FROM financial_ledger WHERE tenant_id=? AND reference_type='credit_note'", [$T]) === 0);
+
+echo "\n=== H: over-return is blocked (only 6 of that line remain) ===\n";
+$bad = ReturnModel::create($creditSaleId, [['sale_item_id'=>$si['id'], 'quantity'=>7]], 'cash');
+check('over-return blocked', $bad['success'] === false, $bad['error'] ?? '');
+$ok2 = ReturnModel::create($creditSaleId, [['sale_item_id'=>$si['id'], 'quantity'=>6]], 'credit_note');
+check('returning the exact remainder is allowed', $ok2['success'] === true, $ok2['error'] ?? '');
 
 echo "\n=== J: a return works against a sale from an ALREADY-CLOSED day (FR-RET-04) ===\n";
 // Simulate: backdate the credit sale to yesterday and close that day. The return must still work,

@@ -5,7 +5,7 @@ namespace Ims\Modules\Reports;
 
 use Bizlq\Core\Database;
 
-// Money totals come from the ledger; breakdowns come from the lines.
+// Totals come from the ledger; breakdowns come from lines.
 final class Reports
 {
     /** @return array{revenue:int, cogs:int, expenses:int} */

@@ -77,6 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'company_legal_name' => Sanitize::string($_POST['company_legal_name'] ?? '', 200),
             'tax_id'             => Sanitize::string($_POST['tax_id'] ?? '', 100),
             'main_location_name' => Sanitize::string($_POST['main_location_name'] ?? '', 120) ?: 'Main Location',
+            'operating_mode'     => ($_POST['operating_mode'] ?? '') === 'daily' ? 'daily' : 'continuous',
         ]]);
         redirect('upgrade_enterprise.php?stage=enrich');
     }
@@ -202,6 +203,14 @@ ob_start(); ?>
         <input type="text" name="main_location_name" maxlength="120" value="<?= e($scaffold['main_location_name'] ?? 'Main Location') ?>"
                class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" placeholder="Main Location">
         <p class="text-xs text-slate-400 mt-1">All your current stock will be assigned to this location, quantities unchanged.</p>
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block text-sm font-medium text-slate-700 mb-1" for="op_mode">How do you trade?</label>
+        <select id="op_mode" name="operating_mode" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+          <option value="continuous" <?= ($scaffold['operating_mode'] ?? 'continuous') === 'continuous' ? 'selected' : '' ?>>Continuously, with no daily open and close</option>
+          <option value="daily" <?= ($scaffold['operating_mode'] ?? '') === 'daily' ? 'selected' : '' ?>>Day by day: open and close each business day</option>
+        </select>
+        <p class="text-xs text-slate-400 mt-1">You can change this later in Settings.</p>
       </div>
     </div>
     <div class="flex items-center gap-3 pt-2 border-t border-slate-100">

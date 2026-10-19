@@ -21,8 +21,10 @@
   </nav>
   <div class="ml-auto flex items-center gap-4 text-sm">
     <span class="text-slate-400"><?= e(SuperAdminAuth::username() ?? 'admin') ?></span>
-    <a href="<?= BASE_URL ?>/superadmin/logout.php"
-       class="px-3 py-1.5 bg-slate-800 hover:bg-red-600 text-slate-200 hover:text-white rounded-lg">Log out</a>
+    <form method="POST" action="<?= BASE_URL ?>/superadmin/logout.php" class="contents">
+      <?= CSRF::field() ?>
+      <button type="submit" class="px-3 py-1.5 bg-slate-800 hover:bg-red-600 text-slate-200 hover:text-white rounded-lg">Log out</button>
+    </form>
   </div>
 </header>
 

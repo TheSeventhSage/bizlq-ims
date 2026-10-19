@@ -69,8 +69,8 @@ class OrderModel
 
     // ── what the customer sees ────────────────────────────────────────────────
 
-    // Shown net of open orders, a display hold with no ledger change (RV-24).
-    // Products that can be ordered now, with their price in kobo; cost is never exposed.
+    // Shown net of open orders; a display hold only.
+    // Products orderable now, priced in kobo; cost is never shown.
     public static function catalogue(int $tenantId): array
     {
         return Database::fetchAll(

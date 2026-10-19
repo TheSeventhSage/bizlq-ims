@@ -106,7 +106,7 @@ class UserModel
         $tenantId ??= Tenant::id();
         $user = self::find($id, $tenantId);
         if (!$user) return [false, 'User not found.'];
-        // Owner rows are locked in id order before the count (F-061).
+        // Owner rows lock in id order before the count (F-061).
         $ok = Database::transaction(function () use ($id, $active, $user, $tenantId) {
             if (!$active && self::isOwnerRow($user, $tenantId)) {
                 $ownerRoleId = RoleModel::ownerRoleId($tenantId);

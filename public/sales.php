@@ -54,6 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'discount'   => Tier::feature('tax') ? Sanitize::money($item['discount'] ?? 0) : 0,
                 // FR-UOM-01: the unit the qty/price were entered in. Ignored unless UoM is on.
                 'uom_id'     => Tier::feature('uom') ? (((int)($item['uom_id'] ?? 0)) ?: null) : null,
+                'free'       => !empty($_POST['free_items']),
             ];
         }
         // FR-CUST-02/03: Enterprise tenants may attribute the sale to a customer and mark it
@@ -65,6 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $opts['customer_id'] = Sanitize::int($_POST['customer_id']);
             $opts['credit']      = ($_POST['payment_type'] ?? 'cash') === 'credit';
             $opts['due_date']    = Sanitize::date($_POST['due_date'] ?? '') ?: null;
+            $opts['credit_override'] = !empty($_POST['credit_override']);
         }
         if (Tier::feature('tax') && !empty($_POST['order_discount'])) {
             $opts['order_discount'] = Sanitize::money($_POST['order_discount']);
@@ -129,7 +131,7 @@ if ($action === 'new') {
     $taxEnabled  = Tier::feature('tax');
     $taxRates    = [];
     if ($taxEnabled) {
-        foreach ($allProducts as $p) $taxRates[$p['id']] = TaxModel::rateForProduct((int)$p['id']);
+        foreach ($allProducts as $p) $taxRates[$p['id']] = Ims\Modules\Tax\TaxService::resolve(Tenant::id(), (int)$p['id'])['rate'];
     }
     // FR-UOM-01 / FR-SKU-02: per-product alternate units + whether scanning is available.
     $uomEnabled  = Tier::feature('uom');
@@ -170,6 +172,10 @@ if ($action === 'new') {
             <label class="block text-xs font-medium text-slate-700 mb-1">Notes</label>
             <input type="text" name="notes" maxlength="500" placeholder="Optional"
                    class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+          </div>
+          <div class="col-span-2 flex flex-wrap gap-4 text-xs text-slate-600">
+            <label class="inline-flex items-center gap-2"><input type="checkbox" name="free_items" value="1"> This sale includes a free item</label>
+            <?php if (Permission::can('credit.override')): ?><label class="inline-flex items-center gap-2"><input type="checkbox" name="credit_override" value="1"> Allow over the credit limit (recorded)</label><?php endif; ?>
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-700 mb-1" for="pay_method">Paid by</label>
@@ -371,6 +377,7 @@ if ($action === 'new') {
       pct(k, r)    { return K.scaled(k, Math.round(r * 100), 10000); },
       ratio(k, n, d) { return K.scaled(k, Math.round(n * 10000), Math.round(d * 10000)); },
     };
+    const vatInclusive = <?= Database::fetchValue('SELECT vat_inclusive FROM tenants WHERE id = ?', [Tenant::id()]) ? 'true' : 'false' ?>;
     const taxEnabled = <?= $taxEnabled ? 'true' : 'false' ?>;
     const taxRates   = <?= json_encode((object)$taxRates) ?>;   // product id → effective %
     const uomEnabled = <?= $uomEnabled ? 'true' : 'false' ?>;
@@ -564,20 +571,27 @@ if ($action === 'new') {
       let orderDisc   = K.parse(document.getElementById('order-discount')?.value);
       orderDisc = Math.min(Math.max(orderDisc, 0), afterLine);
 
-      let revenue = 0, tax = 0, cogs = 0, discount = 0, allocated = 0;
+      // Same method as the server: split by remainder, then VAT.
+      const split = (total, weights) => {
+        const sum = weights.reduce((a, b) => a + b, 0);
+        if (sum <= 0 || total === 0) return weights.map(() => 0);
+        const T = BigInt(total), S = BigInt(sum), parts = [], rem = []; let given = 0n;
+        weights.forEach((w, i) => { const ex = T * BigInt(w); parts.push(ex / S); rem.push([ex % S, i]); given += ex / S; });
+        let left = Number(T - given);
+        rem.sort((a, b) => (a[0] === b[0] ? 0 : (a[0] > b[0] ? -1 : 1)) || (a[1] - b[1]));
+        for (const [, i] of rem) { if (left <= 0) break; parts[i] += 1n; left--; }
+        return parts.map(Number);
+      };
+      const shares = split(orderDisc, lines.map(l => l.list - l.discount));
+      let revenue = 0, tax = 0, cogs = 0, discount = 0;
       lines.forEach((l, i) => {
-        const base = l.list - l.discount;
-        let share = 0;
-        if (afterLine > 0 && orderDisc > 0) {
-          share = (i === lines.length - 1) ? orderDisc - allocated : K.ratio(orderDisc, base, afterLine);
-          share = Math.min(share, base);
-          allocated += share;
-        }
-        const net = base - share;
-        revenue  += net;
-        tax      += K.pct(net, l.rate);
+        const amount = l.list - l.discount - shares[i];
+        const bp = Math.round(l.rate * 100);
+        const lineTax = vatInclusive ? (bp > 0 ? K.scaled(amount, bp, 10000 + bp) : 0) : K.pct(amount, l.rate);
+        revenue  += vatInclusive ? amount - lineTax : amount;
+        tax      += lineTax;
         cogs     += l.cogs;
-        discount += l.discount + share;
+        discount += l.discount + shares[i];
       });
 
       const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
@@ -729,7 +743,7 @@ if ($action === 'view' && isset($_GET['id'])) {
           <?php endif; ?>
         </tfoot>
       </table>
-      <?php if ($sale['status'] === 'completed' && $sale['sale_date'] === \Ims\Modules\Day\Day::businessDate(Tenant::id(), date('Y-m-d'))): ?>
+      <?php if ($sale['status'] === 'completed' && $sale['sale_date'] === \Ims\Modules\Day\Day::businessDate(Tenant::id(), date('Y-m-d')) && !\Ims\Modules\Returns\Returns::hasReturns(Tenant::id(), (int)$sale['id'])): ?>
       <form method="POST" data-confirm="Void this sale? Inventory will be restored." class="mb-6">
         <?= CSRF::field() ?>
         <input type="hidden" name="action" value="void">

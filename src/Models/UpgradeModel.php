@@ -205,13 +205,30 @@ class UpgradeModel
                 );
             }
 
+            // The wizard's choices are applied, not just shown (F-054): tax class, batch tracking, supplier.
+            $classes = array_column(Database::fetchAll('SELECT id, name FROM tax_classes WHERE tenant_id = ? AND is_active = 1', [$tenantId]), 'id', 'name');
+            $classes = array_change_key_case($classes, CASE_LOWER);
+            foreach (self::catalog($tenantId) as $cat) {
+                foreach ($cat['products'] as $p) {
+                    $eff = self::effectiveEnrichment($cat['category_id'], $p['product_id'], $data);
+                    $cid = $classes[strtolower(trim((string)($eff['tax_class'] ?? '')))] ?? null;
+                    if ($cid) Database::query('UPDATE products SET tax_class_id = ? WHERE id = ? AND tenant_id = ?', [(int)$cid, $p['product_id'], $tenantId]);
+                    if (!empty($eff['batch_tracked'])) Database::query('UPDATE products SET is_batch_tracked = 1 WHERE id = ? AND tenant_id = ?', [$p['product_id'], $tenantId]);
+                    $sup = trim((string)($eff['default_supplier'] ?? ''));
+                    if ($sup !== '' && !Database::fetchValue('SELECT 1 FROM suppliers WHERE tenant_id = ? AND name = ?', [$tenantId, $sup])) SupplierModel::create(['name' => $sup], $tenantId);
+                }
+            }
+            // The owner picks the day mode and costing at upgrade; the defaults keep today's behaviour.
+            $mode = ($data['scaffold']['operating_mode'] ?? 'continuous') === 'daily' ? 'daily' : 'continuous';
+            Database::query("INSERT IGNORE INTO tenant_settings (tenant_id, `key`, `value`, updated_at) VALUES (?, 'stock.costing', '\"fifo\"', NOW())", [$tenantId]);
+
             // 5) Flip tier - the ONLY write of tier='enterprise' in the codebase (FR-TIER-04).
             //    Also default operating_mode to 'continuous' (FR-RECON-10, BUSINESS-DAY-MODEL.md Sec. 6):
             //    Enterprise trades without a day gate out of the box; the tenant can still switch
             //    back to 'daily' from Cash-up settings if they genuinely want the SMB lifecycle.
             Database::query(
-                "UPDATE tenants SET tier = 'enterprise', tier_activated_at = NOW(), operating_mode = 'continuous' WHERE id = ?",
-                [$tenantId]
+                "UPDATE tenants SET tier = 'enterprise', tier_activated_at = NOW(), operating_mode = ? WHERE id = ?",
+                [$mode, $tenantId]
             );
 
             // 6) Close the wizard session.

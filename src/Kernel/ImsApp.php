@@ -96,7 +96,9 @@ final class ImsApp extends App
     // Matches the paywall: expired businesses go to the plan page.
     public function access(Request $req, Context $ctx, Route $route): ?Response
     {
-        if ($ctx->access === 'expired' && !$route->has('skipPaywall')) return Response::redirect(rtrim(BASE_URL, '/') . '/upgrade.php');
+        // Expired: reads stay open, writes go to the plan page.
+        if ($ctx->access === 'expired' && !$route->has('skipPaywall') && $req->isUnsafe()) return Response::redirect(rtrim(BASE_URL, '/') . '/upgrade.php');
+        if ($ctx->access === 'expired') return null;
         return parent::access($req, $ctx, $route);
     }
 

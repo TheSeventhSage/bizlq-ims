@@ -66,6 +66,11 @@ class ReturnModel
             return ['success' => false, 'error' => 'Open the business day before recording a return.'];
         }
 
+        foreach ($lines as $l) {
+            if (!empty($l['write_off']) && !empty($_SESSION['user_id']) && !Permission::can('returns.writeoff')) {
+                return ['success' => false, 'error' => 'You may not write off returned goods.'];
+            }
+        }
         try {
             $r = \Ims\Modules\Returns\Returns::record($tenantId, $saleId, $lines, $refundMethod, $reason, $today, !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : null);
         } catch (RuntimeException $e) {

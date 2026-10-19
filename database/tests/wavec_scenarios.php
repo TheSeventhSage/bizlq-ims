@@ -1,5 +1,5 @@
 <?php
-// Gate: the Wave C review findings, with parallel processes where the finding was a race.
+// Gate: Wave C review findings, with parallel processes for races.
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit('CLI only'); }
 define('IMS_NO_TENANT_SESSION', true);
 require_once __DIR__ . '/_test_bootstrap.php';

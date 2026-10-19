@@ -31,6 +31,8 @@ class Paystack
         $ch = curl_init(self::BASE . $path);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT        => 15,
             CURLOPT_CUSTOMREQUEST  => $method,
             CURLOPT_HTTPHEADER     => [
                 'Authorization: Bearer ' . PAYSTACK_SECRET_KEY,

@@ -39,8 +39,8 @@ function confirmPayment(string $reference): string
 
     $status = $resp['data']['status'] ?? '';
     if (!empty($resp['status']) && $status === 'success') {
-        PaymentModel::markPaid($reference, json_encode($resp));
-        return 'success';
+        $r = PaymentModel::markPaid($reference, json_encode($resp));
+        return !empty($r['mismatch']) ? 'failed' : 'success';
     }
     if (in_array($status, ['failed', 'abandoned', 'reversed'], true)) return 'failed';
     return 'pending';

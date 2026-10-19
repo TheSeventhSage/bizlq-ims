@@ -185,7 +185,7 @@ class FinancialModel
     public static function pnl(string $from, string $to, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
-        // Totals from the ledger, so returns and voids are already in (RV-06).
+        // Totals come from the ledger, returns already included.
         ['revenue' => $revenue, 'cogs' => $cogs] = \Ims\Modules\Reports\Reports::totals($tenantId, $from, $to);
         $grossProfit = $revenue - $cogs;
 

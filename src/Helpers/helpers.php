@@ -100,9 +100,15 @@ class Auth
         $whitelist   = ['upgrade.php', 'initiate.php', 'callback.php', 'logout.php'];
         $currentPage = basename($_SERVER['PHP_SELF']);
         if (!in_array($currentPage, $whitelist, true) && !Plan::hasAccess()) {
-            if (!Permission::can('billing.manage')) Plan::endedForStaff();
-            header('Location: ' . BASE_URL . '/upgrade.php');
-            exit;
+            // After expiry records stay readable and exportable; writes are refused.
+            $reads = in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true) && $currentPage !== 'index.php';
+            if ($reads) {
+                define('IMS_READ_ONLY', true);
+            } else {
+                if (!Permission::can('billing.manage')) Plan::endedForStaff();
+                header('Location: ' . BASE_URL . '/upgrade.php');
+                exit;
+            }
         }
 
         // Gate 3 - the page and action need an ability (PageGuard::MAP).
@@ -223,6 +229,7 @@ class Auth
             [$user['id']]
         );
         if (session_status() === PHP_SESSION_ACTIVE) session_regenerate_id(true);
+        unset($_SESSION['csrf_token']);   // a fresh form token for the signed-in session
         $_SESSION['user_id']       = $user['id'];
         $_SESSION['username']      = $user['username'];
         $_SESSION['tenant_id']     = (int)$user['tenant_id']; // FR-TEN-04: bind the session to a tenant

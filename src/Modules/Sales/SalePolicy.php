@@ -5,13 +5,10 @@ namespace Ims\Modules\Sales;
 
 use RuntimeException;
 
-// Who may discount, override a price or sell below cost, and by how much.
+// Who may discount, change a price or sell below cost.
 final class SalePolicy
 {
-    /**
-     * @param list<array{name:string, list_total:int, line_discount:int, price_changed_pct:float, net:int, cost:int, free:bool}> $lines
-     * @return list<string> audit actions to record for allowed overrides
-     */
+    // Returns the audit actions to record for allowed overrides.
     public static function check(array $lines, int $orderDiscount, int $afterLine): array
     {
         if (\CurrentContext::actorId() === null) return [];
@@ -19,11 +16,16 @@ final class SalePolicy
         $can = fn(string $k) => \Permission::can($k);
         $limit = function (string $k): ?float { $l = \Permission::limit($k); return isset($l['max_pct']) ? (float)$l['max_pct'] : null; };
         foreach ($lines as $l) {
+            if ($l['net'] <= 0 && !$l['free']) throw new RuntimeException("{$l['name']}: a free item must be marked as free.");
+            $totalCut = max(0.0, -$l['price_changed_pct']) + ($l['list_total'] > 0 ? $l['line_discount'] * 100 / $l['list_total'] : 0.0);
+            $capDisc = $limit('sales.discount'); $capPrice = $limit('sales.price_override');
+            if ($l['line_discount'] > 0 && $l['price_changed_pct'] < 0 && ($cap = max($capDisc ?? 0.0, $capPrice ?? 0.0)) > 0 && $totalCut > $cap + 0.0001) {
+                throw new RuntimeException("{$l['name']}: price and discount together are over your limit of {$cap}%.");
+            }
             if ($l['list_total'] > 0 && $l['line_discount'] > 0) {
                 if (!$can('sales.discount')) throw new RuntimeException('You may not give discounts.');
                 $pct = $l['line_discount'] * 100 / $l['list_total'];
                 if (($max = $limit('sales.discount')) !== null && $pct > $max + 0.0001) throw new RuntimeException("{$l['name']}: a discount of " . round($pct, 1) . "% is over your limit of {$max}%.");
-                if ($l['net'] <= 0 && !$l['free']) throw new RuntimeException("{$l['name']}: a 100% discount is a free item. Mark it as free to continue.");
             }
             if ($l['price_changed_pct'] != 0.0) {
                 if (!$can('sales.price_override')) throw new RuntimeException("{$l['name']}: you may not change the selling price.");

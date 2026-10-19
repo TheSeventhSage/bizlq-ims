@@ -267,6 +267,9 @@ class FeedModel
                 $entity = $l['entity'] ?? '';
                 $crmId  = (int)($l['crm_customer_id'] ?? 0);
                 if (!in_array($entity, ['sale', 'customer'], true) || $crmId <= 0) continue;
+                // Only a business with Customer sync on can link.
+                $owner = self::ownerOf($entity, (int)$l['entity_id']);
+                if ($owner === null || !(int)Database::fetchValue('SELECT crm_enabled FROM tenants WHERE id = ?', [$owner])) continue;
                 Database::query($entity === 'sale' ? 'UPDATE sales SET crm_customer_id = ? WHERE id = ?' : 'UPDATE customers SET crm_customer_id = ? WHERE id = ?', [$crmId, (int)$l['entity_id']]);
                 // An entity that now links has been applied: its earlier failure is resolved.
                 Database::query('DELETE FROM integration_failures WHERE entity = ? AND entity_id = ?', [$entity, (int)$l['entity_id']]);

@@ -27,12 +27,23 @@ class PaymentModel
 
         $grantPlan = ($payment['plan'] ?? 'pro') === 'enterprise' ? 'enterprise' : 'pro';
 
+        // The gateway must confirm the amount and currency asked (RV-09).
+        $data = json_decode($payload, true)['data'] ?? [];
+        if ((int)($data['amount'] ?? -1) !== (int)$payment['amount'] || strtoupper((string)($data['currency'] ?? '')) !== 'NGN') {
+            Logger::error("Payment {$reference} refused: gateway amount/currency does not match the order.");
+            Database::query("UPDATE payments SET status='failed', gateway_response=? WHERE id=? AND status='pending'", [$payload, $payment['id']]);
+            return ['applied' => false, 'plan' => null, 'mismatch' => true];
+        }
+
         Database::beginTransaction();
         try {
-            Database::query(
-                "UPDATE payments SET status='success', paid_at=NOW(), gateway_response=? WHERE id=?",
+            // Only the first success wins; a repeat changes nothing (RV-08).
+            $won = Database::query(
+                "UPDATE payments SET status='success', paid_at=NOW(), gateway_response=? WHERE id=? AND status='pending'",
                 [$payload, $payment['id']]
-            );
+            )->rowCount();
+            if ($won !== 1) { Database::rollback(); return ['applied' => false, 'plan' => $payment['plan'] ?? null]; }
+            Database::fetchValue('SELECT id FROM tenants WHERE id = ? FOR UPDATE', [$payment['tenant_id']]);
 
             // FR-PAY-08: extend 1 year from the GREATER of now or the current expiry, so an
             // early renewal (or renewal atop an override) never loses remaining time.

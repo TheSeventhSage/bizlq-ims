@@ -135,7 +135,7 @@ class SaleModel
      * (always true for SMB) tax = 0 and discount = 0, so revenue == gross == qty × price and every
      * figure equals the pre-Phase-6 behaviour exactly (FR-TAX-06).
      */
-    // A deadlock or lock timeout retries the whole sale, up to twice (plan 3.8).
+    // A deadlock retries the whole sale, up to twice.
     public static function create(string $date, array $items, string $notes = '', array $opts = []): array
     {
         for ($try = 0; ; $try++) {
@@ -149,7 +149,9 @@ class SaleModel
     {
         $tenantId = Tenant::id();
 
-        // A repeated submit with the same key returns the first sale (idempotent).
+        $items = array_values(array_filter($items, fn($i) => (float)($i['quantity'] ?? 0) > 0));
+        if (!$items) return ['success' => false, 'error' => 'Add at least one product to the sale.'];
+        // A repeated submit with one key returns the first sale.
         $idem = isset($opts['idem_key']) && $opts['idem_key'] !== '' ? substr((string)$opts['idem_key'], 0, 64) : null;
         if ($idem !== null && ($dup = Database::fetchOne('SELECT id FROM sales WHERE tenant_id = ? AND idem_key = ?', [$tenantId, $idem]))) {
             return ['success' => true, 'sale_id' => (int)$dup['id'], 'invoice_id' => null, 'duplicate' => true];
@@ -216,10 +218,10 @@ class SaleModel
         try {
             // A shared day lock, so a close cannot slip in (F-059).
             $date = \Ims\Modules\Day\Day::forPosting($tenantId, $date);
-            // The costing method is read under a shared business lock, so a switch cannot slip in.
+            // The costing method is read under a shared business lock.
             Database::fetchValue('SELECT id FROM tenants WHERE id = ? LOCK IN SHARE MODE', [$tenantId]);
             $useFifo = \Ims\Modules\Stock\Costing::method($tenantId) !== 'simple';
-            // Products are locked in ascending id, whatever the cart order (plan 3.8).
+            // Products lock in ascending id, whatever the cart order.
             \Ims\Modules\Stock\Stock::lock($tenantId, array_map('intval', array_column($items, 'product_id')));
             $totalRevenue   = 0;
             $totalCogs      = 0;
@@ -254,7 +256,8 @@ class SaleModel
                 $item['unit_cost']  = (int)$product['cost_price'];         // kobo, always per BASE unit
                 $item['unit_price'] = isset($item['unit_price']) ? (int)$item['unit_price'] : (int)$product['selling_price'];
                 $item['price_in'] = $item['unit_price'];
-                $item['price_pct'] = (!$uomId && (int)$product['selling_price'] > 0) ? ($item['unit_price'] - (int)$product['selling_price']) * 100 / (int)$product['selling_price'] : 0.0;
+                $unitList = (int)round((int)$product['selling_price'] * $factor);
+                $item['price_pct'] = $unitList > 0 ? ($item['unit_price'] - $unitList) * 100 / $unitList : 0.0;
                 $item['pname'] = (string)$product['name'];
                 // Money comes from what was typed (exact); stock comes from the base conversion.
                 // Deriving list_total from uomQty x price avoids any per-unit rounding drift.
@@ -277,7 +280,7 @@ class SaleModel
             }
             unset($item);
 
-            // Discounts, VAT and rounding come from the one pricing calculator (F-049).
+            // Discounts, VAT and rounding come from one calculator (F-049).
             $inclusive = (bool)Database::fetchValue('SELECT vat_inclusive FROM tenants WHERE id = ?', [$tenantId]);
             $taxOn = class_exists('Tier') && Tier::feature('tax');
             $pricing = [];
@@ -313,15 +316,18 @@ class SaleModel
             $grossProfit = $totalRevenue - $totalCogs;
 
             // Credit limit, checked under the customer lock (RV-13).
+            if ($credit && !empty($_SESSION['user_id']) && !Permission::can('credit.sell')) throw new RuntimeException('You may not sell on credit.');
             if ($credit && $customerId !== null) {
                 $limit = (int)Database::fetchValue('SELECT credit_limit FROM customers WHERE id = ? AND tenant_id = ? FOR UPDATE', [$customerId, $tenantId]);
+                // A locking read, so the balance is never stale.
+                $owed = (int)Database::fetchValue("SELECT COALESCE(SUM(total - amount_paid),0) FROM invoices WHERE customer_id = ? AND tenant_id = ? AND status IN ('unpaid','partial') FOR UPDATE", [$customerId, $tenantId]);
                 $enforce = (new \Ims\Modules\Settings\SettingsService())->forBusiness($tenantId)->get('customers.enforce_credit_limit');
-                if ($enforce && $limit > 0 && CustomerModel::balance($customerId, $tenantId) + $grossTotal > $limit) {
+                if ($enforce && $limit > 0 && $owed + $grossTotal > $limit) {
                     if (!empty($opts['credit_override']) && !empty($_SESSION['user_id']) && Permission::can('credit.override')) $audits[] = 'sale.credit_override';
                     else throw new RuntimeException('This credit sale would take the customer over their credit limit of ' . Money::format($limit) . '.');
                 }
             }
-            // Tenders: how the sale was paid; a credit sale has none.
+            // Tenders show how the sale was paid; credit has none.
             $tenders = [];
             if (!$credit) {
                 $tenders = $opts['payments'] ?? [['method' => $opts['method'] ?? 'cash', 'amount' => $grossTotal]];
@@ -453,7 +459,17 @@ class SaleModel
         }
     }
 
+    // A deadlock retries the void, up to twice (plan 3.8).
     public static function void(int $saleId): array
+    {
+        for ($try = 0; ; $try++) {
+            $r = self::voidOnce($saleId);
+            if (empty($r['retry']) || $try >= 2) return $r + ['success' => false];
+            usleep(20000 * ($try + 1));
+        }
+    }
+
+    private static function voidOnce(int $saleId): array
     {
         $tenantId = Tenant::id();
         $sale = self::find($saleId, $tenantId);
@@ -472,8 +488,9 @@ class SaleModel
 
         Database::beginTransaction();
         try {
-            // Lock order: day, then the sale. A closed day or a return stops the void (F-059, F-050).
+            // Lock order: day, products, then the sale (F-059, F-050).
             \Ims\Modules\Day\Day::forPosting($tenantId, $sale['sale_date']);
+            \Ims\Modules\Stock\Stock::lock($tenantId, array_map('intval', array_column(self::items($saleId, $tenantId), 'product_id')));
             $locked = Database::fetchOne('SELECT status FROM sales WHERE id = ? AND tenant_id = ? FOR UPDATE', [$saleId, $tenantId]);
             if (!$locked || $locked['status'] === 'cancelled') {
                 Database::rollback();
@@ -521,12 +538,13 @@ class SaleModel
             return ['success' => true];
         } catch (Exception $e) {
             Database::rollback();
+            if ($e instanceof PDOException && in_array((int)($e->errorInfo[1] ?? 0), [1213, 1205], true)) return ['success' => false, 'retry' => true, 'error' => 'The system was busy. Please try again.'];
             Logger::error('Sale void failed: ' . $e->getMessage());
             return ['success' => false, 'error' => $e->getMessage()];
         }
     }
 
-    // Dashboard tiles read the ledger, so a return shows at once (RV-06).
+    // Dashboard tiles read the ledger, so returns show at once.
     public static function todayRevenue(?int $tenantId = null): int
     {
         $d = \Ims\Modules\Day\Day::businessDate($tenantId ?? Tenant::id(), date('Y-m-d'));

@@ -14,7 +14,7 @@
 class CashUpModel
 {
     /**
-     * Expected drawer cash for a business date: cash sales + cash receipts − cash refunds.
+     * Expected drawer cash: float + cash sales + receipts - refunds - drawer expenses.
      *
      * With a `$locationId` the figure is that location's drawer: cash sales made there and cash refunds
      * of sales made there (the Main Location also owns sales that were recorded without a location).
@@ -24,7 +24,7 @@ class CashUpModel
     {
         $tenantId ??= Tenant::id();
         [$locSql, $locParams] = self::locationFilter($locationId, $tenantId, 's');
-        // Cash tenders of completed sales (RV-04): POS and transfer money is not in the drawer.
+        // Only cash tenders are in the drawer (RV-04).
         $sales = (int)Database::fetchValue(
             "SELECT COALESCE(SUM(p.amount),0) FROM sale_payments p JOIN sales s ON s.id = p.sale_id
               WHERE s.tenant_id = ? AND s.status = 'completed' AND p.method = 'cash' AND s.sale_date = ?{$locSql}",
@@ -32,8 +32,8 @@ class CashUpModel
         );
         $float = (int)((new \Ims\Modules\Settings\SettingsService())->forBusiness($tenantId)->get('cash.opening_float'));
         $drawerExpenses = (int)Database::fetchValue(
-            "SELECT COALESCE(SUM(amount),0) FROM expenses WHERE tenant_id = ? AND paid_from = 'drawer' AND expense_date = ?" . ($locationId ? ' AND location_id = ?' : ''),
-            $locationId ? [$tenantId, $date, $locationId] : [$tenantId, $date]
+            "SELECT COALESCE(SUM(amount),0) FROM expenses WHERE tenant_id = ? AND paid_from = 'drawer' AND expense_date = ?" . str_replace('s.location_id', 'location_id', $locSql),
+            array_merge([$tenantId, $date], $locParams)
         );
         $receipts = $locationId ? 0 : (int)Database::fetchValue(
             "SELECT COALESCE(SUM(amount),0) FROM customer_payments
