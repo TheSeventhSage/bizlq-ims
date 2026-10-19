@@ -139,6 +139,11 @@ class SaleModel
     {
         $tenantId = Tenant::id();
 
+        // A repeated submit with the same key returns the first sale (idempotent).
+        $idem = isset($opts['idem_key']) && $opts['idem_key'] !== '' ? substr((string)$opts['idem_key'], 0, 64) : null;
+        if ($idem !== null && ($dup = Database::fetchOne('SELECT id FROM sales WHERE tenant_id = ? AND idem_key = ?', [$tenantId, $idem]))) {
+            return ['success' => true, 'sale_id' => (int)$dup['id'], 'invoice_id' => null, 'duplicate' => true];
+        }
         // Sales post to the open business day, even past midnight (RV-11).
         $bizDate = \Ims\Modules\Day\Day::businessDate($tenantId, date('Y-m-d'));
         if ($date !== date('Y-m-d') && $date !== $bizDate) {
@@ -235,6 +240,9 @@ class SaleModel
 
                 $item['unit_cost']  = (int)$product['cost_price'];         // kobo, always per BASE unit
                 $item['unit_price'] = isset($item['unit_price']) ? (int)$item['unit_price'] : (int)$product['selling_price'];
+                $item['price_in'] = $item['unit_price'];
+                $item['price_pct'] = (!$uomId && (int)$product['selling_price'] > 0) ? ($item['unit_price'] - (int)$product['selling_price']) * 100 / (int)$product['selling_price'] : 0.0;
+                $item['pname'] = (string)$product['name'];
                 // Money comes from what was typed (exact); stock comes from the base conversion.
                 // Deriving list_total from uomQty x price avoids any per-unit rounding drift.
                 $item['list_total'] = Money::mulQty($item['unit_price'], $uomQty);
@@ -250,40 +258,36 @@ class SaleModel
                     $item['unit_price'] = $baseQty > 0 ? Money::perUnit($item['list_total'], $baseQty) : 0;
                 }
 
-                // FR-TAX-04: a line discount can never exceed the line itself.
-                $item['discount_amount'] = min(max((int)($item['discount'] ?? 0), 0), $item['list_total']);
+                $item['qty_in'] = $uomQty;
                 $item['line_cogs']  = Money::mulQty($item['unit_cost'], $baseQty);
                 $listSubtotal += $item['list_total'];
             }
             unset($item);
 
-            // FR-TAX-04: an order-level discount is allocated across the lines pro-rata to what
-            // each still owes after its own line discount, so it lands BEFORE tax is computed.
-            $orderDiscount = max((int)($opts['order_discount'] ?? 0), 0);
-            if ($orderDiscount > 0) {
-                $afterLine = array_sum(array_map(fn($i) => $i['list_total'] - $i['discount_amount'], $items));
-                $orderDiscount = min($orderDiscount, $afterLine);
-                if ($afterLine > 0 && $orderDiscount > 0) {
-                    $allocated = 0; $last = count($items) - 1;
-                    foreach ($items as $idx => &$item) {
-                        $base = $item['list_total'] - $item['discount_amount'];
-                        // Give the last line the rounding remainder so the allocation sums exactly.
-                        $share = $idx === $last
-                            ? $orderDiscount - $allocated
-                            : Money::ratio($orderDiscount, $base, $afterLine);
-                        $share = min($share, $base);
-                        $item['discount_amount'] += $share;
-                        $allocated += $share;
-                    }
-                    unset($item);
-                }
+            // Discounts, VAT and rounding come from the one pricing calculator (F-049).
+            $inclusive = (bool)Database::fetchValue('SELECT vat_inclusive FROM tenants WHERE id = ?', [$tenantId]);
+            $taxOn = class_exists('Tier') && Tier::feature('tax');
+            $pricing = [];
+            foreach ($items as $it) {
+                $pricing[] = ['unit_price' => $it['price_in'], 'qty' => $it['qty_in'], 'discount' => (int)($it['discount'] ?? 0),
+                              'rate' => $taxOn ? \Ims\Modules\Tax\TaxService::resolve($tenantId, (int)$it['product_id'])['rate'] : 0];
             }
-
-            // Net, tax and gross per line (FR-TAX-03). rateForProduct() returns 0 for SMB.
-            foreach ($items as &$item) {
-                $item['line_revenue']      = $item['list_total'] - $item['discount_amount'];
-                $item['tax_rate']          = TaxModel::rateForProduct((int)$item['product_id'], $tenantId);
-                $item['tax_amount']        = Money::pct($item['line_revenue'], $item['tax_rate']);
+            $orderDiscount = max((int)($opts['order_discount'] ?? 0), 0);
+            $priced = \Ims\Modules\Tax\Pricing::price($pricing, $orderDiscount, $inclusive);
+            $afterLine = 0; $policy = [];
+            foreach ($items as $i => $it) {
+                $lineDisc = min(max((int)($it['discount'] ?? 0), 0), $priced['lines'][$i]['list_total']);
+                $afterLine += $priced['lines'][$i]['list_total'] - $lineDisc;
+                $policy[] = ['name' => $it['pname'], 'list_total' => $priced['lines'][$i]['list_total'], 'line_discount' => $lineDisc, 'price_changed_pct' => $it['price_pct'],
+                             'net' => $priced['lines'][$i]['net'], 'cost' => $it['line_cogs'], 'free' => !empty($it['free'])];
+            }
+            $audits = \Ims\Modules\Sales\SalePolicy::check($policy, $orderDiscount, $afterLine);
+            foreach ($items as $i => &$item) {
+                $pl = $priced['lines'][$i];
+                $item['discount_amount']   = $pl['discount'];
+                $item['line_revenue']      = $pl['net'];
+                $item['tax_rate']          = $pricing[$i]['rate'];
+                $item['tax_amount']        = $pl['tax'];
                 $item['line_gross_profit'] = $item['line_revenue'] - $item['line_cogs'];
                 $totalRevenue  += $item['line_revenue'];
                 $totalCogs     += $item['line_cogs'];
@@ -295,6 +299,27 @@ class SaleModel
             $grossTotal  = $totalRevenue + $totalTax;
             $grossProfit = $totalRevenue - $totalCogs;
 
+            // Credit limit, checked under the customer lock (RV-13).
+            if ($credit && $customerId !== null) {
+                $limit = (int)Database::fetchValue('SELECT credit_limit FROM customers WHERE id = ? AND tenant_id = ? FOR UPDATE', [$customerId, $tenantId]);
+                $enforce = (new \Ims\Modules\Settings\SettingsService())->forBusiness($tenantId)->get('customers.enforce_credit_limit');
+                if ($enforce && $limit > 0 && CustomerModel::balance($customerId, $tenantId) + $grossTotal > $limit) {
+                    if (!empty($opts['credit_override']) && !empty($_SESSION['user_id']) && Permission::can('credit.override')) $audits[] = 'sale.credit_override';
+                    else throw new RuntimeException('This credit sale would take the customer over their credit limit of ' . Money::format($limit) . '.');
+                }
+            }
+            // Tenders: how the sale was paid; a credit sale has none.
+            $tenders = [];
+            if (!$credit) {
+                $tenders = $opts['payments'] ?? [['method' => $opts['method'] ?? 'cash', 'amount' => $grossTotal]];
+                $paid = 0;
+                foreach ($tenders as $t) {
+                    if (!in_array($t['method'] ?? '', ['cash', 'pos', 'transfer', 'ussd'], true) || (int)$t['amount'] < 0) throw new RuntimeException('Choose how the sale was paid.');
+                    $paid += (int)$t['amount'];
+                }
+                if ($paid !== $grossTotal) throw new RuntimeException('The payments must add up to the total of ' . Money::format($grossTotal) . '.');
+            }
+
             // Insert sale header. created_by (D2) is the logged-in operator, exactly the same
             // $_SESSION['user_id'] ?? null stamp already used by PurchaseOrderModel/TransferModel/
             // ReturnModel -- absent in a CLI/test context, so existing tests are unaffected.
@@ -304,6 +329,10 @@ class SaleModel
                 [$tenantId, $_SESSION['user_id'] ?? null, $locationId, $date, $totalRevenue, $totalDiscount, $totalTax, $grossTotal, $totalCogs, $grossProfit, $notes]
             );
             $saleId = (int)Database::lastInsertId();
+            $methods = array_values(array_unique(array_column($tenders, 'method')));
+            Database::query('UPDATE sales SET idem_key = ?, payment_method = ? WHERE id = ?', [$idem, $credit ? 'credit' : (count($methods) > 1 ? 'split' : ($methods[0] ?? 'cash')), $saleId]);
+            foreach ($tenders as $t) if ((int)$t['amount'] > 0) Database::query('INSERT INTO sale_payments (tenant_id, sale_id, method, amount, reference) VALUES (?,?,?,?,?)', [$tenantId, $saleId, $t['method'], (int)$t['amount'], $t['reference'] ?? null]);
+            foreach ($audits as $a) AuditModel::log($a, 'sale', $saleId, null, ['gross_total' => $grossTotal], $tenantId);
 
             // Insert line items + deduct inventory
             $actualCogs = 0;
@@ -401,6 +430,10 @@ class SaleModel
             return ['success' => true, 'sale_id' => $saleId, 'invoice_id' => $invoiceId];
         } catch (Exception $e) {
             Database::rollback();
+            if ($idem !== null && $e instanceof PDOException && str_contains($e->getMessage(), 'uq_sales_idem')) {
+                $dup = Database::fetchOne('SELECT id FROM sales WHERE tenant_id = ? AND idem_key = ?', [$tenantId, $idem]);
+                if ($dup) return ['success' => true, 'sale_id' => (int)$dup['id'], 'invoice_id' => null, 'duplicate' => true];
+            }
             Logger::error('Sale creation failed: ' . $e->getMessage());
             return ['success' => false, 'error' => $e->getMessage()];
         }

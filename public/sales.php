@@ -58,7 +58,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         // FR-CUST-02/03: Enterprise tenants may attribute the sale to a customer and mark it
         // a credit sale (raising a receivable). Ignored entirely for SMB (opts stays empty).
-        $opts = [];
+        $opts = ['idem_key' => Sanitize::string($_POST['idem_key'] ?? '', 64)];
+        $method = in_array($_POST['payment_method'] ?? 'cash', ['cash', 'pos', 'transfer', 'ussd'], true) ? $_POST['payment_method'] : 'cash';
+        if (!isset($_POST['payment_method']) || ($_POST['payment_type'] ?? 'cash') !== 'credit') $opts['method'] = $method;
         if (Tier::feature('customers') && !empty($_POST['customer_id'])) {
             $opts['customer_id'] = Sanitize::int($_POST['customer_id']);
             $opts['credit']      = ($_POST['payment_type'] ?? 'cash') === 'credit';
@@ -157,6 +159,7 @@ if ($action === 'new') {
         <?= CSRF::field() ?>
         <input type="hidden" name="action" value="create_sale">
         <input type="hidden" name="hide_preview_again" id="hide-preview-again" value="">
+        <input type="hidden" name="idem_key" value="<?= e(bin2hex(random_bytes(16))) ?>">
         <div class="grid grid-cols-2 gap-4 mb-6">
           <div>
             <label class="block text-xs font-medium text-slate-700 mb-1">Sale Date</label>
@@ -167,6 +170,12 @@ if ($action === 'new') {
             <label class="block text-xs font-medium text-slate-700 mb-1">Notes</label>
             <input type="text" name="notes" maxlength="500" placeholder="Optional"
                    class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1" for="pay_method">Paid by</label>
+            <select id="pay_method" name="payment_method" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+              <option value="cash">Cash</option><option value="pos">POS</option><option value="transfer">Bank transfer</option><option value="ussd">USSD</option>
+            </select>
           </div>
         </div>
 

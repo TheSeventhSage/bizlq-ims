@@ -77,7 +77,7 @@ $rb = Database::fetchOne('SELECT * FROM sales WHERE id = ?', [$b['sale_id']]);
 foreach (['id', 'created_at', 'receipt_number'] as $k) unset($ra[$k], $rb[$k]);
 check('the sale written with phone input is identical, column for column, to the one written without', $ra === $rb);
 check('the new columns are NULL on both', $rb['customer_phone'] === null && $rb['customer_name'] === null && $rb['crm_customer_id'] === null && $rb['voided_at'] === null
-    && $rb['payment_method'] === null && $rb['payment_ref'] === null && $rb['order_ref'] === null);
+    && $rb['payment_method'] === 'cash' && $rb['payment_ref'] === null && $rb['order_ref'] === null);
 $ia = Database::fetchAll('SELECT product_id, quantity, unit_price, line_revenue, line_cogs FROM sale_items WHERE sale_id IN (?, ?) ORDER BY sale_id', [$a['sale_id'], $b['sale_id']]);
 check('and so are the lines', count($ia) === 2 && $ia[0] === $ia[1]);
 check('no feed row was written', (int)Database::fetchValue('SELECT COUNT(*) FROM integration_feed WHERE tenant_id = ?', [$T]) === 0);

@@ -74,17 +74,17 @@ class ExpenseModel
         return 'uploads/' . $filename;
     }
 
-    public static function create(string $category, int $amount, string $date, string $desc, ?string $receiptPath = null): int
+    public static function create(string $category, int $amount, string $date, string $desc, ?string $receiptPath = null, string $paidFrom = 'drawer', ?int $locationId = null): int
     {
         $tenantId = Tenant::id();
         Database::beginTransaction();
         try {
             Database::query(
-                'INSERT INTO expenses (tenant_id, created_by, category, amount, expense_date, description, receipt_path) VALUES (?,?,?,?,?,?,?)',
-                [$tenantId, $_SESSION['user_id'] ?? null, $category, $amount, $date, $desc, $receiptPath]
+                'INSERT INTO expenses (tenant_id, created_by, category, amount, expense_date, description, receipt_path, paid_from, location_id) VALUES (?,?,?,?,?,?,?,?,?)',
+                [$tenantId, $_SESSION['user_id'] ?? null, $category, $amount, $date, $desc, $receiptPath, $paidFrom === 'bank' ? 'bank' : 'drawer', $locationId]
             );
             $id = (int)Database::lastInsertId();
-            \Ims\Modules\Finance\Ledger::post($tenantId, 'expense', $amount, 'expense', $id, $date, "{$category}: {$desc}");
+            \Ims\Modules\Finance\Ledger::post($tenantId, 'expense', $amount, 'expense', $id, $date, "{$category}: {$desc}", $locationId);
             Database::commit();
             AuditModel::log('expense.create', 'expense', $id, null, ['category' => $category, 'amount' => $amount, 'date' => $date, 'description' => $desc], $tenantId);
             return $id;

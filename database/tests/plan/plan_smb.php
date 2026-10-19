@@ -5,6 +5,8 @@ $today = date('Y-m-d');
 
 echo "\n=== P1 kiosk: day, sales, cost, refunds ===\n";
 $T = planTenant('kiosk', 'smb'); $u = planUser($T, 'ps_owner'); asTenant($T, $u);
+// The owner chose weighted average, so stock keeps the cost it was bought at (RV-17).
+Database::query("INSERT INTO tenant_settings (tenant_id, `key`, `value`, updated_at) VALUES (?, 'stock.costing', '\"average\"', NOW())", [$T]);
 $p = planProduct($T, 'Peak Milk', 50000, 30000, 20);
 Database::query('UPDATE stock_movements SET created_at = NOW() - INTERVAL 5 MINUTE WHERE product_id = ?', [$p]);
 OpeningStockModel::saveBulk($today, [['product_id' => $p, 'quantity' => 20, 'suggested_qty' => 20, 'reason' => '', 'custom_note' => '', 'notes' => '']]);

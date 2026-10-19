@@ -91,7 +91,7 @@ for ($t = 0; $t < 150; $t++) {
     for ($n = mt_rand(1, 4); $n > 0; $n--) {
         [$pid, $r] = $products[mt_rand(0, 3)];
         $price = mt_rand(100, 900000); $qty = mt_rand(0, 2) === 0 ? mt_rand(1, 199) / 100 : mt_rand(1, 9); $disc = mt_rand(0, 2) === 0 ? mt_rand(0, 50000) : 0;
-        $items[] = ['product_id' => $pid, 'quantity' => $qty, 'unit_price' => $price, 'discount' => $disc];
+        $items[] = ['product_id' => $pid, 'quantity' => $qty, 'unit_price' => $price, 'discount' => $disc, 'free' => true];
         $lines[] = ['unit_price' => $price, 'qty' => $qty, 'discount' => $disc, 'rate' => $r];
     }
     $s = SaleModel::create(date('Y-m-d'), $items);

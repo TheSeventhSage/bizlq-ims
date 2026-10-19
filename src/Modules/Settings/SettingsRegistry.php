@@ -13,6 +13,7 @@ final class SettingsRegistry
         'security.require_2fa'        => 'require_2fa',
         'cash.variance_threshold'     => 'cash_variance_threshold',
         'day.mode'                    => 'operating_mode',
+        'tax.vat_inclusive'      => 'vat_inclusive',
     ];
 
     private static ?SettingsSchema $schema = null;
@@ -28,6 +29,12 @@ final class SettingsRegistry
                 'settings.manage', ['daily', 'continuous'], 'daily opens and closes a business day; continuous never blocks sales and uses a period lock instead (Enterprise only).')
             ->define('returns.later_day', 'bool', true, 'Returns', 'Refunds on a later day',
                 'settings.manage', null, 'Lets a small shop refund a sale from an earlier day. Enterprise businesses always can.')
+            ->define('tax.vat_inclusive', 'bool', false, 'Tax', 'Prices include VAT',
+                'settings.manage', null, 'On: the shelf price is what the customer pays and VAT is worked out inside it. Off: VAT is added on top.')
+            ->define('customers.enforce_credit_limit', 'bool', true, 'Customers', 'Enforce credit limits',
+                'settings.manage', null, 'A credit sale that takes a customer over their limit is refused unless the seller may override.')
+            ->define('cash.opening_float', 'money', 0, 'Cash-up', 'Opening float in each drawer',
+                'settings.manage', null, 'Cash left in the drawer at the start of the day; it is part of the expected cash.', 0, 100_000_000_00)
             ->define('stock.costing', 'enum', 'simple', 'Stock', 'Costing method',
                 'settings.manage', ['simple', 'fifo', 'average'], 'simple uses the cost price on each product; fifo costs the oldest stock first; average uses the weighted average. Change it only with no business day open.');
     }

@@ -24,10 +24,16 @@ class CashUpModel
     {
         $tenantId ??= Tenant::id();
         [$locSql, $locParams] = self::locationFilter($locationId, $tenantId, 's');
+        // Cash tenders of completed sales (RV-04): POS and transfer money is not in the drawer.
         $sales = (int)Database::fetchValue(
-            "SELECT COALESCE(SUM(s.gross_total),0) FROM sales s
-              WHERE s.tenant_id = ? AND s.status = 'completed' AND s.payment_type = 'cash' AND s.sale_date = ?{$locSql}",
+            "SELECT COALESCE(SUM(p.amount),0) FROM sale_payments p JOIN sales s ON s.id = p.sale_id
+              WHERE s.tenant_id = ? AND s.status = 'completed' AND p.method = 'cash' AND s.sale_date = ?{$locSql}",
             array_merge([$tenantId, $date], $locParams)
+        );
+        $float = (int)((new \Ims\Modules\Settings\SettingsService())->forBusiness($tenantId)->get('cash.opening_float'));
+        $drawerExpenses = (int)Database::fetchValue(
+            "SELECT COALESCE(SUM(amount),0) FROM expenses WHERE tenant_id = ? AND paid_from = 'drawer' AND expense_date = ?" . ($locationId ? ' AND location_id = ?' : ''),
+            $locationId ? [$tenantId, $date, $locationId] : [$tenantId, $date]
         );
         $receipts = $locationId ? 0 : (int)Database::fetchValue(
             "SELECT COALESCE(SUM(amount),0) FROM customer_payments
@@ -39,8 +45,8 @@ class CashUpModel
               WHERE r.tenant_id = ? AND r.refund_method = 'cash' AND r.return_date = ?{$locSql}",
             array_merge([$tenantId, $date], $locParams)
         );
-        $expected = $sales + $receipts - $refunds;
-        return ['sales' => $sales, 'receipts' => $receipts, 'refunds' => $refunds, 'expected' => $expected];
+        $expected = $float + $sales + $receipts - $refunds - $drawerExpenses;
+        return ['float' => $float, 'sales' => $sales, 'receipts' => $receipts, 'refunds' => $refunds, 'drawer_expenses' => $drawerExpenses, 'expected' => $expected];
     }
 
     /** SQL fragment + params restricting a `sales` alias to one location (Main also owns NULL). */

@@ -45,10 +45,11 @@ tcase('SAL-08', 'two lines of one product that exceed stock together are refused
 echo "\n=== CSH: cash-up expected cash ===\n";
 $T2 = planTenant('cashup', 'enterprise'); $u2 = planUser($T2, 'pm_cash'); asTenant($T2, $u2);
 Database::query("UPDATE tenants SET operating_mode = 'daily' WHERE id = ?", [$T2]); BusinessDayModel::openDay();
+Database::query("INSERT INTO tenant_settings (tenant_id, `key`, `value`, updated_at) VALUES (?, 'cash.opening_float', '1000000', NOW())", [$T2]);
 $g = planProduct($T2, 'Goods', 1000000, 500000, 100);
 $cashSale = SaleModel::create($today, [['product_id' => $g, 'quantity' => 5, 'unit_price' => 1000000]]);      // N50,000 paid in cash
-SaleModel::create($today, [['product_id' => $g, 'quantity' => 3, 'unit_price' => 1000000]]);                  // N30,000 paid by POS
-SaleModel::create($today, [['product_id' => $g, 'quantity' => 2, 'unit_price' => 1000000]]);                  // N20,000 paid by transfer
+SaleModel::create($today, [['product_id' => $g, 'quantity' => 3, 'unit_price' => 1000000]], '', ['payments' => [['method' => 'pos', 'amount' => 3000000]]]);       // N30,000 by POS
+SaleModel::create($today, [['product_id' => $g, 'quantity' => 2, 'unit_price' => 1000000]], '', ['payments' => [['method' => 'transfer', 'amount' => 2000000]]]);  // N20,000 by transfer
 $item = Database::fetchOne('SELECT id FROM sale_items WHERE sale_id = ?', [$cashSale['sale_id']]);
 ReturnModel::create((int)$cashSale['sale_id'], [['sale_item_id' => $item['id'], 'quantity' => 0.2]], 'cash', 'refund', $T2); // N2,000 cash refund
 ExpenseModel::create('Fuel', 500000, $today, 'paid from the drawer');                                         // N5,000 from the drawer
