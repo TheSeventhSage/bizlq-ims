@@ -31,7 +31,7 @@ flowchart TD
   L4["Layer 4 - HTTP end-to-end<br/>_http_e2e.php: real login + page POSTs"]
   L3["Layer 3 - Concurrency<br/>_concurrency_worker.php: oversell race"]
   L2["Layer 2 - Integrity monitors<br/>integrity_scenarios.php + ledger_probe.php"]
-  L1["Layer 1 - Logic gates<br/>33 self-cleaning *_scenarios.php suites"]
+  L1["Layer 1 - Logic gates<br/>44 self-cleaning *_scenarios.php suites"]
   L1 --> L2 --> L3 --> L4 --> L5
 ```
 
@@ -56,7 +56,7 @@ flowchart LR
 ```
 
 - **All gates:** `php database/tests/run_all.php` drops and rebuilds `ims_test` from the migrations, then runs the
-  gates with the integration off (`guard`, `golden`, `architecture`, `settings`, `kernel` and the feature gates (33 in all)) and 14 of
+  gates with the integration off (`guard`, `golden`, `architecture`, `settings`, `kernel` and the feature gates (44 in all)) and 14 of
   them again with it on (the same list CI runs). Options:
   `--only=money,rbac`, `--no-reset`, `--plan` (also runs the system-test-plan suites, record only).
 - **One gate:** `php database/tests/money_scenarios.php` (on the existing `ims_test`).
@@ -80,7 +80,7 @@ flowchart TD
   Q -->|Stock / ledger / money model| I["integrity_scenarios.php<br/>(the core regression gate)"]
   Q -->|One phase's feature| P["that phase's *_scenarios.php"]
   Q -->|UI / markup / tokens| U["npm run build:css"]
-  Q -->|Release or broad change| ALL["Run ALL 33 gates"]
+  Q -->|Release or broad change| ALL["Run ALL 44 gates"]
   I --> MON["ledger_probe.php<br/>no new divergence"]
   P --> MON
   ALL --> MON
@@ -195,6 +195,16 @@ are the last known-green totals; re-run to confirm.
 | `locmod_scenarios.php` | Wave B | Locations module: one Main per business (also in the database), delete rules under locks, history blocks delete | Locations | 21 |
 | `catalog_scenarios.php` | Wave B | Products and categories over HTTP: roles, cost hidden without financials.view, price changes need prices.manage, CSV, uploads, audit, old addresses | Catalog | 35 |
 | `wavea_scenarios.php` | Wave A review | Every Wave A review finding: page checks follow the roles, no cost leaks, menu, expired business, idle timeout, migration 043 | Identity | 18 |
+| `costing_scenarios.php` | Wave C | Simple, FIFO and weighted average costing; every stock-in costed; switch rules; the Settings page | Stock | 23 |
+| `finance_scenarios.php` | Wave C | Gap-free document numbers across three processes with rollbacks; ledger rows carry a location; receipt numbers | Finance | 11 |
+| `day_scenarios.php` | Wave C | Trading past midnight, expected stock at save time, blank counts, reopen rules, day mode | Day | 18 |
+| `wavec_scenarios.php` | Wave C review | Parallel sales with opposite cart orders, one winner among four voids, counts, foreign products, close reason, continuous date | Stock, Day | 11 |
+| `returnsmod_scenarios.php` | Wave D | Cumulative refunds, write-off, void after a return, later-day refunds for small shops | Returns | 10 |
+| `salesmod_scenarios.php` | Wave D | VAT added or included, tenders, idempotent submit, limits, below-cost, credit limit (also in parallel), credit refunds, inclusive returns | Sales | 28 |
+| `reports_scenarios.php` | Wave E | Ledger totals, the breakdown invariant over 40 sales, returns, write-offs and voids | Reports | 6 |
+| `wavef_scenarios.php` | Wave F | Payment amount and currency check, read-only after expiry, token renewal, feed links, the upgrade wizard's choices | Billing | 18 |
+| `crmside_scenarios.php` | Phase 4 | Feed epoch, tenant-checked acks, customer erasure, API scopes per resource | Integration | 13 |
+| `robust_scenarios.php` | Phase 6 | Every page answers a missing token and junk input without a server error | none | 3 |
 | `kernel_scenarios.php` | Revamp 1 | The shared kernel run from the vendored copy: router, requests, responses, sessions, forms, uploads, settings, idempotency, rate limits, database | core | 142 |
 | `integrity_scenarios.php` | 0.1 | Opening/closing deltas, void reversal, day-close + backdated guards, cycle count, append-only | Ledger | 19 |
 | `tier_upgrade_scenarios.php` | 1 | Wizard is the only tier writer, lossless upgrade/downgrade/re-upgrade | Ledger | 27 |
@@ -274,7 +284,7 @@ logic, so a red here with a green gate means a UI/wiring bug, not a rule bug.
 1. If you changed **stock/ledger/money**: `php database/tests/integrity_scenarios.php` (must be green).
 2. If you changed a **feature**: run that feature's gate (see the matrix).
 3. If you changed **UI/markup/tokens**: `npm run build:css`, then reload the page and check it renders.
-4. Before a **release or after a broad change**: run all 33 gates + `_http_e2e.php` + the manual flows.
+4. Before a **release or after a broad change**: run all 44 gates + `_http_e2e.php` + the manual flows.
 5. Confirm no stray test tenants remain: the gates self-clean, but a crashed run can leave one.
 
 Never skip the integrity gate for a stock change, and never point the reconcile/notify worker at

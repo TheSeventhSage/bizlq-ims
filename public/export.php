@@ -40,7 +40,7 @@ $filename = "bizlq_{$type}_{$from}_to_{$to}.csv";
 header('Content-Type: text/csv; charset=utf-8');
 header('Content-Disposition: attachment; filename="' . $filename . '"');
 $out = fopen('php://output', 'w');
-$w = fn(array $row) => fputcsv($out, $row);
+$w = fn(array $row) => csv_put($out, $row);
 
 if ($type === 'pl') {
     $revenue = (int)Database::fetchValue("SELECT COALESCE(SUM(amount),0) FROM financial_ledger WHERE tenant_id=? AND type='revenue' AND ledger_date BETWEEN ? AND ?", [$tid, $from, $to]);

@@ -40,6 +40,10 @@ $new = http($port, 'GET', '/sales.php?action=new', $jc)['body'];
 check('the sale screen source carries no cost for a Cashier', str_contains($new, 'Probe item') && !str_contains($new, '"cost_price":4321') && !str_contains($new, 'Gross Profit'));
 check('the Owner still sees cost on both', str_contains(http($port, 'GET', '/inventory.php', $jo)['body'], 'Cost price') && str_contains(http($port, 'GET', '/sales.php?action=new', $jo)['body'], '"cost_price":4321'));
 
+Database::query("INSERT INTO products (tenant_id, category_id, name, cost_price, selling_price, unit) VALUES (?, ?, '=1+1', 1, 2, 'pieces')", [$T, $cat]);
+$evil = http($port, 'GET', '/inventory.php?export=csv', $jo)['body'];
+check('every CSV export neutralises spreadsheet formulas', str_contains($evil, "'=1+1") && !preg_match('/^=1\+1/m', $evil));
+
 echo "\n=== WA-3: menu matches access ===\n";
 $aMenu = http($port, 'GET', '/index.php', $ja)['body'];
 check('the Accountant menu has no Products link (no products.view)', !preg_match('#href="[^"]*/products"#', $aMenu));

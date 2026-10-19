@@ -394,6 +394,12 @@ function fmt_qty(float|int|string|null $q, bool $thousands = true): string
     return str_contains($s, '.') ? rtrim(rtrim($s, '0'), '.') : $s;
 }
 
+// One CSV line, formula-safe, to an open stream.
+function csv_put($out, array $row): void
+{
+    fwrite($out, \Bizlq\Core\Csv::line($row));
+}
+
 function e(string $v): string
 {
     return htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');

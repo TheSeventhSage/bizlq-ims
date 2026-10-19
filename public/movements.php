@@ -27,10 +27,10 @@ if (isset($_GET['export'])) {
     header('Content-Type: text/csv');
     header('Content-Disposition: attachment; filename="stock_changes_' . $filters['from'] . '_' . $filters['to'] . '.csv"');
     $out = fopen('php://output', 'w');
-    fputcsv($out, ['Date/Time', 'Product', 'Unit', 'Category', 'Type', 'Change', 'Balance after', 'Reference', 'Done by', 'Location', 'Notes']);
+    csv_put($out, ['Date/Time', 'Product', 'Unit', 'Category', 'Type', 'Change', 'Balance after', 'Reference', 'Done by', 'Location', 'Notes']);
     foreach ($rows as $r) {
         [$refLabel] = InventoryModel::referenceOf($r['reference_type'] ?? null, $r['reference_id'] ? (int)$r['reference_id'] : null);
-        fputcsv($out, [
+        csv_put($out, [
             $r['created_at'], $r['product_name'], $r['unit'],
             $cats[InventoryModel::categoryOf($r['movement_type'])]['label'], InventoryModel::typeLabel($r['movement_type']),
             $r['quantity'], $r['balance_after'] ?? '', $refLabel, $r['done_by'] ?? '', $r['location_name'] ?? ($showLoc ? 'Main' : ''), $r['notes'],

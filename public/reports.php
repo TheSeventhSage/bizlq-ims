@@ -14,8 +14,8 @@ function csvOut(array $headers, array $rows, string $filename): never
     header('Content-Type: text/csv');
     header('Content-Disposition: attachment; filename="' . $filename . '"');
     $out = fopen('php://output', 'w');
-    fputcsv($out, $headers);
-    foreach ($rows as $r) fputcsv($out, $r);
+    csv_put($out, $headers);
+    foreach ($rows as $r) csv_put($out, $r);
     fclose($out);
     exit;
 }

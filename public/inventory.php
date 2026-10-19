@@ -32,10 +32,10 @@ if (($_GET['export'] ?? '') === 'csv') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="inventory_' . date('Ymd_His') . '.csv"');
     $out = fopen('php://output', 'w');
-    fputcsv($out, $canMoney ? ['Product', 'Unit', 'Category', 'Quantity', 'Cost price', 'Selling price', 'Inventory value', 'Reorder level', 'Status']
+    csv_put($out, $canMoney ? ['Product', 'Unit', 'Category', 'Quantity', 'Cost price', 'Selling price', 'Inventory value', 'Reorder level', 'Status']
                             : ['Product', 'Unit', 'Category', 'Quantity', 'Selling price', 'Reorder level', 'Status']);
     foreach ($rows as $r) {
-        fputcsv($out, $canMoney
+        csv_put($out, $canMoney
             ? [$r['name'], $r['unit'], $r['category_name'], $r['quantity'], Money::input((int)$r['cost_price']), Money::input((int)$r['selling_price']), Money::input((int)$r['inventory_value']), $r['reorder_level'], $r['stock_status']]
             : [$r['name'], $r['unit'], $r['category_name'], $r['quantity'], Money::input((int)$r['selling_price']), $r['reorder_level'], $r['stock_status']]);
     }

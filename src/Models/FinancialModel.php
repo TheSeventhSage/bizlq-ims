@@ -232,7 +232,7 @@ class FinancialModel
         $rows[] = ['Net Profit', Money::input($pnl['netProfit'])];
 
         $out = fopen('php://temp', 'r+');
-        foreach ($rows as $r) fputcsv($out, $r);
+        foreach ($rows as $r) csv_put($out, $r);
         rewind($out);
         $csv = stream_get_contents($out);
         fclose($out);
