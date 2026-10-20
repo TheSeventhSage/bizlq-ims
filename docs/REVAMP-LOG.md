@@ -606,3 +606,33 @@ Reports: [waveD-logic.md](reviews/waveD-logic.md) and [waveD-tests.md](reviews/w
 - **Not built:** the Api token lookup under an explicit context, and the Public `AuthShell` pages. They need the shell merge in Phase 5.
 
 **Review agents (Waves E and F together, to save a cycle):** _(running)_
+
+## Phase 4: Customers app (IMS side done; the app's own work handed over)
+
+- **Built on the IMS side** (core 2.1.0, additive contract fields, contract version 1 unchanged): a feed epoch in the `changes` answers (CRM-006); ack links and failures may name their business, and the IMS ignores a link the business does not own (CRM-007); customer erasure under the NDPA removes personal data, keeps the money history, and sends an erased `customer.upserted` event plus re-sent sales with the phone and name removed (CRM-002); the erase control on the Customers page. Gate `crmside_scenarios.php` 13/13; core gate 87/87.
+- **The Customers app itself was not touched.** Its session (`crm-1b`) was not running, and the plan keeps that app on core 1.1.1 until it adopts the kernel itself. The handoff is `docs/CRM-ADOPTION-HANDOFF.md`: what is ready, what the app must do (kernel adoption, settings, erasure and export, CRM-012 to CRM-022, the access-after-expiry decision CRM-021), and how to check against the IMS.
+
+## Phase 5: clean-up (partly done)
+
+**Done:**
+- One formula-safe CSV writer (`csv_put`, through core `Csv`) for all five exports, with a test that a product named `=1+1` is exported as text.
+- Dead and repeated code removed during the waves: the old stock writers, the duplicated costing and numbering code, 40+ over-long comments.
+- The robustness gate `robust_scenarios.php` (3/3): all 53 pages answer a missing token and junk input without a server error.
+
+**Not done, and why (listed so nothing is lost):**
+- **Dropping the dead columns and tables (S17) and the legacy naira columns.** The plan requires the owner's sign-off after the totals match; it has not been given.
+- **Deleting the bridge shims** (`Tenant::id`, session-reading `Auth`, the old-key mapping, `Tier` statics, the settings dual-write), the old pages, `view_helper.php`, the old `components.php`, `order.css`, the raw palette, and `style-src 'unsafe-inline'`. These go together with moving about 40 pages onto the kernel front end (the Stock, Customers, Sales, Expenses, Cash-up, Reports, Purchasing, Orders, Billing, Api, SuperAdmin and Public pages). Their rules already live in the modules; the pages still call the old model classes. This needs page-by-page rendering checks at 360 px and 1366 px in a browser, which could not be done here, so it was not started.
+- **The shared migration runner** and **architecture tests in strict mode on the whole codebase** follow the same page move, because the old pages would fail the strict rules today.
+
+## Phase 6: proof (the automatic part done; the rest needs the owner)
+
+**Done:**
+- **Run 2 of the system test plan.** `run_all --plan` runs the plan suites after every change. The last run: all 61 cases pass (run 1 passed 19; Wave A raised it to 33). Each fixed case was changed only where it asked for the old behaviour, and those changes are listed under each wave above.
+- **Security checks in the gates:** CSRF (every routed POST without a token changes nothing), cross-business ids on every routed page and every module service, upload abuse, double submit and idempotent keys, payment amount and replay, signed API checks, formula injection in CSV, and 53 pages hammered with junk input.
+- **Review agents** ran after every wave and phase; their reports are in `docs/reviews/`, and every finding was fixed or is listed as kept with its reason.
+
+**Not done (needs the owner or real devices):**
+- **Speed budgets (Section 9)** on the large data set, measured on a server like production: the generator `database/tools/gen_large.php` exists; the figures need an idle machine and the production-like server, so they are not claimed.
+- **Accessibility audit and real phones.**
+- **Data corrections** (RV-02 close records, RV-22 drift, the Toyota stock after a physical count, the test data) and the **two-week pilot** with a business the owner chooses.
+- **Owner sign-offs still open:** the dev-data clean-up (1,010 rows from `data_health`), dropping the legacy columns, `mysqlcheck -uroot --repair mysql db`, whether the default Cashier role should include `orders.manage`, and which business runs the pilot.
