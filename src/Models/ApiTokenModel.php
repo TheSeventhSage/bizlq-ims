@@ -28,7 +28,7 @@ class ApiTokenModel
     {
         $tenantId ??= Tenant::id();
         $name  = trim($name) !== '' ? trim($name) : 'API token';
-        // 'read' is every resource; 'read:products,read:sales' limits a token to those (F-046).
+        // A plain read token covers every resource (F-046).
         $list = array_values(array_unique(array_filter(array_map('trim', explode(',', $scopes)), fn($x) => preg_match('/^(read|write|read:(products|inventory|sales|purchase-orders))$/', $x))));
         $scopes = $list ? implode(',', $list) : 'read';
         $secret = self::PREFIX . bin2hex(random_bytes(24));

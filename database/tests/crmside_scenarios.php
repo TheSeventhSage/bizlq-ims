@@ -1,5 +1,5 @@
 <?php
-// Gate: the IMS side of the Customers app contract (epoch, tenant-checked acks, erasure) and API scopes.
+// Gate: the IMS side of the Customers app contract.
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit('CLI only'); }
 define('IMS_NO_TENANT_SESSION', true);
 putenv('IMS_TEST_INTEGRATION=1');

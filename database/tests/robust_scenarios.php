@@ -1,5 +1,5 @@
 <?php
-// Gate: no page fails with a server error on a missing token or junk input.
+// Gate: no page fails with a server error on junk.
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit('CLI only'); }
 define('IMS_NO_TENANT_SESSION', true);
 require_once __DIR__ . '/_test_bootstrap.php';

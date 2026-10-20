@@ -136,11 +136,17 @@ class PurchaseOrderModel
         $tenantId ??= Tenant::id();
         $po = self::find($id, $tenantId);
         if (!$po) return [false, 'Purchase order not found.'];
-        if ($status === 'sent' && $po['status'] !== 'draft') return [false, 'Only a draft can be sent.'];
+        // The status change waits for any receipt in progress.
+        Database::beginTransaction();
+        $now = Database::fetchValue('SELECT status FROM purchase_orders WHERE id = ? AND tenant_id = ? FOR UPDATE', [$id, $tenantId]);
+        $po['status'] = $now !== false ? $now : $po['status'];
+        if ($status === 'sent' && $po['status'] !== 'draft') { Database::rollback(); return [false, 'Only a draft can be sent.']; }
         if ($status === 'cancelled' && in_array($po['status'], ['received', 'cancelled'], true)) {
+            Database::rollback();
             return [false, 'This order can no longer be cancelled.'];
         }
         Database::query('UPDATE purchase_orders SET status = ? WHERE id = ? AND tenant_id = ?', [$status, $id, $tenantId]);
+        Database::commit();
         AuditModel::log('purchase.status', 'purchase_order', $id, ['status' => $po['status']], ['status' => $status], $tenantId);
         return [true, ''];
     }

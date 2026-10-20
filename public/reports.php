@@ -51,9 +51,11 @@ switch ($report) {
   case 'sales':
     $title = 'Sales Report';
     $data  = Database::fetchAll(
-        "SELECT s.id, s.sale_date, s.revenue, s.cogs, s.gross_profit, s.status,
+        "SELECT s.id, s.sale_date, s.revenue - COALESCE(rt.net, 0) AS revenue, s.cogs - COALESCE(rt.cogs, 0) AS cogs,
+                (s.revenue - COALESCE(rt.net, 0)) - (s.cogs - COALESCE(rt.cogs, 0)) AS gross_profit, s.status,
                 GROUP_CONCAT(p.name ORDER BY p.name SEPARATOR ', ') AS products
          FROM sales s
+         LEFT JOIN (SELECT sale_id, SUM(refund_net) AS net, SUM(cogs_restored) AS cogs FROM `returns` GROUP BY sale_id) rt ON rt.sale_id = s.id
          LEFT JOIN sale_items si ON si.sale_id=s.id
          LEFT JOIN products p ON p.id=si.product_id
          WHERE s.sale_date BETWEEN ? AND ? AND s.tenant_id=?

@@ -41,7 +41,7 @@ class FeedModel
         Database::query('INSERT INTO integration_state (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [$name, $value]);
     }
 
-    // The feed's generation id; the CRM resyncs when it changes (CRM-006).
+    // The feed's generation id; a change forces a resync.
     public static function epoch(): string
     {
         $e = self::state('feed_epoch');

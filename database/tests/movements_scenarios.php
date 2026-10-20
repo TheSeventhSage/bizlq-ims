@@ -143,7 +143,7 @@ check('the Stock received view shows the receipt and not the sales', str_contain
 $rc = http($port, '/movements.php' . $q . '&cat=sales', $jar);
 check('the Sales view shows sales and not the receipt', str_contains($rc['body'], 'Sale #') && !str_contains($rc['body'], 'GRN #9'));
 $csv = http($port, '/movements.php' . $q . '&export=1', $jar);
-check('the CSV carries category, balance after and who did it', str_contains($csv['head'], 'text/csv') && str_contains($csv['body'], 'Category,Type,Change,"Balance after",Reference,"Done by"'));
+check('the CSV carries category, balance after and who did it', str_contains($csv['head'], 'text/csv') && str_contains($csv['body'], 'Category,Type,Change,Balance after,Reference,Done by'));
 $jarB = tempnam(sys_get_temp_dir(), 'mvjar'); makeUser($T2, 'mv_b'); loginAs($port, 'mv_b', $jarB);
 check('another business sees none of this', !str_contains(http($port, '/movements.php' . $q, $jarB)['body'], 'Frame'));
 check('not signed in is sent to sign in', in_array(http($port, '/movements.php', tempnam(sys_get_temp_dir(), 'mvjar'))['status'], [301, 302, 303], true));

@@ -13,13 +13,7 @@
  */
 class CashUpModel
 {
-    /**
-     * Expected drawer cash: float + cash sales + receipts - refunds - drawer expenses.
-     *
-     * With a `$locationId` the figure is that location's drawer: cash sales made there and cash refunds
-     * of sales made there (the Main Location also owns sales that were recorded without a location).
-     * Customer receipts carry no location, so they are counted only in the tenant-wide figure.
-     */
+    // Expected drawer cash; receipts count only all-locations.
     public static function expectedCash(string $date, ?int $tenantId = null, ?int $locationId = null): array
     {
         $tenantId ??= Tenant::id();

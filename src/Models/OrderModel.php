@@ -219,8 +219,9 @@ class OrderModel
      */
     public static function confirm(int $orderId, int $tenantId, int $userId): array
     {
-        $claimed = Database::query("UPDATE orders SET status = 'confirming' WHERE id = ? AND tenant_id = ? AND status = 'new'", [$orderId, $tenantId])->rowCount();
-        if ($claimed !== 1) return ['ok' => false, 'error' => 'That order was already handled.'];
+        // A stuck confirming order is retried; sale key protects.
+        $claimed = Database::query("UPDATE orders SET status = 'confirming' WHERE id = ? AND tenant_id = ? AND status IN ('new','confirming')", [$orderId, $tenantId])->rowCount();
+        if ($claimed !== 1 && Database::fetchValue('SELECT status FROM orders WHERE id = ? AND tenant_id = ?', [$orderId, $tenantId]) !== 'confirming') return ['ok' => false, 'error' => 'That order was already handled.'];
 
         $o = self::find($orderId, $tenantId);
         $items = [];

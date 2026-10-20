@@ -205,7 +205,7 @@ class UpgradeModel
                 );
             }
 
-            // The wizard's choices are applied, not just shown (F-054): tax class, batch tracking, supplier.
+            // The wizard's tax, batch and supplier choices are applied (F-054).
             $classes = array_column(Database::fetchAll('SELECT id, name FROM tax_classes WHERE tenant_id = ? AND is_active = 1', [$tenantId]), 'id', 'name');
             $classes = array_change_key_case($classes, CASE_LOWER);
             foreach (self::catalog($tenantId) as $cat) {
@@ -218,14 +218,10 @@ class UpgradeModel
                     if ($sup !== '' && !Database::fetchValue('SELECT 1 FROM suppliers WHERE tenant_id = ? AND name = ?', [$tenantId, $sup])) SupplierModel::create(['name' => $sup], $tenantId);
                 }
             }
-            // The owner picks the day mode and costing at upgrade; the defaults keep today's behaviour.
+            // The owner picks the day mode; costing keeps its default.
             $mode = ($data['scaffold']['operating_mode'] ?? 'continuous') === 'daily' ? 'daily' : 'continuous';
-            Database::query("INSERT IGNORE INTO tenant_settings (tenant_id, `key`, `value`, updated_at) VALUES (?, 'stock.costing', '\"fifo\"', NOW())", [$tenantId]);
 
-            // 5) Flip tier - the ONLY write of tier='enterprise' in the codebase (FR-TIER-04).
-            //    Also default operating_mode to 'continuous' (FR-RECON-10, BUSINESS-DAY-MODEL.md Sec. 6):
-            //    Enterprise trades without a day gate out of the box; the tenant can still switch
-            //    back to 'daily' from Cash-up settings if they genuinely want the SMB lifecycle.
+            // 5) The only place tier becomes enterprise (FR-TIER-04).
             Database::query(
                 "UPDATE tenants SET tier = 'enterprise', tier_activated_at = NOW(), operating_mode = ? WHERE id = ?",
                 [$mode, $tenantId]

@@ -1,5 +1,5 @@
 <?php
-// Gate: billing, read-only after expiry, feed links and the upgrade wizard (Wave F).
+// Gate: billing, read-only after expiry, feed links, upgrade wizard.
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit('CLI only'); }
 define('IMS_NO_TENANT_SESSION', true);
 require_once __DIR__ . '/_test_bootstrap.php';
@@ -25,7 +25,18 @@ $mk = function (int $amount, string $plan = 'pro') use ($T) {
 Database::query("UPDATE tenants SET plan = 'free', plan_expires_at = NULL WHERE id = ?", [$T]);
 $ref = $mk(55000000);
 $r = PaymentModel::markPaid($ref, gwBody($ref, 100));
-check('a charge of N1 against a N550,000 order grants nothing and fails the payment', !$r['applied'] && Database::fetchValue('SELECT plan FROM tenants WHERE id = ?', [$T]) === 'free' && Database::fetchValue('SELECT status FROM payments WHERE reference = ?', [$ref]) === 'failed');
+check('a charge of N1 against a N550,000 order grants nothing', !$r['applied'] && Database::fetchValue('SELECT plan FROM tenants WHERE id = ?', [$T]) === 'free');
+$r = PaymentModel::markPaid($ref, gwBody($ref, 55000000));
+check('...and the right charge for that reference still counts afterwards', $r['applied'] && Database::fetchValue('SELECT plan FROM tenants WHERE id = ?', [$T]) === 'pro');
+Database::query("UPDATE tenants SET plan = 'free', plan_expires_at = NULL WHERE id = ?", [$T]);
+$failedRef = $mk(55000000); PaymentModel::markFailed($failedRef, '{}');
+$r = PaymentModel::markPaid($failedRef, gwBody($failedRef, 55000000));
+check('a payment first marked failed is granted when the gateway later confirms it', $r['applied']);
+Database::query("UPDATE tenants SET plan = 'free', plan_expires_at = NULL WHERE id = ?", [$T]);
+$entRef = $mk(150000000, 'enterprise'); $proRef = $mk(55000000);
+PaymentModel::markPaid($entRef, gwBody($entRef, 150000000)); PaymentModel::markPaid($proRef, gwBody($proRef, 55000000));
+check('a Pro payment after an Enterprise one does not lower the plan', Database::fetchValue('SELECT plan FROM tenants WHERE id = ?', [$T]) === 'enterprise');
+Database::query("UPDATE tenants SET plan = 'free', plan_expires_at = NULL WHERE id = ?", [$T]);
 $ref = $mk(55000000);
 $r = PaymentModel::markPaid($ref, gwBody($ref, 55000000, 'USD'));
 check('the wrong currency is refused too', !$r['applied']);
@@ -99,6 +110,28 @@ check('batch tracking is switched on', (int)Database::fetchValue('SELECT is_batc
 check('the default supplier exists', (bool)Database::fetchValue("SELECT 1 FROM suppliers WHERE tenant_id = ? AND name = 'Acme Ltd'", [$E]));
 check('the day mode chosen at upgrade is kept', Database::fetchValue('SELECT operating_mode FROM tenants WHERE id = ?', [$E]) === 'daily');
 register_shutdown_function(function () use ($E) { foreach (['suppliers', 'upgrade_sessions', 'tier_snapshots'] as $t) { try { Database::query("DELETE FROM `{$t}` WHERE tenant_id = ?", [$E]); } catch (Throwable) {} } });
+
+echo "
+=== B6: Wave E and F review fixes ===
+";
+check('the wizard did not pin the costing method', !Database::fetchValue("SELECT 1 FROM tenant_settings WHERE tenant_id = ? AND `key` = 'stock.costing'", [$E]));
+$_SESSION['tenant_id'] = $E; Permission::flush();
+Database::query("INSERT INTO locations (tenant_id, name, is_main, is_active) VALUES (?, 'Branch', 0, 1)", [$E]);
+$branch = (int)Database::fetchValue("SELECT id FROM locations WHERE tenant_id = ? AND name = 'Branch'", [$E]);
+$eid = ExpenseModel::create('Fuel', 1000, date('Y-m-d'), 'branch fuel', null, 'drawer', $branch);
+ExpenseModel::update($eid, 'Fuel', 1500, date('Y-m-d'), 'edited');
+ExpenseModel::delete($eid);
+$atBranch = (int)Database::fetchValue("SELECT COALESCE(SUM(amount),0) FROM financial_ledger WHERE tenant_id = ? AND reference_type = 'expense' AND reference_id = ? AND location_id = ?", [$E, $eid, $branch]);
+$all = (int)Database::fetchValue("SELECT COALESCE(SUM(amount),0) FROM financial_ledger WHERE tenant_id = ? AND reference_type = 'expense' AND reference_id = ?", [$E, $eid]);
+check('an expense edited and deleted nets to zero at its own location, not Main', $atBranch === 0 && $all === 0, "branch {$atBranch} all {$all}");
+Database::query("INSERT INTO suppliers (tenant_id, name) VALUES (?, 'PO supplier')", [$E]);
+$sup = (int)Database::lastInsertId();
+[$okPo, $poId] = PurchaseOrderModel::create($sup, '', null, [['product_id' => $wp, 'quantity' => 2, 'unit_cost' => 100]], $E);
+PurchaseOrderModel::setStatus((int)$poId, 'sent', $E);
+$lineId = (int)Database::fetchValue('SELECT id FROM po_lines WHERE po_id = ?', [$poId]);
+PurchaseOrderModel::receive((int)$poId, [$lineId => 2], '', $E);
+$cx = PurchaseOrderModel::setStatus((int)$poId, 'cancelled', $E);
+check('a fully received purchase order cannot be cancelled afterwards', !$cx[0] && Database::fetchValue('SELECT status FROM purchase_orders WHERE id = ?', [$poId]) === 'received');
 
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);
 printf("\n%s  %d/%d checks passed.\n", $passed === $total ? 'ALL GREEN' : 'FAILURES', $passed, $total);

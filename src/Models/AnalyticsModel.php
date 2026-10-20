@@ -9,20 +9,24 @@ class AnalyticsModel
     public static function performers(int $tenantId, string $from, string $to): array
     {
         return Database::fetchAll(
-            "SELECT p.id, p.name, p.unit, c.name AS category,
-                    SUM(si.line_revenue)      AS total_revenue,
-                    SUM(si.line_cogs)         AS total_cogs,
-                    SUM(si.line_gross_profit) AS total_gross_profit,
-                    SUM(si.quantity)          AS total_units_sold,
-                    ROUND(SUM(si.line_gross_profit) / NULLIF(SUM(si.line_revenue),0) * 100, 2) AS margin_pct
-             FROM sale_items si
-             JOIN sales s ON s.id = si.sale_id
-             JOIN products p ON p.id = si.product_id
-             JOIN categories c ON c.id = p.category_id
-             WHERE si.tenant_id = ? AND s.sale_date BETWEEN ? AND ? AND s.status = 'completed'
-             GROUP BY si.product_id
+            "SELECT p.id, p.name, p.unit, COALESCE(c.name, 'Uncategorised') AS category,
+                    SUM(x.rev)              AS total_revenue,
+                    SUM(x.cogs)             AS total_cogs,
+                    SUM(x.rev - x.cogs)     AS total_gross_profit,
+                    SUM(x.qty)              AS total_units_sold,
+                    ROUND(SUM(x.rev - x.cogs) / NULLIF(SUM(x.rev),0) * 100, 2) AS margin_pct
+             FROM (SELECT si.product_id, si.sale_id, si.line_revenue AS rev, si.line_cogs AS cogs, si.quantity AS qty
+                      FROM sale_items si JOIN sales s ON s.id = si.sale_id
+                     WHERE si.tenant_id = ? AND s.sale_date BETWEEN ? AND ? AND s.status = 'completed'
+                    UNION ALL
+                    SELECT rl.product_id, NULL, -rl.line_net, -rl.line_cogs, -rl.quantity
+                      FROM return_lines rl JOIN `returns` r ON r.id = rl.return_id
+                     WHERE rl.tenant_id = ? AND r.return_date BETWEEN ? AND ?) x
+             JOIN products p ON p.id = x.product_id
+             LEFT JOIN categories c ON c.id = p.category_id
+             GROUP BY x.product_id
              ORDER BY total_revenue DESC",
-            [$tenantId, $from, $to]
+            [$tenantId, $from, $to, $tenantId, $from, $to]
         );
     }
 
@@ -88,20 +92,24 @@ class AnalyticsModel
     public static function categoryBreakdown(int $tenantId, string $from, string $to): array
     {
         return Database::fetchAll(
-            "SELECT c.name AS category,
-                    SUM(si.line_revenue)      AS revenue,
-                    SUM(si.line_cogs)         AS cogs,
-                    SUM(si.line_gross_profit) AS gross_profit,
-                    COUNT(DISTINCT s.id)      AS sale_count,
-                    SUM(si.quantity)          AS units_sold
-             FROM sale_items si
-             JOIN sales s ON s.id=si.sale_id
-             JOIN products p ON p.id=si.product_id
-             JOIN categories c ON c.id=p.category_id
-             WHERE si.tenant_id=? AND s.sale_date BETWEEN ? AND ? AND s.status='completed'
+            "SELECT COALESCE(c.name, 'Uncategorised') AS category,
+                    SUM(x.rev)              AS revenue,
+                    SUM(x.cogs)             AS cogs,
+                    SUM(x.rev - x.cogs)     AS gross_profit,
+                    COUNT(DISTINCT x.sale_id) AS sale_count,
+                    SUM(x.qty)              AS units_sold
+             FROM (SELECT si.product_id, si.sale_id, si.line_revenue AS rev, si.line_cogs AS cogs, si.quantity AS qty
+                      FROM sale_items si JOIN sales s ON s.id = si.sale_id
+                     WHERE si.tenant_id = ? AND s.sale_date BETWEEN ? AND ? AND s.status = 'completed'
+                    UNION ALL
+                    SELECT rl.product_id, NULL, -rl.line_net, -rl.line_cogs, -rl.quantity
+                      FROM return_lines rl JOIN `returns` r ON r.id = rl.return_id
+                     WHERE rl.tenant_id = ? AND r.return_date BETWEEN ? AND ?) x
+             JOIN products p ON p.id = x.product_id
+             LEFT JOIN categories c ON c.id = p.category_id
              GROUP BY c.id
              ORDER BY gross_profit DESC",
-            [$tenantId, $from, $to]
+            [$tenantId, $from, $to, $tenantId, $from, $to]
         );
     }
 }

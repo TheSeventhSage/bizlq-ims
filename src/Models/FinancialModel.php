@@ -110,9 +110,9 @@ class ExpenseModel
             // FR-RECON-08: append-only ledger - reverse the prior entry with a contra row
             // and post the corrected one, rather than mutating history in place.
             if ($old) {
-                \Ims\Modules\Finance\Ledger::post($tenantId, 'expense', -(int)$old['amount'], 'expense', $id, $old['expense_date'], "Reversal (edit) of expense #{$id}");
+                \Ims\Modules\Finance\Ledger::post($tenantId, 'expense', -(int)$old['amount'], 'expense', $id, $old['expense_date'], "Reversal (edit) of expense #{$id}", $old['location_id'] ? (int)$old['location_id'] : null);
             }
-            \Ims\Modules\Finance\Ledger::post($tenantId, 'expense', $amount, 'expense', $id, $date, "{$category}: {$desc}");
+            \Ims\Modules\Finance\Ledger::post($tenantId, 'expense', $amount, 'expense', $id, $date, "{$category}: {$desc}", !empty($old['location_id']) ? (int)$old['location_id'] : null);
             Database::commit();
             AuditModel::log('expense.update', 'expense', $id,
                 AuditModel::snap($old, ['category', 'amount', 'expense_date', 'description']),
@@ -134,7 +134,7 @@ class ExpenseModel
             // FR-RECON-08: reverse the ledger with a contra entry rather than deleting
             // the original row, keeping the audit trail intact (ledger nets to zero).
             if ($exp) {
-                \Ims\Modules\Finance\Ledger::post($tenantId, 'expense', -(int)$exp['amount'], 'expense', $id, $exp['expense_date'], "Reversal (delete) of expense #{$id}");
+                \Ims\Modules\Finance\Ledger::post($tenantId, 'expense', -(int)$exp['amount'], 'expense', $id, $exp['expense_date'], "Reversal (delete) of expense #{$id}", $exp['location_id'] ? (int)$exp['location_id'] : null);
             }
             Database::commit();
             if ($exp) AuditModel::log('expense.delete', 'expense', $id, AuditModel::snap($exp, ['category', 'amount', 'expense_date', 'description']), null, $tenantId);
@@ -208,8 +208,8 @@ class FinancialModel
             'SELECT * FROM expenses WHERE expense_date=? AND tenant_id=? ORDER BY id DESC',
             [$date, $tenantId]
         );
-        $revenue  = (int)array_sum(array_filter(array_column($sales, 'revenue'),
-            fn($v, $k) => $sales[$k]['status'] === 'completed', ARRAY_FILTER_USE_BOTH));
+        // The day's revenue is the ledger's, returns already off.
+        $revenue  = \Ims\Modules\Reports\Reports::totals($tenantId, $date, $date)['revenue'];
         $totalExp = (int)array_sum(array_column($expenses, 'amount'));
 
         return compact('sales','expenses','revenue','totalExp','date');

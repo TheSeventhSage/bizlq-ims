@@ -1,2 +1,2 @@
--- 050: customer erasure marker (NDPA); the feed epoch lives in integration_state.
+-- 050: customer erasure marker for the NDPA.
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS erased_at DATETIME NULL;

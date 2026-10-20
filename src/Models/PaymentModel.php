@@ -31,7 +31,8 @@ class PaymentModel
         $data = json_decode($payload, true)['data'] ?? [];
         if ((int)($data['amount'] ?? -1) !== (int)$payment['amount'] || strtoupper((string)($data['currency'] ?? '')) !== 'NGN') {
             Logger::error("Payment {$reference} refused: gateway amount/currency does not match the order.");
-            Database::query("UPDATE payments SET status='failed', gateway_response=? WHERE id=? AND status='pending'", [$payload, $payment['id']]);
+            // Not final; a correct payload may still arrive later.
+            Database::query("UPDATE payments SET gateway_response=? WHERE id=? AND status='pending'", [$payload, $payment['id']]);
             return ['applied' => false, 'plan' => null, 'mismatch' => true];
         }
 
@@ -39,7 +40,7 @@ class PaymentModel
         try {
             // Only the first success wins; a repeat changes nothing (RV-08).
             $won = Database::query(
-                "UPDATE payments SET status='success', paid_at=NOW(), gateway_response=? WHERE id=? AND status='pending'",
+                "UPDATE payments SET status='success', paid_at=NOW(), gateway_response=? WHERE id=? AND status IN ('pending','failed')",
                 [$payload, $payment['id']]
             )->rowCount();
             if ($won !== 1) { Database::rollback(); return ['applied' => false, 'plan' => $payment['plan'] ?? null]; }
@@ -47,7 +48,9 @@ class PaymentModel
 
             // FR-PAY-08: extend 1 year from the GREATER of now or the current expiry, so an
             // early renewal (or renewal atop an override) never loses remaining time.
-            $tenant = Database::fetchOne('SELECT plan_expires_at FROM tenants WHERE id=?', [$payment['tenant_id']]);
+            $tenant = Database::fetchOne('SELECT plan, plan_expires_at FROM tenants WHERE id=?', [$payment['tenant_id']]);
+            // A lower plan never replaces a higher running one.
+            if ($tenant && $tenant['plan'] === 'enterprise' && (empty($tenant['plan_expires_at']) || strtotime($tenant['plan_expires_at']) > time())) $grantPlan = 'enterprise';
             $base   = ($tenant && $tenant['plan_expires_at'] && strtotime($tenant['plan_expires_at']) > time())
                     ? $tenant['plan_expires_at'] : date('Y-m-d H:i:s');
             $newExpiry = date('Y-m-d H:i:s', strtotime($base . ' +1 year'));

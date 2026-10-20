@@ -53,6 +53,23 @@ $vat = TaxModel::vatReport($today, $today, $T);
 check('the VAT report net equals P&L revenue', (int)$vat['sales_net'] - (int)$vat['returns_net'] === $p['revenue']);
 check('voided sales net to zero in the ledger', (int)Database::fetchValue("SELECT COALESCE(SUM(amount),0) FROM financial_ledger WHERE tenant_id = ? AND type = 'revenue' AND reference_type = 'sale' AND reference_id IN (" . implode(',', array_slice($ids, 10, 4)) . ")", [$T]) === (int)Database::fetchValue("SELECT COALESCE(SUM(revenue),0) FROM sales WHERE tenant_id = ? AND status = 'completed' AND id IN (" . implode(',', array_slice($ids, 10, 4)) . ")", [$T]));
 
+echo "
+=== P2: every report agrees with the ledger ===
+";
+$perf = AnalyticsModel::performers($T, $today, $today);
+check('analytics by product adds up to the ledger revenue and cost', (int)array_sum(array_column($perf, 'total_revenue')) === $led['revenue'] && (int)array_sum(array_column($perf, 'total_cogs')) === $led['cogs']);
+$cats = AnalyticsModel::categoryBreakdown($T, $today, $today);
+check('analytics by category adds up to the ledger too', (int)array_sum(array_column($cats, 'revenue')) === $led['revenue']);
+check('the daily page shows the ledger revenue', FinancialModel::dailySummary($today, $T)['revenue'] === $led['revenue']);
+$tr = array_column(SaleModel::trend(30, $T), null, 'date')[$today] ?? ['revenue' => 0, 'gross_profit' => 0];
+check('the 30-day chart agrees with the tiles', (int)$tr['revenue'] === $led['revenue'] && (int)$tr['gross_profit'] === $led['revenue'] - $led['cogs']);
+[$proc, $port] = startTestServer();
+$jo = login($port, $users['Owner']);
+$csv = http($port, 'GET', "/reports.php?report=sales&from={$today}&to={$today}&export=1", $jo)['body'];
+$sum = 0; foreach (preg_split('/\R/', trim($csv)) as $n => $line) { if ($n === 0 || $line === '') continue; $c = str_getcsv($line); if (($c[6] ?? '') === 'completed') $sum += (int)round((float)$c[3] * 100); }
+check('the sales report totals the ledger revenue (net of returns)', $sum === $led['revenue'], "{$sum} vs {$led['revenue']}");
+stopTestServer($proc);
+
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);
 printf("\n%s  %d/%d checks passed.\n", $passed === $total ? 'ALL GREEN' : 'FAILURES', $passed, $total);
 exit($passed === $total ? 0 : 1);

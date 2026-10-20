@@ -605,7 +605,28 @@ Reports: [waveD-logic.md](reviews/waveD-logic.md) and [waveD-tests.md](reviews/w
 - **The Api, SuperAdmin and Public modules stay old pages behind the guard** (login, registration, 2FA, the public order page, API tokens, super-admin screens). Their logic and rules are covered above; moving them onto the kernel front end is part of Phase 5.
 - **Not built:** the Api token lookup under an explicit context, and the Public `AuthShell` pages. They need the shell merge in Phase 5.
 
-**Review agents (Waves E and F together, to save a cycle):** _(running)_
+**Review agents (Waves E and F together):** done; results below.
+
+## Waves E and F review results (fixed on `revamp/wave-f`)
+
+Reports: [waveEF-logic.md](reviews/waveEF-logic.md) and [waveEF-tests.md](reviews/waveEF-tests.md). Both agents were cut off once by the session limit and resumed. The logic reviewer ran 50 parallel trials of webhook against callback (one grant every time), two references at once (exactly two years every time), and 6 random multi-day, two-location report runs: the ledger invariant held in all.
+
+**Fixed, each with a test (wavef 24/24, reports 11/11):**
+- **A genuine payment was lost when its reference was already marked failed (High).** A failed or mismatched row can still be granted when the right confirmation arrives; a mismatch no longer makes the row final.
+- **A lower plan overwrote a higher one (Medium).** A Pro payment after an Enterprise one keeps Enterprise (32 of 50 parallel trials ended on Pro before).
+- **Four report views still ignored returns (High/Medium).** The sales report and its CSV, analytics by product and by category, the daily page and the dashboard 30-day chart now read net of returns or the ledger. Each adds up to the ledger in the reports gate. Analytics also lists products whatever their category.
+- **Expense edits and deletes landed on Main instead of their location (Medium).** They keep the location, so per-location totals net to zero.
+- **A downgraded business kept FIFO costing (Medium).** The wizard and migration 045 no longer pin the setting; Enterprise defaults to FIFO and everyone else to simple.
+- **An order stuck in "confirming" could not be recovered (Medium).** It can be confirmed again; the per-order sale key means a second try cannot make a second sale.
+- **Cancelling a purchase order could overwrite a fully received one (Low/Medium).** The status change waits for any receipt and is checked again under the lock.
+- **Comment rule** applied to the new code again; the CSV header test follows the shared CSV writer.
+
+**Kept, with reason:**
+- **An expired owner with required two-factor and no 2FA set up cannot reach the payment page (Low).** It needs the sign-in flow reworked in Phase 5.
+- **A feed ack without `tenant_id` can still link another business's sale when both have sync on (Low).** The IMS now checks the business whenever the ack names it; the Customers app starts sending it in Phase 4, and the field becomes required in a later contract version.
+- **The daily digest uses calendar yesterday, so it can report a day still open past midnight; analytics and product-life pages redirect an expired owner (Pro-only pages); an expired business still shows the sale form (Low).**
+- **Public order availability is a display hold only (by design, RV-24).** The confirm step refuses extras.
+- **No gate yet for the order-confirm retry;** the order gate still covers double confirms.
 
 ## Phase 4: Customers app (IMS side done; the app's own work handed over)
 

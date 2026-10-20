@@ -118,7 +118,7 @@ class CustomerModel
     }
 
     /** Delete a customer only if it has no invoices (protect history). */
-    // NDPA erasure: personal data goes, the money history stays, the Customers app is told.
+    // NDPA erasure: personal data goes, money history stays.
     public static function erase(int $id, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();

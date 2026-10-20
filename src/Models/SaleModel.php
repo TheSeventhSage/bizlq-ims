@@ -561,15 +561,15 @@ class SaleModel
     public static function trend(int $days = 30, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
+        // From the ledger, so the chart agrees with the tiles.
         return Database::fetchAll(
-            "SELECT sale_date AS date,
-                    COALESCE(SUM(revenue),0) AS revenue,
-                    COALESCE(SUM(gross_profit),0) AS gross_profit
-             FROM sales
-             WHERE sale_date >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
-               AND status='completed' AND tenant_id=?
-             GROUP BY sale_date
-             ORDER BY sale_date",
+            "SELECT ledger_date AS date,
+                    COALESCE(SUM(CASE WHEN type = 'revenue' THEN amount END),0) AS revenue,
+                    COALESCE(SUM(CASE WHEN type = 'revenue' THEN amount WHEN type = 'cogs' THEN -amount END),0) AS gross_profit
+             FROM financial_ledger
+             WHERE ledger_date >= DATE_SUB(CURDATE(), INTERVAL ? DAY) AND type IN ('revenue','cogs') AND tenant_id=?
+             GROUP BY ledger_date
+             ORDER BY ledger_date",
             [$days, $tenantId]
         );
     }
