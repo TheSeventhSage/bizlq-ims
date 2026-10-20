@@ -652,8 +652,21 @@ Reports: [waveEF-logic.md](reviews/waveEF-logic.md) and [waveEF-tests.md](review
 - **Security checks in the gates:** CSRF (every routed POST without a token changes nothing), cross-business ids on every routed page and every module service, upload abuse, double submit and idempotent keys, payment amount and replay, signed API checks, formula injection in CSV, and 53 pages hammered with junk input.
 - **Review agents** ran after every wave and phase; their reports are in `docs/reviews/`, and every finding was fixed or is listed as kept with its reason.
 
+**Speed on the large data set (done, with a caveat).** `database/tools/gen_large.php` built one business with 10,000 products and 100,000 sales (plus noise businesses; stock drift 0, ledger minus lines 0). `database/tools/speed_check.php` times each page over warm runs against the Section 9 budgets. It ran on this development PC with PHP's built-in server, not on a 2 vCPU production-like server, so the numbers show relative cost and are not the final proof.
+
+| Page | First run | After the fixes |
+|---|---|---|
+| Stock changes | 16.3 s | 0.26 s |
+| Purchase orders | 6.0 s | 0.22 s |
+| Sales report (year) | 6.2 s | 0.12 s |
+| Sales report CSV, first byte | 3.9 s | 0.11 s |
+| VAT report (year) | 3.9 s | 0.88 s |
+| Dashboard | 0.39 s | 0.26 s |
+
+What was wrong: date filters wrote `DATE(created_at) >= ?`, which cannot use the index; two pages ran one query per product (10,000 queries); the sales report grouped and listed 100,000 sales; and the VAT report summed lines instead of the header totals. All are fixed and the gates pass. **Still over budget:** analytics for a year (1.8 s against 1 s), the financial page for a year (1.7 s) and the sale screen (0.69 s, because it loads all 10,000 products into the page). The first two need the Reports module to read pre-summed daily figures; the sale screen needs a product search box instead of a full list. Both are Phase 5 work with the page rebuild.
+
 **Not done (needs the owner or real devices):**
-- **Speed budgets (Section 9)** on the large data set, measured on a server like production: the generator `database/tools/gen_large.php` exists; the figures need an idle machine and the production-like server, so they are not claimed.
+- **A proper speed run** on a production-like server with opcache on and the query counter, to confirm the budgets.
 - **Accessibility audit and real phones.**
 - **Data corrections** (RV-02 close records, RV-22 drift, the Toyota stock after a physical count, the test data) and the **two-week pilot** with a business the owner chooses.
 - **Owner sign-offs still open:** the dev-data clean-up (1,010 rows from `data_health`), dropping the legacy columns, `mysqlcheck -uroot --repair mysql db`, whether the default Cashier role should include `orders.manage`, and which business runs the pilot.

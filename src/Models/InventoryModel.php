@@ -182,11 +182,11 @@ class InventoryModel
             $params[] = $filters['type'];
         }
         if (!empty($filters['from'])) {
-            $where[]  = 'DATE(sm.created_at) >= ?';
+            $where[]  = 'sm.created_at >= TIMESTAMP(?)';
             $params[] = $filters['from'];
         }
         if (!empty($filters['to'])) {
-            $where[]  = 'DATE(sm.created_at) <= ?';
+            $where[]  = 'sm.created_at < DATE_ADD(?, INTERVAL 1 DAY)';
             $params[] = $filters['to'];
         }
         $whereStr = implode(' AND ', $where);
@@ -215,8 +215,8 @@ class InventoryModel
         $where  = ['sm.product_id = ?', 'sm.tenant_id = ?'];
         $params = [$productId, $tenantId];
         if (!empty($filters['type'])) { $where[] = 'sm.movement_type = ?'; $params[] = $filters['type']; }
-        if (!empty($filters['from'])) { $where[] = 'DATE(sm.created_at) >= ?'; $params[] = $filters['from']; }
-        if (!empty($filters['to']))   { $where[] = 'DATE(sm.created_at) <= ?'; $params[] = $filters['to']; }
+        if (!empty($filters['from'])) { $where[] = 'sm.created_at >= TIMESTAMP(?)'; $params[] = $filters['from']; }
+        if (!empty($filters['to']))   { $where[] = 'sm.created_at < DATE_ADD(?, INTERVAL 1 DAY)'; $params[] = $filters['to']; }
         $whereStr = implode(' AND ', $where);
         $row = Database::fetchOne(
             "SELECT COALESCE(SUM(CASE WHEN quantity > 0 THEN quantity ELSE 0 END),0) AS total_in,
@@ -279,8 +279,8 @@ class InventoryModel
     {
         $where = ['tenant_id = ?']; $params = [$tenantId];
         if (!empty($filters['product_id'])) { $where[] = 'product_id = ?'; $params[] = (int)$filters['product_id']; }
-        if (!empty($filters['from']))       { $where[] = 'DATE(created_at) >= ?'; $params[] = $filters['from']; }
-        if (!empty($filters['to']))         { $where[] = 'DATE(created_at) <= ?'; $params[] = $filters['to']; }
+        if (!empty($filters['from']))       { $where[] = 'created_at >= TIMESTAMP(?)'; $params[] = $filters['from']; }
+        if (!empty($filters['to']))         { $where[] = 'created_at < DATE_ADD(?, INTERVAL 1 DAY)'; $params[] = $filters['to']; }
         $byType = Database::fetchAll(
             'SELECT movement_type, COUNT(*) AS n, COALESCE(SUM(CASE WHEN quantity > 0 THEN quantity ELSE 0 END),0) AS qin,
                     COALESCE(SUM(CASE WHEN quantity < 0 THEN -quantity ELSE 0 END),0) AS qout
@@ -316,11 +316,11 @@ class InventoryModel
             $params   = array_merge($params, $types);
         }
         if (!empty($filters['from'])) {
-            $where[]  = 'DATE(sm.created_at) >= ?';
+            $where[]  = 'sm.created_at >= TIMESTAMP(?)';
             $params[] = $filters['from'];
         }
         if (!empty($filters['to'])) {
-            $where[]  = 'DATE(sm.created_at) <= ?';
+            $where[]  = 'sm.created_at < DATE_ADD(?, INTERVAL 1 DAY)';
             $params[] = $filters['to'];
         }
 

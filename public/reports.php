@@ -50,24 +50,40 @@ switch ($report) {
 
   case 'sales':
     $title = 'Sales Report';
-    $data  = Database::fetchAll(
-        "SELECT s.id, s.sale_date, s.revenue - COALESCE(rt.net, 0) AS revenue, s.cogs - COALESCE(rt.cogs, 0) AS cogs,
-                (s.revenue - COALESCE(rt.net, 0)) - (s.cogs - COALESCE(rt.cogs, 0)) AS gross_profit, s.status,
-                GROUP_CONCAT(p.name ORDER BY p.name SEPARATOR ', ') AS products
-         FROM sales s
-         LEFT JOIN (SELECT sale_id, SUM(refund_net) AS net, SUM(cogs_restored) AS cogs FROM `returns` GROUP BY sale_id) rt ON rt.sale_id = s.id
-         LEFT JOIN sale_items si ON si.sale_id=s.id
-         LEFT JOIN products p ON p.id=si.product_id
-         WHERE s.sale_date BETWEEN ? AND ? AND s.tenant_id=?
-         GROUP BY s.id
-         ORDER BY s.sale_date DESC, s.id DESC",
-        [$from, $to, $tenantId]
-    );
-    if ($export) csvOut(
-        ['Sale #','Date','Products','Revenue','COGS','Gross Profit','Status'],
-        array_map(fn($r)=>[$r['id'],$r['sale_date'],$r['products'],Money::input((int)$r['revenue']),Money::input((int)$r['cogs']),Money::input((int)$r['gross_profit']),$r['status']], $data),
-        "sales_report_{$from}_{$to}.csv"
-    );
+    $salesSql = "SELECT s.id, s.sale_date, s.revenue - COALESCE(rt.net, 0) AS revenue, s.cogs - COALESCE(rt.cogs, 0) AS cogs,
+                        (s.revenue - COALESCE(rt.net, 0)) - (s.cogs - COALESCE(rt.cogs, 0)) AS gross_profit, s.status
+                 FROM sales s
+                 LEFT JOIN (SELECT sale_id, SUM(refund_net) AS net, SUM(cogs_restored) AS cogs FROM `returns` WHERE tenant_id = ? GROUP BY sale_id) rt ON rt.sale_id = s.id
+                 WHERE s.sale_date BETWEEN ? AND ? AND s.tenant_id = ?";
+    $productsFor = function (array $ids): array {
+        if (!$ids) return [];
+        $out = [];
+        foreach (Database::fetchAll('SELECT si.sale_id, p.name FROM sale_items si JOIN products p ON p.id = si.product_id WHERE si.sale_id IN (' . implode(',', array_map('intval', $ids)) . ') ORDER BY p.name') as $r) $out[(int)$r['sale_id']][] = $r['name'];
+        return array_map(fn($n) => implode(', ', $n), $out);
+    };
+    if ($export) {
+        // Streamed in chunks, so the first bytes arrive at once whatever the size.
+        header('Content-Type: text/csv');
+        header('Content-Disposition: attachment; filename="sales_report_' . $from . '_' . $to . '.csv"');
+        $out = fopen('php://output', 'w');
+        csv_put($out, ['Sale #','Date','Products','Revenue','COGS','Gross Profit','Status']);
+        $last = PHP_INT_MAX;
+        while (true) {
+            $chunk = Database::fetchAll($salesSql . ' AND s.id < ? ORDER BY s.id DESC LIMIT 1000', [$tenantId, $from, $to, $tenantId, $last]);
+            if (!$chunk) break;
+            $names = $productsFor(array_column($chunk, 'id'));
+            foreach ($chunk as $r) csv_put($out, [$r['id'], $r['sale_date'], $names[(int)$r['id']] ?? '', Money::input((int)$r['revenue']), Money::input((int)$r['cogs']), Money::input((int)$r['gross_profit']), $r['status']]);
+            $last = (int)end($chunk)['id'];
+            flush();
+        }
+        fclose($out);
+        exit;
+    }
+    // The page shows the latest 500; the CSV has them all.
+    $data = Database::fetchAll($salesSql . ' ORDER BY s.sale_date DESC, s.id DESC LIMIT 500', [$tenantId, $from, $to, $tenantId]);
+    $names = $productsFor(array_column($data, 'id'));
+    foreach ($data as &$row) $row['products'] = $names[(int)$row['id']] ?? '';
+    unset($row);
     break;
 
   case 'expenses':
@@ -91,7 +107,7 @@ switch ($report) {
         "SELECT sm.created_at, p.name AS product, sm.movement_type, sm.quantity, sm.notes
          FROM stock_movements sm
          JOIN products p ON p.id=sm.product_id
-         WHERE DATE(sm.created_at) BETWEEN ? AND ? AND sm.tenant_id=?
+         WHERE sm.created_at >= TIMESTAMP(?) AND sm.created_at < DATE_ADD(?, INTERVAL 1 DAY) AND sm.tenant_id=?
          ORDER BY sm.created_at DESC",
         [$from, $to, $tenantId]
     );

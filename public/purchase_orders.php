@@ -159,8 +159,9 @@ $products  = ProductModel::allActive();
 $poUomEnabled = Tier::feature('uom');
 $poUomMap     = [];
 if ($poUomEnabled) {
+    $uomRows = UomModel::allByProduct();
     foreach ($products as $p) {
-        $rows = UomModel::forProduct((int)$p['id']);
+        $rows = $uomRows[(int)$p['id']] ?? [];
         if ($rows) $poUomMap[$p['id']] = array_map(fn($u) => ['id'=>(int)$u['id'],'name'=>$u['name']], $rows);
     }
 }

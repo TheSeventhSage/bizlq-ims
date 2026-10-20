@@ -162,26 +162,22 @@ class TaxModel
         $sum = fn(string $sql, array $p) => (int)Database::fetchValue($sql, $p);
 
         $salesNet = $sum(
-            "SELECT COALESCE(SUM(si.line_revenue),0) FROM sale_items si
-               JOIN sales s ON s.id = si.sale_id
+            "SELECT COALESCE(SUM(s.revenue),0) FROM sales s
               WHERE s.tenant_id = ? AND s.status = 'completed' AND s.sale_date BETWEEN ? AND ?",
             [$tenantId, $from, $to]
         );
         $outputTax = $sum(
-            "SELECT COALESCE(SUM(si.tax_amount),0) FROM sale_items si
-               JOIN sales s ON s.id = si.sale_id
+            "SELECT COALESCE(SUM(s.tax_total),0) FROM sales s
               WHERE s.tenant_id = ? AND s.status = 'completed' AND s.sale_date BETWEEN ? AND ?",
             [$tenantId, $from, $to]
         );
         $returnsNet = $sum(
-            "SELECT COALESCE(SUM(rl.line_net),0) FROM return_lines rl
-               JOIN `returns` r ON r.id = rl.return_id
+            "SELECT COALESCE(SUM(r.refund_net),0) FROM `returns` r
               WHERE r.tenant_id = ? AND r.return_date BETWEEN ? AND ?",
             [$tenantId, $from, $to]
         );
         $returnsTax = $sum(
-            "SELECT COALESCE(SUM(rl.tax_amount),0) FROM return_lines rl
-               JOIN `returns` r ON r.id = rl.return_id
+            "SELECT COALESCE(SUM(r.refund_tax),0) FROM `returns` r
               WHERE r.tenant_id = ? AND r.return_date BETWEEN ? AND ?",
             [$tenantId, $from, $to]
         );
@@ -190,7 +186,7 @@ class TaxModel
             "SELECT COALESCE(SUM(ROUND(gl.quantity * gl.unit_cost)),0)
                FROM grn_lines gl
                JOIN goods_receipts g ON g.id = gl.grn_id
-              WHERE g.tenant_id = ? AND DATE(g.created_at) BETWEEN ? AND ?",
+              WHERE g.tenant_id = ? AND g.created_at >= TIMESTAMP(?) AND g.created_at < DATE_ADD(?, INTERVAL 1 DAY)",
             [$tenantId, $from, $to]
         );
         $inputTax = $sum(
@@ -198,7 +194,7 @@ class TaxModel
                FROM grn_lines gl
                JOIN goods_receipts g ON g.id = gl.grn_id
                JOIN po_lines pl ON pl.id = gl.po_line_id
-              WHERE g.tenant_id = ? AND DATE(g.created_at) BETWEEN ? AND ?",
+              WHERE g.tenant_id = ? AND g.created_at >= TIMESTAMP(?) AND g.created_at < DATE_ADD(?, INTERVAL 1 DAY)",
             [$tenantId, $from, $to]
         );
 

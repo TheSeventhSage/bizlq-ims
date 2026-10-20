@@ -22,6 +22,15 @@ class UomModel
         );
     }
 
+    /** Every alternate unit of the business in one query, grouped by product id. */
+    public static function allByProduct(?int $tenantId = null): array
+    {
+        $tenantId ??= Tenant::id();
+        $out = [];
+        foreach (Database::fetchAll('SELECT * FROM product_uoms WHERE tenant_id = ? ORDER BY factor', [$tenantId]) as $r) $out[(int)$r['product_id']][] = $r;
+        return $out;
+    }
+
     public static function find(int $id, ?int $tenantId = null): ?array
     {
         $tenantId ??= Tenant::id();

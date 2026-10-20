@@ -138,8 +138,9 @@ if ($action === 'new') {
     $scanEnabled = Tier::feature('barcodes');
     $uomMap      = [];
     if ($uomEnabled) {
+        $uomRows = UomModel::allByProduct();
         foreach ($allProducts as $p) {
-            $rows = UomModel::forProduct((int)$p['id']);
+            $rows = $uomRows[(int)$p['id']] ?? [];
             if ($rows) $uomMap[$p['id']] = array_map(fn($u) => ['id'=>(int)$u['id'],'name'=>$u['name'],'factor'=>(float)$u['factor']], $rows);
         }
     }
