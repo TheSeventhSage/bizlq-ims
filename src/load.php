@@ -5,6 +5,12 @@ if (getenv('IMS_TEST_DB') && !defined('IMS_TESTING')) {
     fwrite(STDERR, "Refusing to run: IMS_TEST_DB is set but this script does not load the test environment.\n");
     exit(2);
 }
+// A PHP without the MySQL driver cannot run this app; say which one to use.
+if (!extension_loaded('pdo_mysql')) {
+    $msg = 'This PHP (' . PHP_BINARY . ') has no MySQL driver (pdo_mysql). Use the XAMPP PHP: C:/xampp/php/php.exe';
+    if (PHP_SAPI === 'cli') { fwrite(STDERR, $msg . PHP_EOL); exit(1); }
+    http_response_code(500); exit($msg);
+}
 require_once __DIR__ . '/../config/config.php';
 
 if (is_file(__DIR__ . '/../vendor/autoload.php')) require_once __DIR__ . '/../vendor/autoload.php';
