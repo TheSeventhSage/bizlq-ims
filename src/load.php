@@ -58,3 +58,6 @@ register_shutdown_function(function (): void {
         Logger::error(sprintf('FATAL %s: %s in %s:%d', $err['type'], $err['message'], $err['file'], $err['line']));
     }
 });
+
+// A web request stops with a clear page if migrations are pending.
+if (PHP_SAPI !== 'cli') SchemaGuard::check();

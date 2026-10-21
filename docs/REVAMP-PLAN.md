@@ -239,7 +239,7 @@ The module boundaries follow the models map. They break its five module-level cy
 |---|---|
 | Owner | All abilities. `day.reopen` is Owner-only by default. |
 | Manager | All except `billing.manage`, `users.manage`, `settings.manage`, `api.manage`, `day.reopen`. Discount and price-override limits set by the Owner. |
-| Cashier | `sales.record`, `customers.view`, `customers.create`, `credit.sell`, `cash.count`, `day.open`, `day.close`, `stock.view`, `products.view`, `crm.view`. Discount limit 0. |
+| Cashier | `sales.record`, `customers.view`, `customers.create`, `credit.sell`, `cash.count`, `day.open`, `day.close`, `stock.view`, `products.view`, `crm.view`, `orders.manage` (the owner added it on 2026-10-21 so cashiers can confirm online orders). Discount limit 0. |
 | Accountant | `financials.view`, `reports.view`, `expenses.manage`, `customers.manage`, `payments.record`, `cash.approve`, `sales.view_all`, `stock.view` |
 
 The Owner can copy a role and edit any role except Owner.

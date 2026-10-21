@@ -670,3 +670,13 @@ What was wrong: date filters wrote `DATE(created_at) >= ?`, which cannot use the
 - **Accessibility audit and real phones.**
 - **Data corrections** (RV-02 close records, RV-22 drift, the Toyota stock after a physical count, the test data) and the **two-week pilot** with a business the owner chooses.
 - **Owner sign-offs still open:** the dev-data clean-up (1,010 rows from `data_health`), dropping the legacy columns, `mysqlcheck -uroot --repair mysql db`, whether the default Cashier role should include `orders.manage`, and which business runs the pilot.
+
+## Dev database fix and owner decision (2026-10-21)
+
+- **The server errors on product creation, settings and refunds** came from one cause: the program on the dev site had been updated but the dev database (`ims_db`) had never been migrated. The log showed `Table 'ims_db.tenant_settings' doesn't exist` and `Unknown column 'vat_inclusive'`. Fifteen migrations (036 to 050) were pending.
+- **Fix:** a backup was taken (`database/backups/ims_db_backup_20261021_101051.sql`), then `php database/migrate.php` applied 036 to 051 to the dev database. All applied cleanly on the real data (7 businesses got a Main location, 28 old cash sales got a cash tender, 6 legacy owners got the Owner role, 0 units needed fixing). The dev schema was then compared with the freshly built test schema: no column, index or constraint differs, and nothing is pending.
+- **Check on the real data:** the three failed flows (settings load and save, product creation with opening stock, a refund of a real sale) were run on the dev database inside one transaction that was rolled back. All three worked, and nothing was kept.
+- **It cannot happen silently again.** A web request now stops with a plain "The database needs updating" page (503) when migrations are pending, with a gate check (`wavef_scenarios.php`, 26/26).
+- **Owner decision made: the built-in Cashier role includes `orders.manage`,** so cashiers can confirm online orders. The code, migration 051, the plan table and the tests follow; the Accountant still cannot.
+- **Fixed on the way:** the sale form no longer raises a warning when no payment method is posted.
+- **Evidence:** `run_all --plan`: all 61 plan cases pass and the gates pass. One run showed a one-off failure in the two-factor gate (it depends on the clock's 30-second code window); it passed 3 of 3 on re-run.

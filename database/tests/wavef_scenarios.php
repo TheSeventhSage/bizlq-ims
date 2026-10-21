@@ -133,6 +133,18 @@ PurchaseOrderModel::receive((int)$poId, [$lineId => 2], '', $E);
 $cx = PurchaseOrderModel::setStatus((int)$poId, 'cancelled', $E);
 check('a fully received purchase order cannot be cancelled afterwards', !$cx[0] && Database::fetchValue('SELECT status FROM purchase_orders WHERE id = ?', [$poId]) === 'received');
 
+echo "
+=== B7: pending migrations stop the web with a clear page ===
+";
+$last = (string)Database::fetchValue('SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1');
+Database::query('DELETE FROM schema_migrations WHERE version = ?', [$last]);
+[$proc, $port] = startTestServer();
+$r = http($port, 'GET', '/login.php', tempnam(sys_get_temp_dir(), 'jar'));
+check('a behind database answers 503 with plain words, not a server error', $r['status'] === 503 && str_contains($r['body'], 'database needs updating') && str_contains($r['body'], 'migrate.php'), "status {$r['status']}");
+Database::query('INSERT INTO schema_migrations (version) VALUES (?)', [$last]);
+check('and once migrated the page opens again', http($port, 'GET', '/login.php', tempnam(sys_get_temp_dir(), 'jar'))['status'] === 200);
+stopTestServer($proc);
+
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);
 printf("\n%s  %d/%d checks passed.\n", $passed === $total ? 'ALL GREEN' : 'FAILURES', $passed, $total);
 exit($passed === $total ? 0 : 1);

@@ -25,7 +25,7 @@ class RoleModel
         ]],
         'Cashier'    => ['Sells at the till, opens and closes the day, counts their drawer.', [
             'sales.record','customers.view','customers.create','credit.sell','cash.count',
-            'day.open','day.close','stock.view','products.view','crm.view',
+            'day.open','day.close','stock.view','products.view','crm.view','orders.manage',
         ]],
         'Accountant' => ['Money, reports, expenses and customer payments; does not sell.', [
             'financials.view','reports.view','expenses.manage','customers.manage','payments.record',

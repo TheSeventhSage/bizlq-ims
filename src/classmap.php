@@ -45,6 +45,7 @@ return [
     'ReturnModel' => 'Models/ReturnModel.php',
     'RoleModel' => 'Models/RoleModel.php',
     'SaleModel' => 'Models/SaleModel.php',
+    'SchemaGuard' => 'Helpers/SchemaGuard.php',
     'SsoModel' => 'Models/SsoModel.php',
     'SuperAdminAuth' => 'Helpers/SuperAdminAuth.php',
     'SupplierModel' => 'Models/SupplierModel.php',

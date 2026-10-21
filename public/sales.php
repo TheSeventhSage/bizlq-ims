@@ -60,8 +60,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // FR-CUST-02/03: Enterprise tenants may attribute the sale to a customer and mark it
         // a credit sale (raising a receivable). Ignored entirely for SMB (opts stays empty).
         $opts = ['idem_key' => Sanitize::string($_POST['idem_key'] ?? '', 64)];
-        $method = in_array($_POST['payment_method'] ?? 'cash', ['cash', 'pos', 'transfer', 'ussd'], true) ? $_POST['payment_method'] : 'cash';
-        if (!isset($_POST['payment_method']) || ($_POST['payment_type'] ?? 'cash') !== 'credit') $opts['method'] = $method;
+        $method = (string)($_POST['payment_method'] ?? 'cash');
+        if (!in_array($method, ['cash', 'pos', 'transfer', 'ussd'], true)) $method = 'cash';
+        $opts['method'] = $method;
         if (Tier::feature('customers') && !empty($_POST['customer_id'])) {
             $opts['customer_id'] = Sanitize::int($_POST['customer_id']);
             $opts['credit']      = ($_POST['payment_type'] ?? 'cash') === 'credit';

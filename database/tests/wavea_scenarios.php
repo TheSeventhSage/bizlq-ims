@@ -44,6 +44,9 @@ Database::query("INSERT INTO products (tenant_id, category_id, name, cost_price,
 $evil = http($port, 'GET', '/inventory.php?export=csv', $jo)['body'];
 check('every CSV export neutralises spreadsheet formulas', str_contains($evil, "'=1+1") && !preg_match('/^=1\+1/m', $evil));
 
+check('a Cashier holds orders.manage by default and opens the Orders page', http($port, 'GET', '/orders.php', $jc)['status'] === 200);
+check('an Accountant still does not (403)', http($port, 'GET', '/orders.php', $ja)['status'] === 403);
+
 echo "\n=== WA-3: menu matches access ===\n";
 $aMenu = http($port, 'GET', '/index.php', $ja)['body'];
 check('the Accountant menu has no Products link (no products.view)', !preg_match('#href="[^"]*/products"#', $aMenu));
