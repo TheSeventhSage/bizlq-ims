@@ -38,10 +38,17 @@ $hour  = (int)date('G');
 $greet = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
 $uname = Auth::user()['username'] ?? '';
 
+// Opens the Customers app; it signs in through this session.
+$crmBtn = '';
+if (class_exists('Crm') && Crm::tenantEnabled() && Crm::crmUrl() && Permission::can('crm.view')) {
+  $crmBtn = ui_btn('Open Customers', ['href' => Crm::crmUrl() . '/index.php', 'variant' => 'secondary', 'icon' => 'users', 'iconRight' => 'external']);
+}
+
 ob_start(); ?>
 
 <?= ui_page_header($greet . ($uname !== '' ? ', ' . $uname : ''), [
   'subtitle' => 'Here is how your business is trading today, ' . date('l, d M Y') . '.',
+  'actions'  => $crmBtn,
 ]) ?>
 
 <!-- KPI tiles -->

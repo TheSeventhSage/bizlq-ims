@@ -43,6 +43,14 @@ $v = static fn(string $file): string => $base . '/assets/' . $file . '?v=' . ($a
       <p class="o-hint">Quote this code when the shop contacts you.</p>
     </div>
 
+    <?php $stage = ['new' => 1, 'confirming' => 2, 'confirmed' => 3][$done['status']] ?? 0; ?>
+    <?php if ($stage > 0): ?>
+    <ol class="o-track" aria-label="Order progress">
+      <?php foreach (['Sent', 'Shop is checking', 'Confirmed'] as $i => $label): $n = $i + 1; ?>
+      <li class="<?= ($n < $stage || $stage === 3) ? 'is-done' : ($n === $stage ? 'is-current' : '') ?>"<?= $n === $stage ? ' aria-current="step"' : '' ?>><span class="o-track-dot"></span><span><?= e($label) ?></span></li>
+      <?php endforeach; ?>
+    </ol>
+    <?php endif; ?>
     <p class="o-pill-note"><?= e($statusText[$done['status']] ?? $done['status']) ?>. Nothing has been paid yet.</p>
 
     <ul class="o-lines">
@@ -52,7 +60,14 @@ $v = static fn(string $file): string => $base . '/assets/' . $file . '?v=' . ($a
       <li class="o-lines-total"><span>Total</span><span class="o-mono"><?= $fmt((int)$done['total_kobo']) ?></span></li>
     </ul>
     <p class="o-hint">Prices are as shown when you ordered. The shop confirms what is in stock.</p>
-    <a href="<?= e($pageUrl) ?>" class="o-btn o-btn-ghost">Make another order</a>
+    <div class="o-keep">
+      <p><strong>Keep this page.</strong> Open it again any time to see if the shop has confirmed your order.</p>
+      <button type="button" class="o-btn o-btn-soft o-btn-sm" data-copy="<?= e(rtrim(BASE_URL, '/') . '/' . $pageUrl . '&done=' . $done['token']) ?>">Copy link to this page</button>
+    </div>
+    <div class="o-done-actions">
+      <a href="<?= e($pageUrl . '&again=' . $done['token']) ?>" class="o-btn o-btn-primary">Order the same again</a>
+      <a href="<?= e($pageUrl) ?>" class="o-btn o-btn-ghost">Start a new order</a>
+    </div>
   </main>
   <?php elseif (isset($_GET['sent'])): ?>
   <main class="o-card o-done"><h2 class="o-title">Order sent</h2><p class="o-muted">Thank you. The shop will contact you.</p></main>
@@ -93,6 +108,11 @@ $v = static fn(string $file): string => $base . '/assets/' . $file . '?v=' . ($a
       <section class="o-step is-active" data-step="1" aria-labelledby="o-h1">
         <h2 id="o-h1" class="o-title">What would you like?</h2>
         <?php if (!empty($biz['order_intro'])): ?><p class="o-muted"><?= e($biz['order_intro']) ?></p><?php endif; ?>
+        <ol class="o-how" aria-label="How ordering works">
+          <li><span class="o-how-n">1</span>Pick what you want</li>
+          <li><span class="o-how-n">2</span>Leave your name and phone</li>
+          <li><span class="o-how-n">3</span>The shop calls to confirm and arrange payment</li>
+        </ol>
 
         <!-- Plain list: only for people without JavaScript -->
         <div class="o-nojs">
@@ -107,34 +127,19 @@ $v = static fn(string $file): string => $base . '/assets/' . $file . '?v=' . ($a
           <?php endforeach; ?>
         </div>
 
-        <!-- Picker, preview (built by the script) -->
-        <div class="o-picker" id="o-picker" hidden>
-          <button type="button" class="o-select" id="o-select" aria-haspopup="listbox" aria-expanded="false" aria-controls="o-pop">
-            <span class="o-select-thumb" id="o-select-thumb" aria-hidden="true"></span>
-            <span class="o-select-text"><span class="o-select-label" id="o-select-label">Choose products</span><span class="o-select-sub" id="o-select-sub"><?= count($catalogue) ?> available</span></span>
-            <svg class="o-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg>
-          </button>
-          <div class="o-backdrop" id="o-pop-backdrop" hidden></div>
-          <div class="o-pop" id="o-pop" hidden>
-            <div class="o-pop-head">
-              <label for="o-search" class="sr-only">Search products</label>
+        <!-- Shop: search, categories and product cards (built by the script) -->
+        <div class="o-shop" id="o-shop" hidden>
+          <div class="o-tools" id="o-tools">
+            <div class="o-searchbar">
               <svg class="o-search-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M14 14l4 4"/></svg>
-              <input id="o-search" type="search" placeholder="Search products" autocomplete="off" class="o-search">
-              <button type="button" class="o-pop-close" id="o-pop-close" aria-label="Close list">Done</button>
+              <label for="o-search" class="sr-only">Search products</label>
+              <input id="o-search" type="search" placeholder="Search <?= count($catalogue) ?> products" autocomplete="off" class="o-search">
             </div>
-            <ul class="o-options" id="o-options" role="listbox" aria-label="Products"></ul>
-            <p class="o-noresult" id="o-noresult" hidden>No product matches that.</p>
+            <div class="o-cats" id="o-cats" role="group" aria-label="Categories"></div>
           </div>
+          <ul class="o-grid" id="o-grid" aria-label="Products"></ul>
+          <p class="o-noresult" id="o-noresult" hidden>No product matches that. Try another word.</p>
         </div>
-
-        <div class="o-picked o-card" id="o-picked" hidden>
-          <div class="o-picked-head">
-            <h3 class="o-picked-title">Selected <span class="o-count" id="o-picked-count">0</span></h3>
-            <button type="button" class="o-link" id="o-clear">Clear all</button>
-          </div>
-          <ul class="o-picked-list" id="o-picked-list" aria-live="polite"></ul>
-        </div>
-        <p class="o-empty-picked" id="o-empty-picked" hidden>Products you choose appear here, so you can set how many of each.</p>
       </section>
 
       <!-- Step 2: details -->

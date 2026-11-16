@@ -38,6 +38,7 @@ if (!function_exists('ui_icon')) {
             'history'     => 'M12 8v4l3 3m6-3a9 9 0 11-9-9 9 9 0 016.36 2.64M21 3v6h-6',
             'truck'       => 'M3 7h11v8H3V7zm11 3h4l3 3v2h-7v-5zM7 19a2 2 0 100-4 2 2 0 000 4zm10 0a2 2 0 100-4 2 2 0 000 4z',
             'scan'        => 'M4 8V5a1 1 0 011-1h3M4 16v3a1 1 0 001 1h3m9-16h3a1 1 0 011 1v3m-4 12h3a1 1 0 001-1v-3M5 12h14',
+            'users'       => 'M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-1.13a4 4 0 10-4-4 4 4 0 004 4zm6 0a3 3 0 10-2.5-4.5',
         ];
         $d = $paths[$name] ?? $paths['dots'];
         return '<svg class="' . e($cls) . '" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="' . $sw . '">'

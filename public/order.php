@@ -29,6 +29,16 @@ if (!empty($_GET['done'])) {
     if (!$done || (int)$done['tenant_id'] !== $tenantId) $done = null;
 }
 
+// "Order the same again" fills the basket from an earlier order of this business.
+if (!$done && !empty($_GET['again']) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    $prev = OrderModel::byToken((string)$_GET['again']);
+    if ($prev && (int)$prev['tenant_id'] === $tenantId) {
+        foreach ($prev['lines'] as $l) if (!empty($l['product_id'])) $old['qty'][(int)$l['product_id']] = (string)(float)$l['quantity'];
+        $old['name'] = (string)$prev['customer_name'];
+        $old['phone'] = (string)$prev['customer_phone'];
+    }
+}
+
 if (!$done && $_SERVER['REQUEST_METHOD'] === 'POST' && $biz['open']) {
     CSRF::require();
     if (trim((string)($_POST['website'] ?? '')) !== '') {

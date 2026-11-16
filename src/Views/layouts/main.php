@@ -39,7 +39,7 @@ $notifTones = [
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><?= e($pageTitle ?? 'Inventory') ?> · BIZLQ Inventory</title>
-  <link rel="stylesheet" href="<?= BASE_URL ?>/assets/vendor/app.css">
+  <link rel="stylesheet" href="<?= BASE_URL ?>/assets/vendor/app.css?v=<?= (int)@filemtime(PUBLIC_PATH . '/assets/vendor/app.css') ?>">
   <script src="<?= BASE_URL ?>/assets/vendor/chart.umd.min.js"></script>
 </head>
 <body class="h-full flex font-sans text-ink" x-data="{ sidebarOpen: false, notifOpen: false, bannerOpen: true }">
@@ -67,119 +67,97 @@ $notifTones = [
   <!-- Nav -->
   <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
     <?php
-    // Sectioned navigation. A null label renders as an ungrouped standalone link;
-    // labelled sections are collapsible dropdowns (Alpine). The Pro section (FR-PLAN-03)
-    // is ENTIRELY ABSENT from the markup for non-Pro tenants, not rendered-then-hidden.
-    $navSections = [
-      ['label' => null, 'items' => [
-        ['href'=>'index.php', 'icon'=>'home', 'label'=>'Dashboard'],
-      ]],
-      ['label' => 'Catalog', 'items' => [
-        ['href'=>'products',   'icon'=>'package', 'label'=>'Products'],
-        ['href'=>'categories', 'icon'=>'tag',     'label'=>'Categories'],
-      ]],
-      ['label' => 'Stock', 'items' => [
-        ['href'=>'inventory.php',    'icon'=>'layers',  'label'=>'Inventory'],
-        ['href'=>'stock_intake.php', 'icon'=>'scan',    'label'=>'Stock Intake'],
-        ['href'=>'movements.php',    'icon'=>'history', 'label'=>'Stock Changes'],
-        ['href'=>'cycle_count.php',  'icon'=>'refresh', 'label'=>'Cycle Count'],
-      ]],
-      ['label' => 'Business Day', 'items' => [
-        ['href'=>'opening_stock.php', 'icon'=>'sunrise', 'label'=>'Opening Stock'],
-        ['href'=>'closing_stock.php', 'icon'=>'sunset',  'label'=>'Closing Stock'],
-      ]],
-      ['label' => 'Sales & Money', 'items' => [
-        ['href'=>'sales.php',     'icon'=>'shopping', 'label'=>'Sales'],
-        ['href'=>'expenses.php',  'icon'=>'receipt',  'label'=>'Expenses'],
-        ['href'=>'financial.php', 'icon'=>'trending', 'label'=>'Financial'],
-      ]],
-      ['label' => 'Insights', 'items' => [
-        ['href'=>'reports.php', 'icon'=>'chart', 'label'=>'Reports'],
-      ]],
-    ];
-    // Locations & transfers, Enterprise-tier only (FR-LOC). Absent for SMB (INV-1).
-    if (class_exists('Tier') && Auth::check() && Tier::feature('locations') && Permission::can('locations.manage')) {
-        $navSections[] = ['label' => 'Locations', 'items' => [
-            ['href'=>'locations', 'icon'=>'layers',  'label'=>'Locations'],
-            ['href'=>'transfers.php', 'icon'=>'refresh', 'label'=>'Transfers'],
-        ]];
-    }
-    // Customers & receivables, Enterprise-tier only (FR-CUST). Absent for SMB (INV-1).
-    if (class_exists('Tier') && Auth::check() && Tier::feature('customers') && Permission::can('customers.manage')) {
-        $navSections[] = ['label' => 'Customers', 'items' => [
-            ['href'=>'customers.php', 'icon'=>'users',   'label'=>'Customers'],
-            ['href'=>'invoices.php',  'icon'=>'receipt', 'label'=>'Invoices'],
-        ]];
-    }
-    // Returns & tax, Enterprise-tier only (FR-RET, FR-TAX). Absent for SMB (INV-1). Each item
-    // carries its own permission, so a Cashier can process returns without seeing the VAT report.
-    if (class_exists('Tier') && Auth::check() && (Tier::feature('returns') || Tier::feature('tax'))) {
-        $taxItems = [];
-        if (Tier::feature('returns') && Permission::can('returns.create')) $taxItems[] = ['href'=>'returns.php',     'icon'=>'refresh', 'label'=>'Returns'];
-        if (Tier::feature('tax') && Permission::can('tax.manage'))          $taxItems[] = ['href'=>'tax-classes', 'icon'=>'percent', 'label'=>'Tax Classes'];
-        if (Tier::feature('tax') && Permission::can('financials.view'))     $taxItems[] = ['href'=>'vat_report.php',  'icon'=>'receipt', 'label'=>'VAT Report'];
-        if ($taxItems) $navSections[] = ['label' => 'Returns & Tax', 'items' => $taxItems];
-    }
-    // Purchasing, Enterprise-tier only (FR-PUR). Absent for SMB (INV-1).
-    if (class_exists('Tier') && Auth::check() && Tier::feature('purchasing') && Permission::can('purchasing.manage')) {
-        $navSections[] = ['label' => 'Purchasing', 'items' => [
-            ['href'=>'suppliers.php',       'icon'=>'truck',   'label'=>'Suppliers'],
-            ['href'=>'purchase_orders.php', 'icon'=>'receipt', 'label'=>'Purchase Orders'],
-            ['href'=>'reorder.php',         'icon'=>'trending','label'=>'Reorder Planning'],
-        ]];
-    }
-    // Platform: audit, notifications, API, exports (FR-AUDIT/NOTIF/API/ANALYTICS). Enterprise only.
-    if (class_exists('Tier') && Auth::check() && Tier::isEnterprise()) {
-        $plat = [];
-        if (Tier::feature('audit') && Permission::can('audit.view'))    $plat[] = ['href'=>'audit_log.php',    'icon'=>'history', 'label'=>'Audit Log'];
-        if (Permission::can('financials.view'))                          $plat[] = ['href'=>'export.php',       'icon'=>'chart',   'label'=>'Exports'];
-        if (Permission::can('settings.manage'))                          $plat[] = ['href'=>'notifications.php', 'icon'=>'refresh',  'label'=>'Notifications'];
-        if (Tier::feature('api') && Permission::can('api.manage'))       $plat[] = ['href'=>'api_tokens.php',    'icon'=>'shield',  'label'=>'API Tokens'];
-        if ($plat) $navSections[] = ['label' => 'Platform', 'items' => $plat];
-    }
-    // Orders from the public order page: shown while the page is on (with a count of waiting orders), and always to
-    // people who can switch it on, so the owner can find the setting.
-    if (class_exists('OrderModel') && Auth::check() && !empty($_SESSION['tenant_id']) && Permission::can('sales.record')) {
+    $tierOn = class_exists('Tier') && Auth::check();
+    $feat   = fn(string $f) => $tierOn && Tier::feature($f);
+    $can    = fn(string $p) => Auth::check() && Permission::can($p);
+
+    // Online orders link carries a count of waiting orders.
+    $ordersLink = null;
+    if (class_exists('OrderModel') && Auth::check() && !empty($_SESSION['tenant_id']) && $can('sales.record')) {
         $ordOn = (int)Database::fetchValue('SELECT orders_enabled FROM tenants WHERE id = ?', [(int)$_SESSION['tenant_id']]) === 1;
-        if ($ordOn || Permission::can('settings.manage')) {
+        if ($ordOn || $can('settings.manage')) {
             $ordNew = $ordOn ? OrderModel::countNew((int)$_SESSION['tenant_id']) : 0;
-            $navSections[] = ['label' => 'Orders', 'items' => [
-                ['href'=>'orders.php', 'icon'=>'receipt', 'label'=>'Orders' . ($ordNew > 0 ? ' (' . $ordNew . ')' : '')],
-            ]];
+            $ordersLink = ['href'=>'orders.php', 'icon'=>'receipt', 'label'=>'Online orders' . ($ordNew > 0 ? ' (' . $ordNew . ')' : '')];
         }
     }
-    // Customer sync panel: only while the integration is on for this business, and for people who manage customers there.
-    if (class_exists('Crm') && Auth::check() && !empty($_SESSION['tenant_id']) && Crm::tenantEnabled() && Permission::can('crm.manage')) {
-        $navSections[] = ['label' => 'Customers (CRM)', 'items' => [
-            ['href'=>'customer_sync.php', 'icon'=>'refresh', 'label'=>'Customer sync'],
+    $returnsLink = null;
+    if ($feat('returns')) {
+        if ($can('returns.create')) $returnsLink = ['href'=>'returns.php', 'icon'=>'refresh', 'label'=>'Returns'];
+    } elseif ($tierOn) {
+        $returnsLink = ['href'=>'returns.php', 'icon'=>'refresh', 'label'=>'Refunds'];
+    }
+
+    $navSections = [
+      ['label' => null, 'items' => [
+        ['href'=>'index.php',     'icon'=>'home',     'label'=>'Home'],
+        ['href'=>'sales.php',     'icon'=>'shopping', 'label'=>'Sales'],
+        $ordersLink,
+        ['href'=>'inventory.php', 'icon'=>'layers',   'label'=>'Stock'],
+        ['href'=>'products',      'icon'=>'package',  'label'=>'Products'],
+      ]],
+      ['label' => 'Every day', 'items' => [
+        ['href'=>'stock_intake.php',  'icon'=>'scan',    'label'=>'Add new stock'],
+        ['href'=>'expenses.php',      'icon'=>'receipt', 'label'=>'Expenses'],
+        $returnsLink,
+        ($feat('cash_up') && $can('financials.view')) ? ['href'=>'cash_up.php', 'icon'=>'trending', 'label'=>'Count the till'] : null,
+        ['href'=>'opening_stock.php', 'icon'=>'sunrise', 'label'=>'Day openings'],
+        ['href'=>'closing_stock.php', 'icon'=>'sunset',  'label'=>'Day closings'],
+      ]],
+      ['label' => 'Money', 'items' => [
+        ['href'=>'financial.php', 'icon'=>'trending', 'label'=>'Profit & loss'],
+        ['href'=>'reports.php',   'icon'=>'chart',    'label'=>'Reports'],
+        ($feat('tax') && $can('financials.view')) ? ['href'=>'vat_report.php', 'icon'=>'receipt', 'label'=>'VAT report'] : null,
+        Plan::isPro() ? ['href'=>'analytics.php',         'icon'=>'chart',    'label'=>'Analytics',      'pro'=>true] : null,
+        Plan::isPro() ? ['href'=>'product_lifecycle.php', 'icon'=>'trending', 'label'=>'Product trends', 'pro'=>true] : null,
+      ]],
+    ];
+    if ($feat('purchasing') && $can('purchasing.manage')) {
+        $navSections[] = ['label' => 'Buying', 'items' => [
+            ['href'=>'suppliers.php',       'icon'=>'truck',    'label'=>'Suppliers'],
+            ['href'=>'purchase_orders.php', 'icon'=>'receipt',  'label'=>'Supplier orders'],
+            ['href'=>'reorder.php',         'icon'=>'trending', 'label'=>'What to restock'],
         ]];
     }
-    // Cash-up & variance approval, Enterprise-tier only (FR-CASH). Absent for SMB (INV-1).
-    if (class_exists('Tier') && Auth::check() && Tier::feature('cash_up') && Permission::can('financials.view')) {
-        $navSections[] = ['label' => 'Cash-up', 'items' => [
-            ['href'=>'cash_up.php', 'icon'=>'trending', 'label'=>'Cash-up'],
-        ]];
+    $custItems = [];
+    if ($feat('customers') && $can('customers.manage')) {
+        $custItems[] = ['href'=>'customers.php', 'icon'=>'users',   'label'=>'Customers'];
+        $custItems[] = ['href'=>'invoices.php',  'icon'=>'receipt', 'label'=>'Invoices'];
     }
-    // Units, batches & barcodes, Enterprise-tier only (FR-UOM/BATCH/SKU). Absent for SMB (INV-1).
-    if (class_exists('Tier') && Auth::check() && (Tier::feature('uom') || Tier::feature('batches') || Tier::feature('barcodes')) && Permission::can('products.manage')) {
-        $ubItems = [['href'=>'product_units.php', 'icon'=>'tag', 'label'=>'Units & Barcodes']];
-        if (Tier::feature('batches')) $ubItems[] = ['href'=>'batches.php', 'icon'=>'package', 'label'=>'Batches'];
-        $navSections[] = ['label' => 'Units & Batches', 'items' => $ubItems];
+    if (class_exists('Crm') && Auth::check() && !empty($_SESSION['tenant_id']) && Crm::tenantEnabled() && $can('crm.manage')) {
+        $custItems[] = ['href'=>'customer_sync.php', 'icon'=>'refresh', 'label'=>'Customer sync'];
     }
-    // Administration (RBAC), Enterprise-tier only. Entirely absent for SMB (INV-1/FR-RBAC-08).
-    if (class_exists('Tier') && Auth::check() && Tier::feature('rbac') && Permission::can('users.manage')) {
-        $navSections[] = ['label' => 'Administration', 'items' => [
-            ['href'=>'users.php', 'icon'=>'users', 'label'=>'Users'],
-            ['href'=>'roles.php', 'icon'=>'shield', 'label'=>'Roles'],
-        ]];
+    if ($custItems) $navSections[] = ['label' => 'Customers', 'items' => $custItems];
+
+    // Rarely used pages share the single "More" dropdown.
+    $more = [
+        ['href'=>'categories',      'icon'=>'tag',     'label'=>'Categories'],
+        ['href'=>'movements.php',   'icon'=>'history', 'label'=>'Stock history'],
+        ['href'=>'cycle_count.php', 'icon'=>'refresh', 'label'=>'Count stock'],
+    ];
+    if ($feat('locations') && $can('locations.manage')) {
+        $more[] = ['href'=>'locations',     'icon'=>'layers',  'label'=>'Branches'];
+        $more[] = ['href'=>'transfers.php', 'icon'=>'refresh', 'label'=>'Move stock'];
     }
-    if (class_exists('Tier') && Auth::check() && !Tier::feature('returns')) $navSections[] = ['label' => 'Refunds', 'items' => [['href'=>'returns.php', 'icon'=>'refresh', 'label'=>'Refunds']]];
-    $navSections[] = ['label' => 'Business', 'items' => [['href'=>'settings', 'icon'=>'shield', 'label'=>'Settings']]];
-    if (Plan::isPro()) {
-        $navSections[] = ['label' => 'Pro Analytics', 'pro' => true, 'items' => [
-            ['href'=>'product_lifecycle.php', 'icon'=>'trending', 'label'=>'Product Lifecycle'],
-            ['href'=>'analytics.php',         'icon'=>'chart',    'label'=>'Analytics'],
-        ]];
+    if (($feat('uom') || $feat('batches') || $feat('barcodes')) && $can('products.manage')) {
+        $more[] = ['href'=>'product_units.php', 'icon'=>'tag', 'label'=>'Units & barcodes'];
+        if ($feat('batches')) $more[] = ['href'=>'batches.php', 'icon'=>'package', 'label'=>'Batches'];
+    }
+    if ($feat('tax') && $can('tax.manage')) $more[] = ['href'=>'tax-classes', 'icon'=>'percent', 'label'=>'Tax rates'];
+    if ($feat('rbac') && $can('users.manage')) {
+        $more[] = ['href'=>'users.php', 'icon'=>'users',  'label'=>'Staff'];
+        $more[] = ['href'=>'roles.php', 'icon'=>'shield', 'label'=>'Staff roles'];
+    }
+    if ($tierOn && Tier::isEnterprise()) {
+        if ($feat('audit') && $can('audit.view')) $more[] = ['href'=>'audit_log.php',     'icon'=>'history', 'label'=>'Activity log'];
+        if ($can('financials.view'))              $more[] = ['href'=>'export.php',        'icon'=>'chart',   'label'=>'Download data'];
+        if ($can('settings.manage'))              $more[] = ['href'=>'notifications.php', 'icon'=>'refresh', 'label'=>'Alerts'];
+        if ($feat('api') && $can('api.manage'))   $more[] = ['href'=>'api_tokens.php',    'icon'=>'shield',  'label'=>'API keys'];
+    }
+    $navSections[] = ['label' => 'More', 'collapse' => true, 'items' => $more];
+    $navSections[] = ['label' => null, 'items' => [['href'=>'settings', 'icon'=>'shield', 'label'=>'Settings']]];
+    foreach ($navSections as $si => $sec) {
+        $navSections[$si]['items'] = array_values(array_filter($sec['items']));
+        if (!$navSections[$si]['items']) unset($navSections[$si]);
     }
 
     // Links the user cannot open are hidden; sections left empty go too.
@@ -222,26 +200,34 @@ $notifTones = [
           <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <?= $icons[$item['icon']] ?>
           </svg>
-          <?= $item['label'] ?>
+          <span class="flex-1 min-w-0 truncate"><?= e($item['label']) ?></span>
+          <?php if (!empty($item['pro'])): ?><span class="text-[10px] font-bold uppercase text-warning">Pro</span><?php endif; ?>
         </a>
         <?php
     };
 
     foreach ($navSections as $section):
-      // Ungrouped standalone links (no header).
       if ($section['label'] === null):
+        echo '<div class="pt-2 space-y-1">';
         foreach ($section['items'] as $item) { $renderLink($item); }
+        echo '</div>';
         continue;
       endif;
-      // A collapsible section: open by default when it contains the active page.
+      if (empty($section['collapse'])):
+    ?>
+    <div class="pt-3">
+      <p class="px-4 pb-1 text-xs font-semibold uppercase tracking-wider text-shell-muted"><?= e($section['label']) ?></p>
+      <div class="space-y-1"><?php foreach ($section['items'] as $item) { $renderLink($item); } ?></div>
+    </div>
+    <?php
+        continue;
+      endif;
       $containsActive = false;
       foreach ($section['items'] as $it) { if ($it['href'] === $currentFile) { $containsActive = true; } }
-      $isPro       = !empty($section['pro']);
-      $headerColor = $isPro ? 'text-warning hover:brightness-110' : 'text-shell-muted hover:text-white';
     ?>
-    <div x-data="{ open: <?= $containsActive ? 'true' : 'false' ?> }" class="pt-2">
-      <button type="button" @click="open = !open"
-              class="w-full flex items-center justify-between px-4 py-2 rounded-lg text-xs font-semibold uppercase tracking-wider hover:bg-shell-2/60 <?= $headerColor ?>">
+    <div x-data="{ open: <?= $containsActive ? 'true' : 'false' ?> }" class="pt-3">
+      <button type="button" @click="open = !open" :aria-expanded="open.toString()"
+              class="w-full flex items-center justify-between px-4 py-2 rounded-lg text-xs font-semibold uppercase tracking-wider text-shell-muted hover:text-white hover:bg-shell-2/60">
         <span><?= e($section['label']) ?></span>
         <svg class="w-4 h-4 transition-transform duration-200" :class="{ 'rotate-180': open }"
              fill="none" viewBox="0 0 24 24" stroke="currentColor">
