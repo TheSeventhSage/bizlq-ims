@@ -51,3 +51,10 @@ After each batch, two review agents run (a logic brute-tester and a findings rec
 4. **Branding**: logo upload (checked and resized), brand colour (readable text colour picked automatically), used on the order page and the invoice; "Powered by BIZLQ"; invoice redesign.
 5. **Sale screen rebuild**: product search, better picker and layout; fixes its speed problem.
 6. **Analysis made clear**: plain titles, a "what this means" line per figure, each figure shown as its sum (for example "Received 40 − Sold 30 − Adjusted 2 = Net change +8"); pre-summed daily figures for speed.
+
+## Status (2026-11-16)
+
+- **Batch 1:** done. Review findings fixed; gate `owner1` added by the tester agent. Reports: `docs/reviews/owner1-*.md`.
+- **Batch 2:** built. Day mode `auto` is the default (migration 052, dev database migrated after a backup). Scheduled script `database/tools/day_rollover.php`. Earlier-day sales are refunded, not voided. Dedicated tests still to add.
+- **Batches 3-5:** first versions built (bizz toast, loading states, branding, receipt and invoice, new sale screen). They are folded into the component library in `docs/PHASE-5-FRONTEND-PLAN.md` wave 1, not treated as final.
+- **Batch 6:** moves into Phase 5 wave 3.
