@@ -7,6 +7,7 @@ $notifications = (class_exists('Auth') && Auth::check() && function_exists('buil
 $notifCount = count($notifications);
 $important  = array_values(array_filter($notifications, fn($n) => !empty($n['important'])));
 if (basename($_SERVER['PHP_SELF'] ?? '') === 'sales.php' && ($_GET['action'] ?? '') === 'new') $important = [];
+if (basename($_SERVER['PHP_SELF'] ?? '') === 'index.php') $important = array_values(array_filter($important, fn($n) => ($n['icon'] ?? '') !== 'box'));
 
 // Business-day state drives the persistent header day button. Hidden in continuous mode
 // (Enterprise) which those tenants trade without an open/close day (FR-RECON-10).

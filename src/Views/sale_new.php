@@ -22,7 +22,7 @@ $link  = 'w-full inline-flex items-center min-h-[44px] text-base font-medium tex
   </div>
 
   <div class="flex-1 min-h-0 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6">
-    <section aria-label="Products" class="flex flex-col min-h-0 bg-surface border border-line rounded-xl shadow-sm">
+    <section aria-label="Products" class="flex flex-col min-h-0 bg-surface border border-line rounded-lg shadow-sm">
       <div class="shrink-0 p-4 flex flex-wrap gap-3 border-b border-line">
         <div class="relative flex-1 min-w-[12rem]">
           <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3"><?= ui_icon('search', 'w-5 h-5', 1.8) ?></span>
@@ -58,7 +58,7 @@ $link  = 'w-full inline-flex items-center min-h-[44px] text-base font-medium tex
     </section>
 
     <aside id="sale-cart" aria-label="Current sale"
-           class="hidden lg:flex fixed lg:static inset-0 z-40 lg:z-auto flex-col min-h-0 bg-surface lg:border lg:border-line lg:rounded-xl lg:shadow-sm">
+           class="hidden lg:flex fixed lg:static inset-0 z-40 lg:z-auto flex-col min-h-0 bg-surface lg:border lg:border-line lg:rounded-lg lg:shadow-sm">
       <div class="shrink-0 flex items-center gap-3 px-5 h-14 border-b border-line">
         <h2 class="text-base font-semibold text-ink">Current sale</h2>
         <span id="cart-count" class="text-sm text-ink-3"></span>
@@ -100,7 +100,7 @@ $link  = 'w-full inline-flex items-center min-h-[44px] text-base font-medium tex
         </div>
       </div>
 
-      <div class="shrink-0 px-5 py-4 border-t border-line bg-surface lg:rounded-b-xl">
+      <div class="shrink-0 px-5 py-4 border-t border-line bg-surface lg:rounded-b-lg">
         <dl id="cart-totals" class="space-y-1 text-base"></dl>
         <fieldset class="mt-4">
           <legend class="sr-only">Paid by</legend>

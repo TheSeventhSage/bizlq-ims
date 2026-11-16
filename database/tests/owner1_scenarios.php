@@ -187,12 +187,12 @@ $Hx = http($port, 'GET', "/sales.php?action=view&id={$sid}&back=financial&daily=
 check("another business cannot open the sale through the link", !str_contains($Hx['body'], 'Back to Daily Summary') && !str_contains($Hx['body'], 'Shop item'));
 
 echo "\n=== O5: dashboard cards ===\n";
-$titles = ['Total products' => 'Products in your list', 'Total stock value' => 'All stock now, at cost price', 'Total sales today' => "Money from today", 'Total expenses today' => 'Money spent today', 'Gross profit today' => 'Sales minus what the items cost you', 'Net profit today' => 'gross profit minus expenses'];
+$titles = ['Total stock value', 'Total sales today', 'Total expenses today', 'Net profit today', '>Total sales<', '>Total expenses<', '>Gross profit<', 'dash-profit'];
 $ho = http($port, 'GET', '/index.php', $jo)['body'];
-check('the Owner sees all six cards with their one-line notes', count(array_filter(array_keys($titles), fn($t) => str_contains($ho, $t) && str_contains($ho, e($titles[$t])))) === 6);
+check('the Owner sees every dashboard figure and both graphs', count(array_filter($titles, fn($t) => str_contains($ho, $t))) === count($titles) && str_contains($ho, 'dash-chart'));
 check('the old card titles are gone', !str_contains($ho, '>Inventory value<') && !str_contains($ho, '>Revenue today<'));
 $hc = http($port, 'GET', '/index.php', $jc)['body'];
-check('a Cashier sees no stock value or profit cards', !str_contains($hc, 'Total stock value') && !str_contains($hc, 'Gross profit today') && !str_contains($hc, 'Net profit today') && !str_contains($hc, 'gross profit minus expenses'));
+check('a Cashier sees no stock value or profit cards', !str_contains($hc, 'Total stock value') && !str_contains($hc, 'Gross profit') && !str_contains($hc, 'Net profit today') && !str_contains($hc, 'dash-profit'));
 check('...but still sees products, sales and expenses today', str_contains($hc, 'Total products') && str_contains($hc, 'Total sales today') && str_contains($hc, 'Total expenses today'));
 $ha = http($port, 'GET', '/index.php', $ja)['body'];
 check('an Accountant (financials.view) sees the money cards', str_contains($ha, 'Total stock value') && str_contains($ha, 'Net profit today'));
