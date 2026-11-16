@@ -57,6 +57,29 @@ final class Stock
     }
 
     /** Lock products in ascending id order; returns pid => quantity. */
+    // Stock at one place: whole product, Main, or a branch.
+    public static function onHandAt(int $tid, int $pid, ?int $locationId, bool $lock = false): int
+    {
+        $loc = self::location($locationId, $tid);
+        if ($loc['non_main'] !== null) {
+            if ($lock) return self::lockLocationRow($pid, $loc['non_main'], $tid);
+            return Qty::of(Database::fetchValue('SELECT quantity FROM stock_by_location WHERE tenant_id = ? AND location_id = ? AND product_id = ?', [$tid, $loc['non_main'], $pid]) ?: 0);
+        }
+        $total = $lock ? self::lockRow($pid, $tid) : Qty::of(Database::fetchValue('SELECT quantity FROM inventory WHERE product_id = ? AND tenant_id = ?', [$pid, $tid]) ?: 0);
+        return $locationId ? $total - self::heldElsewhere($pid, $tid) : $total;
+    }
+
+    // Set a counted figure, refusing if stock moved meanwhile.
+    public static function countIfUnchanged(int $tid, int $pid, float|int|string $target, float|int|string $seen, string $notes, ?int $locationId = null): float
+    {
+        if (!Database::inTransaction()) throw new \LogicException('Count inside a transaction.');
+        self::lockRow($pid, $tid);
+        if (self::onHandAt($tid, $pid, $locationId, true) !== Qty::of($seen)) {
+            throw new RuntimeException('Stock changed while you were counting. Check the new figure and try again.');
+        }
+        return self::count($tid, $pid, $target, 'adjustment', null, $notes, $locationId);
+    }
+
     public static function lock(int $tid, array $pids): array
     {
         $pids = array_values(array_unique(array_map('intval', $pids)));

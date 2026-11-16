@@ -219,7 +219,7 @@ class UpgradeModel
                 }
             }
             // The owner picks the day mode; costing keeps its default.
-            $mode = ($data['scaffold']['operating_mode'] ?? 'continuous') === 'daily' ? 'daily' : 'continuous';
+            $mode = in_array($data['scaffold']['operating_mode'] ?? 'continuous', ['daily', 'auto'], true) ? $data['scaffold']['operating_mode'] : 'continuous';
 
             // 5) The only place tier becomes enterprise (FR-TIER-04).
             Database::query(

@@ -9,7 +9,8 @@ $important  = array_values(array_filter($notifications, fn($n) => !empty($n['imp
 
 // Business-day state drives the persistent header day button. Hidden in continuous mode
 // (Enterprise) which those tenants trade without an open/close day (FR-RECON-10).
-$continuousMode = class_exists('ReconPolicy') && class_exists('Auth') && Auth::check() && ReconPolicy::isContinuous();
+if (class_exists('Auth') && Auth::check() && !empty($_SESSION['tenant_id'])) \Ims\Modules\Day\Day::rollover(Tenant::id(), date('Y-m-d'));
+$continuousMode = class_exists('ReconPolicy') && class_exists('Auth') && Auth::check() && !ReconPolicy::isManual();
 $dayRec   = (!$continuousMode && class_exists('Auth') && Auth::check()) ? BusinessDayModel::today() : null;
 $dayState = $dayRec === null ? 'none' : $dayRec['status'];
 
@@ -40,6 +41,9 @@ $notifTones = [
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><?= e($pageTitle ?? 'Inventory') ?> · BIZLQ Inventory</title>
   <link rel="stylesheet" href="<?= BASE_URL ?>/assets/vendor/app.css?v=<?= (int)@filemtime(PUBLIC_PATH . '/assets/vendor/app.css') ?>">
+  <link rel="stylesheet" href="<?= BASE_URL ?>/assets/core/bizlq-ui.css?v=<?= (int)@filemtime(PUBLIC_PATH . '/assets/core/bizlq-ui.css') ?>">
+  <script src="<?= BASE_URL ?>/assets/core/bizz.js?v=<?= (int)@filemtime(PUBLIC_PATH . '/assets/core/bizz.js') ?>" defer></script>
+  <script src="<?= BASE_URL ?>/assets/core/busy.js?v=<?= (int)@filemtime(PUBLIC_PATH . '/assets/core/busy.js') ?>" defer></script>
   <script src="<?= BASE_URL ?>/assets/vendor/chart.umd.min.js"></script>
 </head>
 <body class="h-full flex font-sans text-ink" x-data="{ sidebarOpen: false, notifOpen: false, bannerOpen: true }">
@@ -338,20 +342,7 @@ $notifTones = [
     <span class="hidden md:inline text-sm text-ink-3 whitespace-nowrap"><?= date('D, d M Y') ?></span>
   </header>
 
-  <!-- Flash messages -->
-  <?php $flash = Flash::get(); if ($flash):
-    $fcls = $flash['type'] === 'success' ? 'bg-success-bg text-success-fg border-success-border'
-          : ($flash['type'] === 'error' ? 'bg-danger-bg text-danger-fg border-danger-border'
-                                        : 'bg-warning-bg text-warning-fg border-warning-border');
-    $fic  = $flash['type'] === 'success' ? 'check-circle' : ($flash['type'] === 'error' ? 'x' : 'alert');
-  ?>
-  <div x-data="flashMessage" x-show="show"
-       class="mx-6 mt-4 px-4 py-3 rounded-xl text-sm font-medium flex items-center gap-2 border <?= $fcls ?>">
-    <?= ui_icon($fic, 'w-4 h-4', 2) ?>
-    <span><?= e($flash['msg']) ?></span>
-    <button type="button" class="ml-auto opacity-60 hover:opacity-100" @click="show=false" aria-label="Dismiss">&times;</button>
-  </div>
-  <?php endif; ?>
+  <?= ui_bizz(Flash::get()) ?>
 
   <!-- Page content -->
   <main class="flex-1 overflow-y-auto p-6<?= !empty($important) ? ' pb-28' : '' ?>">

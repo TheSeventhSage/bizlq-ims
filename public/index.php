@@ -62,7 +62,7 @@ ob_start(); ?>
     ['key' => 'expenses', 'label' => 'Total expenses today',    'value' => Money::format($todayExpenses), 'prefix' => $cur, 'sub' => 'Money spent today'],
     ['key' => 'gross',    'label' => 'Gross profit today',      'value' => Money::format($todayGrossProfit), 'prefix' => $cur, 'sub' => 'Sales minus what the items cost you'],
     ['key' => 'net',      'label' => 'Net profit today',        'value' => Money::format($todayNetProfit), 'prefix' => $cur,
-     'sub' => ($todayNetProfit >= 0 ? 'In profit' : 'At a loss') . ': gross profit minus expenses'],
+     'sub' => ($todayNetProfit > 0 ? 'In profit' : ($todayNetProfit < 0 ? 'At a loss' : 'Break-even')) . ': gross profit minus expenses'],
   ];
   if (!$canMoney) $kpis = array_values(array_filter($kpis, fn($k) => !in_array($k['key'], ['value', 'gross', 'net'], true)));
   foreach ($kpis as $kpi) {

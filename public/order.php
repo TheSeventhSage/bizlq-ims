@@ -73,4 +73,5 @@ $assetV = static fn(string $file): int => (int)@filemtime(__DIR__ . '/assets/' .
 $hasQty = array_filter($old['qty'], fn($v) => is_numeric($v) && (float)$v > 0) !== [];
 $reopen = $errors && $hasQty;
 
+$brand = Ims\Modules\Settings\Branding::for($tenantId);
 require VIEW_PATH . '/order_page.php';

@@ -227,3 +227,13 @@ if (!function_exists('ui_pagination')) {
         return $html . '</div></nav>';
     }
 }
+
+if (!function_exists('ui_bizz')) {
+    // A flash message the bizz toast shows on page load.
+    function ui_bizz(?array $flash): string
+    {
+        if (!$flash || ($flash['msg'] ?? '') === '') return '';
+        $type = in_array($flash['type'] ?? '', ['success', 'error', 'warning', 'info'], true) ? $flash['type'] : 'info';
+        return '<div data-bizz="' . $type . '" hidden>' . e((string)$flash['msg']) . '</div>';
+    }
+}

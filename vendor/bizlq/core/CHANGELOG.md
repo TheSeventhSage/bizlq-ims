@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.2.0 - 2026-11-16
+
+### Added
+
+- `ui/`: browser files shared by every app, published to `public/assets/core/` by `bin/update-core.php` (`--ui-only` publishes just these).
+  - `bizz.js` and `bizlq-ui.css`: the bizz toast. It enters top right as a circle with the icon, slides open to show the text, and folds into a line as it fades. `bizz(message, type)` or `bizz.success(...)`; `[data-bizz]` elements are shown on load.
+  - `busy.js`: loading states. A submitted form's button shows a spinner and a second submit is blocked; `busy(button, promise)` for fetch actions; `a[data-busy]` for links.
+- `ui_bizz($flash)` renders a flash message for the toast.
+
+### Fixed
+
+- `Sanitize::date()` returns null for a non-string (an array query value no longer raises a warning).
+
 ## 2.1.0 - 2026-10-19
 
 ### Added (additive contract changes, contract version 1 unchanged)

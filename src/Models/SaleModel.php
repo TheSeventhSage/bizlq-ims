@@ -476,7 +476,9 @@ class SaleModel
         if (!$sale) return ['success' => false, 'error' => 'Sale not found.'];
         if ($sale['status'] === 'cancelled') return ['success' => false, 'error' => 'Sale already cancelled.'];
         if ($sale['sale_date'] !== \Ims\Modules\Day\Day::businessDate($tenantId, date('Y-m-d'))) {
-            return ['success' => false, 'error' => 'Sales can only be voided on the same day.'];
+            return ['success' => false, 'error' => \Ims\Modules\Day\Day::automatic($tenantId)
+                ? 'This sale is from an earlier day. Refund it instead; the refund is recorded today.'
+                : 'Sales can only be voided on the same day.'];
         }
         // FR-RECON-03/11: once the period is reconciled, adding a sale's stock back would
         // over-count. In daily mode that means today's day is closed; in continuous mode it

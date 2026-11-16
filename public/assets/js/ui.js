@@ -130,6 +130,7 @@
   });
 
   function add() {
+    if (btn.disabled) return;
     var name = input.value.trim();
     if (!name) { fail('Type the new category name.'); input.focus(); return; }
     btn.disabled = true; btn.setAttribute('aria-busy', 'true');
@@ -137,7 +138,7 @@
     body.append('name', name);
     body.append('csrf_token', box.getAttribute('data-csrf'));
     fetch(box.getAttribute('data-cat-quick'), { method: 'POST', body: body, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
-      .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Your session may have ended. Reload the page and sign in.' }; }); })
       .then(function (d) {
         if (!d.ok) { fail(d.error || 'The category could not be added. Try again.'); return; }
         var opt = document.createElement('option');

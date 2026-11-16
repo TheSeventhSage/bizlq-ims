@@ -96,7 +96,7 @@ switch ($report) {
     );
     if ($export) csvOut(
         ['Date','Category','Amount','Description'],
-        array_map(fn($r)=>[$r['expense_date'],$r['category'],Money::input((int)$r['amount']),$r['description']], $data),
+        array_map(fn($r)=>[$r['expense_date'],ExpenseModel::label((string)$r['category']),Money::input((int)$r['amount']),$r['description']], $data),
         "expenses_report_{$from}_{$to}.csv"
     );
     break;
@@ -226,7 +226,7 @@ ob_start(); ?>
       <tbody class="divide-y divide-slate-100">
         <?php foreach ($data as $r): ?>
         <tr class="<?= $r['status']==='cancelled'?'opacity-50':'' ?>">
-          <td class="px-4 py-2.5 font-mono">#<?= $r['id'] ?></td>
+          <td class="px-4 py-2.5 font-mono"><a class="inline-block py-2 text-primary-strong font-semibold hover:underline" href="<?= BASE_URL ?>/sales.php?action=view&amp;id=<?= (int)$r['id'] ?>">#<?= (int)$r['id'] ?></a></td>
           <td class="px-4 py-2.5 text-slate-600"><?= $r['sale_date'] ?></td>
           <td class="px-4 py-2.5 text-slate-500 text-xs"><?= e($r['products']) ?></td>
           <td class="px-4 py-2.5 text-right"><?= money($r['revenue']) ?></td>
@@ -260,7 +260,7 @@ ob_start(); ?>
         <?php foreach ($data as $r): ?>
         <tr>
           <td class="px-4 py-2.5 text-slate-600"><?= $r['expense_date'] ?></td>
-          <td class="px-4 py-2.5"><span class="px-2 py-0.5 bg-orange-100 text-orange-700 rounded text-xs font-medium"><?= e($r['category']) ?></span></td>
+          <td class="px-4 py-2.5"><span class="px-2 py-0.5 bg-orange-100 text-orange-700 rounded text-xs font-medium"><?= e(ExpenseModel::label((string)$r['category'])) ?></span></td>
           <td class="px-4 py-2.5 text-right font-medium text-red-700"><?= money($r['amount']) ?></td>
           <td class="px-4 py-2.5 text-slate-500 text-xs"><?= e($r['description'] ?? '') ?></td>
         </tr>

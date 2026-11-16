@@ -1,0 +1,20 @@
+.bizz-stack{position:fixed;top:16px;right:16px;z-index:9999;display:flex;flex-direction:column;align-items:flex-end;gap:10px;pointer-events:none;max-width:calc(100vw - 32px)}
+.bizz{pointer-events:auto;display:flex;align-items:center;min-height:48px;max-width:48px;border-radius:24px;background:var(--surface,#fff);color:var(--text,#14161F);box-shadow:var(--shadow-md,0 10px 26px -14px rgba(0,0,0,.3));border:1px solid var(--border,#E4E7EF);overflow:hidden;cursor:pointer;transform-origin:right center;animation:bizz-pop .26s cubic-bezier(.34,1.56,.64,1) both;transition:max-width .42s cubic-bezier(.22,1,.36,1) .12s}
+.bizz.is-open{max-width:min(26rem,calc(100vw - 32px))}
+.bizz-icon{flex:none;width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;background:var(--info,#2563EB)}
+.bizz-icon svg{width:22px;height:22px}
+.bizz-success .bizz-icon{background:var(--success,#16A34A)}
+.bizz-error .bizz-icon{background:var(--danger,#DC2626)}
+.bizz-warning .bizz-icon{background:var(--warning,#D9820A)}
+.bizz-text{flex:1;min-width:0;padding:10px 18px 10px 12px;font-size:15px;line-height:1.4;font-weight:500;opacity:0;transition:opacity .2s ease .38s;white-space:normal;width:max-content;max-width:calc(26rem - 48px)}
+.bizz.is-open .bizz-text{opacity:1}
+.bizz.is-leaving{animation:bizz-line .45s cubic-bezier(.55,0,.75,.2) forwards}
+.bizz.is-leaving .bizz-text{opacity:0;transition-delay:0s;transition-duration:.12s}
+@keyframes bizz-pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes bizz-line{0%{transform:scaleY(1);opacity:1}65%{transform:scaleY(.06);opacity:.7}100%{transform:scaleY(.06) scaleX(.85);opacity:0}}
+@media (max-width:480px){.bizz-stack{top:12px;right:12px;max-width:calc(100vw - 24px)}.bizz.is-open{max-width:calc(100vw - 24px)}}
+@media (prefers-reduced-motion:reduce){.bizz,.bizz.is-leaving{animation:none;transition:none}.bizz{max-width:min(26rem,calc(100vw - 32px))}.bizz-text{opacity:1;transition:none}.bizz.is-leaving{opacity:0}}
+.is-busy{cursor:progress!important;pointer-events:none;opacity:.88}
+.is-busy::before{content:"";flex:none;display:inline-block;width:1em;height:1em;margin-right:.5em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-.15em;animation:bizlq-spin .7s linear infinite}
+@keyframes bizlq-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.is-busy::before{animation-duration:1.6s}}

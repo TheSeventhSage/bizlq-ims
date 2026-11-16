@@ -3,16 +3,35 @@ require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
 
+if (($_GET['ajax'] ?? '') === 'onhand') {
+    $loc = Tier::feature('locations') && !empty($_GET['loc']) ? (int)$_GET['loc'] : null;
+    try {
+        if (!Permission::canUseLocation($loc, Tenant::id())) throw new RuntimeException('No access to that location.');
+        $q = Ims\Modules\Stock\Stock::onHandAt(Tenant::id(), Sanitize::int($_GET['pid'] ?? 0), $loc);
+        jsonResponse(['ok' => true, 'qty' => fmt_qty(Ims\Modules\Stock\Qty::float($q), false)]);
+    } catch (RuntimeException $e) {
+        jsonResponse(['ok' => false, 'error' => $e->getMessage()], 422);
+    }
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     CSRF::require();
     $productId = Sanitize::int($_POST['product_id'] ?? 0);
-    $delta     = Sanitize::decimal($_POST['delta'] ?? 0);
     $note      = Sanitize::string($_POST['note'] ?? '');
-    if (!$note) { Flash::error('A reason/note is required for adjustments.'); }
+    $count     = trim((string)($_POST['count'] ?? ''));
+    $seen      = trim((string)($_POST['seen'] ?? ''));
+    $adjLoc    = Tier::feature('locations') && !empty($_POST['location_id']) ? (int)$_POST['location_id'] : null;
+    if (!$note) Flash::error('Add a short reason for this change.');
+    elseif (!preg_match('/^\d+(\.\d{1,4})?$/', $count) || !preg_match('/^\d+(\.\d{1,4})?$/', $seen)) Flash::error('Type the stock as a number with at most 4 decimals.');
+    elseif (!Permission::canUseLocation($adjLoc, Tenant::id())) Flash::error('You do not have access to that location.');
     else {
-        $adjLoc = Tier::feature('locations') && !empty($_POST['location_id']) ? (int)$_POST['location_id'] : null;
-        $ok = InventoryModel::adjust($productId, $delta, $note, $adjLoc);
-        $ok ? Flash::success('Inventory adjusted.') : Flash::error('Adjustment would result in negative stock. Blocked.');
+        try {
+            $d = Database::transaction(fn() => Ims\Modules\Stock\Stock::countIfUnchanged(Tenant::id(), $productId, $count, $seen, $note, $adjLoc), retry: true);
+            AuditModel::log('stock.adjust', 'product', $productId, ['quantity' => $seen], ['quantity' => $count, 'delta' => $d, 'note' => $note, 'location_id' => $adjLoc]);
+            Flash::success($d == 0 ? 'No change: stock already matched.' : 'Stock updated.');
+        } catch (RuntimeException $e) {
+            Flash::error($e->getMessage());
+        }
     }
     redirect('inventory.php');
 }
@@ -222,7 +241,7 @@ $exportUrl = BASE_URL . '/inventory.php?export=csv' . ($keep ? '&' . http_build_
 
 ob_start(); ?>
 
-<div x-data="inventoryAdjust">
+<div x-data="inventoryAdjust" data-onhand="<?= BASE_URL ?>/inventory.php?ajax=onhand">
 
   <?= ui_page_header('Inventory', [
         'subtitle' => 'Stock on hand, value, and status for every product.',
@@ -306,17 +325,17 @@ ob_start(); ?>
         <p class="text-sm text-ink-2">Product: <strong class="text-ink" x-text="adjust.name"></strong></p>
         <?php $adjLocs = Tier::feature('locations') ? Permission::filterLocations(LocationModel::all(null, true)) : []; if (count($adjLocs) > 1 || (Permission::allowedLocationIds() !== null && $adjLocs)): ?>
         <?= ui_field(
-              '<select name="location_id" class="w-full px-3 py-2 border border-line rounded-lg text-sm bg-surface text-ink">'
+              '<select name="location_id" x-model="adjust.loc" @change="loadStock()" class="w-full px-3 py-2 border border-line rounded-lg text-sm bg-surface text-ink">'
               . (Permission::allowedLocationIds() === null ? '<option value="">Main location (default)</option>' : '')
               . implode('', array_map(fn($l) => ($l['is_main'] && Permission::allowedLocationIds() === null) ? '' : '<option value="' . (int)$l['id'] . '">' . e($l['name']) . '</option>', $adjLocs))
               . '</select>',
               ['label' => 'Location', 'hint' => 'Where the stock was added or removed.']
         ) ?>
         <?php endif; ?>
-        <p class="text-sm text-ink-2"><?= !empty($adjLocs) && count($adjLocs) > 1 ? 'Stock now, all branches' : 'Stock now' ?>: <strong class="text-ink mono" x-text="adjust.current"></strong></p>
-        <input type="hidden" name="delta" :value="change()">
+        <p class="text-sm text-ink-2">Stock now: <strong class="text-ink mono" x-text="adjust.current"></strong></p>
+        <input type="hidden" name="seen" :value="adjust.current">
         <?= ui_field(
-              '<input type="number" x-model="adjust.qty" step="0.0001" min="0" required x-ref="adjQty" class="w-full px-3 py-2 border border-line rounded-lg text-sm bg-surface text-ink mono">',
+              '<input type="number" name="count" x-model="adjust.qty" step="0.0001" min="0" required x-ref="adjQty" class="w-full px-3 py-2 border border-line rounded-lg text-sm bg-surface text-ink mono">',
               ['label' => 'New stock quantity', 'hint' => 'Type what you have now. Sales made meanwhile are kept.']
         ) ?>
         <p class="text-sm" :class="changeClass()"

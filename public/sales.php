@@ -32,6 +32,23 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'scan' && Tier::feature('barcodes'
     ] : ['error' => 'No product matches that code.']);
 }
 
+if (in_array($_GET['ajax'] ?? '', ['search', 'items'], true)) {
+    $sLoc = null;
+    if (Tier::feature('locations') && !empty($_GET['loc'])) {
+        $sLoc = (int)$_GET['loc'];
+        if (!Permission::canUseLocation($sLoc, Tenant::id())) jsonResponse(['items' => [], 'error' => 'No access to that location.'], 403);
+    }
+    $opt = ['money' => $canMoney, 'tax' => Tier::feature('tax'), 'uom' => Tier::feature('uom')];
+    try {
+        $found = $_GET['ajax'] === 'items'
+            ? Ims\Modules\Sales\SaleCatalog::byIds(Tenant::id(), explode(',', (string)($_GET['ids'] ?? '')), $sLoc, $opt)
+            : Ims\Modules\Sales\SaleCatalog::search(Tenant::id(), is_string($_GET['q'] ?? null) ? $_GET['q'] : '', (int)($_GET['cat'] ?? 0), $sLoc, $opt);
+    } catch (RuntimeException $e) {
+        jsonResponse(['items' => [], 'error' => $e->getMessage()], 422);
+    }
+    jsonResponse(['items' => $found]);
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     CSRF::require();
     $postAction = $_POST['action'] ?? '';
@@ -125,536 +142,21 @@ if ($action === 'new' && !$dayOpen) {
 }
 
 if ($action === 'new') {
-    $allProducts = ProductModel::allActive();
     $custEnabled = Tier::feature('customers');
     $customers   = $custEnabled ? CustomerModel::all(null, true) : [];
-    // FR-TAX-03: resolve each product's effective rate once, for the live totals below.
     $taxEnabled  = Tier::feature('tax');
-    $taxRates    = [];
-    if ($taxEnabled) {
-        foreach ($allProducts as $p) $taxRates[$p['id']] = Ims\Modules\Tax\TaxService::resolve(Tenant::id(), (int)$p['id'])['rate'];
-    }
-    // FR-UOM-01 / FR-SKU-02: per-product alternate units + whether scanning is available.
     $uomEnabled  = Tier::feature('uom');
     $scanEnabled = Tier::feature('barcodes');
-    $uomMap      = [];
-    if ($uomEnabled) {
-        $uomRows = UomModel::allByProduct();
-        foreach ($allProducts as $p) {
-            $rows = $uomRows[(int)$p['id']] ?? [];
-            if ($rows) $uomMap[$p['id']] = array_map(fn($u) => ['id'=>(int)$u['id'],'name'=>$u['name'],'factor'=>(float)$u['factor']], $rows);
-        }
-    }
-    // FR-LOC-04: with more than one location, the sale is made AT one (default Main) and availability
-    // on the screen follows the choice.
-    $saleLocs   = Tier::feature('locations') ? Permission::filterLocations(LocationModel::all(null, true)) : [];
-    $locChoice  = count($saleLocs) > 1 || (Permission::allowedLocationIds() !== null && count($saleLocs) >= 1);
-    // The default is Main, unless the user is restricted to other locations: then their first.
-    $mainLocId  = (int)(LocationModel::mainId() ?? 0);
+    $saleLocs    = Tier::feature('locations') ? Permission::filterLocations(LocationModel::all(null, true)) : [];
+    $locChoice   = count($saleLocs) > 1 || (Permission::allowedLocationIds() !== null && count($saleLocs) >= 1);
+    $mainLocId   = (int)(LocationModel::mainId() ?? 0);
     if ($saleLocs && !in_array($mainLocId, array_map(fn($l) => (int)$l['id'], $saleLocs), true)) $mainLocId = (int)$saleLocs[0]['id'];
-    $stockMatrix = $locChoice ? LocationModel::stockMatrix() : [];
-    // Pre-save confirmation preview (backlog): skip it if this user has permanently dismissed it.
-    $me          = UserModel::find((int)($_SESSION['user_id'] ?? 0));
-    $skipPreview = !empty($me['hide_sale_summary_modal']);
-    ob_start(); ?>
-    <a href="<?= BASE_URL ?>/sales.php" class="text-sm text-blue-600 hover:underline mb-4 inline-block">← Back to Sales</a>
-    <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-6 max-w-3xl">
-      <form method="POST" id="sale-form">
-        <?= CSRF::field() ?>
-        <input type="hidden" name="action" value="create_sale">
-        <input type="hidden" name="hide_preview_again" id="hide-preview-again" value="">
-        <input type="hidden" name="idem_key" value="<?= e(bin2hex(random_bytes(16))) ?>">
-        <div class="grid grid-cols-2 gap-4 mb-6">
-          <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">Sale Date</label>
-            <input type="date" name="sale_date" value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>"
-                   class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">Notes</label>
-            <input type="text" name="notes" maxlength="500" placeholder="Optional"
-                   class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
-          </div>
-          <div class="col-span-2 flex flex-wrap gap-4 text-xs text-slate-600">
-            <label class="inline-flex items-center gap-2"><input type="checkbox" name="free_items" value="1"> This sale includes a free item</label>
-            <?php if (Permission::can('credit.override')): ?><label class="inline-flex items-center gap-2"><input type="checkbox" name="credit_override" value="1"> Allow over the credit limit (recorded)</label><?php endif; ?>
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1" for="pay_method">Paid by</label>
-            <select id="pay_method" name="payment_method" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
-              <option value="cash">Cash</option><option value="pos">POS</option><option value="transfer">Bank transfer</option><option value="ussd">USSD</option>
-            </select>
-          </div>
-        </div>
-
-        <?php if ($crmOn): ?>
-        <!-- Customer sync: who bought. Optional; typing a phone fills the name from past sales (and the Customers app). -->
-        <div class="grid grid-cols-2 gap-4 mb-6">
-          <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">Customer phone <span class="text-slate-400 font-normal">(optional)</span></label>
-            <input type="tel" name="customer_phone" id="customer-phone" maxlength="30" autocomplete="off" placeholder="0803 123 4567"
-                   data-crm-lookup="<?= BASE_URL ?>/customer_lookup.php" data-crm-name="customer-name" data-crm-label="crm-label"
-                   class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
-            <p id="crm-label" class="text-xs text-slate-500 mt-1 h-4"></p>
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">Customer name <span class="text-slate-400 font-normal">(optional)</span></label>
-            <input type="text" name="customer_name" id="customer-name" maxlength="160" placeholder="Fills in when the number is known"
-                   class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
-          </div>
-        </div>
-        <script src="<?= BASE_URL ?>/assets/js/crm_lookup.js" defer></script>
-        <?php endif; ?>
-
-        <?php if ($locChoice): ?>
-        <div class="mb-6">
-          <label class="block text-xs font-medium text-slate-700 mb-1">Sell from <span class="text-slate-400 font-normal">(stock leaves this location)</span></label>
-          <select name="location_id" id="sale-location" data-change="locationChanged"
-                  class="w-full sm:w-72 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
-            <?php foreach ($saleLocs as $l): ?><option value="<?= (int)$l['id'] ?>" <?= (int)$l['id'] === $mainLocId ? 'selected' : '' ?>><?= e($l['name']) ?></option><?php endforeach; ?>
-          </select>
-        </div>
-        <?php endif; ?>
-
-        <?php if ($custEnabled): ?>
-        <!-- FR-CUST-02/03: attribute to a customer + optional credit terms (Enterprise). -->
-        <div class="grid grid-cols-2 gap-4 mb-6" x-data="{ pay: 'cash' }">
-          <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">Customer <span class="text-slate-400 font-normal">(recommended - who's this sale for?)</span></label>
-            <select name="customer_id" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
-              <option value="">Walk-in customer (not attributed)</option>
-              <?php foreach ($customers as $c): ?><option value="<?= $c['id'] ?>"><?= e($c['name']) ?></option><?php endforeach; ?>
-            </select>
-            <?php if (!$customers): ?><p class="text-xs text-slate-400 mt-1">No customers yet - <a href="<?= BASE_URL ?>/customers.php" class="text-indigo-600 hover:underline">add one</a>.</p><?php endif; ?>
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">Payment</label>
-            <div class="flex gap-2">
-              <label class="flex-1 flex items-center gap-2 px-3 py-2 border rounded-lg text-sm cursor-pointer" :class="pay==='cash' ? 'border-indigo-500 bg-indigo-50' : 'border-slate-300'">
-                <input type="radio" name="payment_type" value="cash" x-model="pay" class="text-indigo-600"> Cash / paid now
-              </label>
-              <label class="flex-1 flex items-center gap-2 px-3 py-2 border rounded-lg text-sm cursor-pointer" :class="pay==='credit' ? 'border-indigo-500 bg-indigo-50' : 'border-slate-300'">
-                <input type="radio" name="payment_type" value="credit" x-model="pay" class="text-indigo-600"> Credit (invoice)
-              </label>
-            </div>
-            <div x-show="pay==='credit'" x-cloak class="mt-2">
-              <label class="block text-xs font-medium text-slate-700 mb-1">Due date <span class="text-slate-400 font-normal">(optional)</span></label>
-              <input type="date" name="due_date" min="<?= date('Y-m-d') ?>" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
-              <p class="text-xs text-amber-600 mt-1">A credit sale raises an unpaid invoice - pick a customer above.</p>
-            </div>
-          </div>
-        </div>
-        <?php endif; ?>
-
-        <!-- Line items -->
-        <div class="mb-4">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="text-sm font-semibold text-slate-700">Products</h3>
-            <button type="button" data-act="addLine"
-                    class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded text-xs font-medium">
-              + Add Product
-            </button>
-          </div>
-          <?php if ($scanEnabled): ?>
-          <!-- FR-SKU-02: scan a barcode (or type a SKU) to add a line automatically. -->
-          <div class="mb-3">
-            <input type="text" id="scan-input" placeholder="🔍 Scan barcode or type SKU, then Enter"
-                   data-scan-input
-                   class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono">
-            <p id="scan-msg" class="text-xs mt-1 h-4"></p>
-          </div>
-          <?php endif; ?>
-          <div id="line-items" class="space-y-2"></div>
-          <p id="no-items" class="text-slate-400 text-sm py-4 text-center border border-dashed border-slate-200 rounded-lg">
-            Click "Add Product" to start adding items.
-          </p>
-        </div>
-
-        <?php if ($taxEnabled): ?>
-        <!-- FR-TAX-04: order-level discount, spread across the lines before tax. -->
-        <div class="mb-4">
-          <label class="block text-xs font-medium text-slate-700 mb-1">Order discount (₦) <span class="text-slate-400 font-normal">- applied across all lines, before tax</span></label>
-          <input type="number" name="order_discount" id="order-discount" step="0.01" min="0" value="0"
-                 data-input="recalcAll" class="w-40 px-3 py-2 border border-slate-300 rounded-lg text-sm text-right">
-        </div>
-        <?php endif; ?>
-
-        <!-- Totals -->
-        <div class="bg-slate-50 rounded-lg p-4 mb-4 text-sm">
-          <?php if ($taxEnabled): ?>
-          <div class="flex justify-between mb-1"><span class="text-slate-600">Subtotal:</span><span id="total-subtotal">₦0.00</span></div>
-          <div class="flex justify-between mb-1"><span class="text-slate-600">Discount:</span><span id="total-discount" class="text-amber-600">−₦0.00</span></div>
-          <div class="flex justify-between mb-1"><span class="text-slate-600">Net (revenue):</span><strong id="total-revenue">₦0.00</strong></div>
-          <div class="flex justify-between mb-1"><span class="text-slate-600">Tax:</span><span id="total-tax">₦0.00</span></div>
-          <div class="flex justify-between mb-1 pt-1 border-t border-slate-200"><span class="font-semibold">Total due:</span><strong id="total-gross" class="text-slate-900">₦0.00</strong></div>
-          <?php if ($canMoney): ?>
-          <div class="flex justify-between mb-1"><span class="text-slate-600">Cost of goods:</span><span id="total-cogs" class="text-red-600">₦0.00</span></div>
-          <div class="flex justify-between"><span class="font-semibold">Gross Profit:</span><strong id="total-profit" class="text-green-700">₦0.00</strong></div>
-          <?php endif; ?>
-          <?php else: ?>
-          <div class="flex justify-between mb-1"><span class="text-slate-600">Revenue:</span><strong id="total-revenue">₦0.00</strong></div>
-          <?php if ($canMoney): ?>
-          <div class="flex justify-between mb-1"><span class="text-slate-600">Cost of goods:</span><span id="total-cogs" class="text-red-600">₦0.00</span></div>
-          <div class="flex justify-between"><span class="font-semibold">Gross Profit:</span><strong id="total-profit" class="text-green-700">₦0.00</strong></div>
-          <?php endif; ?>
-          <?php endif; ?>
-        </div>
-
-        <button type="button" data-act="showPreview" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg text-sm">
-          Record Sale
-        </button>
-      </form>
-    </div>
-
-    <!-- Pre-save confirmation preview (backlog): shows product/qty/price/total/date before the
-         sale is actually submitted. No id yet here - that only exists once the sale is saved,
-         after which it's shown on the printable receipt. -->
-    <div id="preview-modal" style="display:none;background:rgba(15,23,42,.5)" class="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div class="bg-white rounded-2xl p-6 w-full max-w-md shadow-lg border border-slate-200">
-        <h3 class="font-bold text-slate-900 mb-1">Confirm this sale</h3>
-        <p class="text-xs text-slate-500 mb-4">Review before it's recorded.</p>
-        <table class="w-full text-sm mb-3">
-          <thead><tr class="text-left text-slate-500 text-xs">
-            <th class="pb-1">Product</th><th class="pb-1 text-right">Qty</th><th class="pb-1 text-right">Price</th>
-          </tr></thead>
-          <tbody id="preview-lines" class="divide-y divide-slate-100"></tbody>
-        </table>
-        <div class="flex justify-between text-sm font-semibold border-t border-slate-200 pt-2 mb-1">
-          <span>Total to pay</span><span id="preview-total">₦0.00</span>
-        </div>
-        <p class="text-xs text-slate-500 mb-1" id="preview-customer"></p>
-        <p class="text-xs text-slate-400 mb-4" id="preview-datetime"></p>
-        <label class="flex items-center gap-2 text-xs text-slate-600 mb-4">
-          <input type="checkbox" id="preview-hide-again" class="rounded border-slate-300 text-indigo-600">
-          Don't show this confirmation again
-        </label>
-        <div class="flex gap-2">
-          <button type="button" data-act="confirmSale" class="flex-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">Confirm &amp; Record</button>
-          <button type="button" data-act="closePreview" class="px-4 py-2 border border-slate-300 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
-        </div>
-      </div>
-    </div>
-
-    <script nonce="<?= csp_nonce() ?>">
-    const products = <?= json_encode(array_map(fn($p) => [
-      'id'=>$p['id'],'name'=>$p['name'],'unit'=>$p['unit'],
-      'selling_price'=>$p['selling_price'],'cost_price'=>$canMoney ? $p['cost_price'] : 0,'quantity'=>$p['quantity']
-    ], $allProducts)) ?>;
-    const stockMatrix = <?= json_encode((object)$stockMatrix) ?>;   // product id → {location id → on hand}; empty with one location
-    const locChoice = <?= $locChoice ? 'true' : 'false' ?>;
-    // What a product shows as available: at the chosen location when there is a choice, else the total.
-    function availFor(p) {
-      if (!locChoice) return p.quantity;
-      const loc = document.getElementById('sale-location')?.value;
-      const m = stockMatrix[p.id];
-      return m && loc in m ? m[loc] : 0;
-    }
-    function productLabel(p) { return `${p.name} (Avail: ${availFor(p)} ${p.unit})`; }
-    const productMap = Object.fromEntries(products.map(p => [p.id, p]));
-
-    // Money is integer kobo end to end. This mirrors Money.php exactly (same half-away-from-zero
-    // rounding, applied once per product), so the preview shows what the server will record.
-    // Prices in `products` are kobo; text typed in the price fields is naira.
-    const K = {
-      parse(v) {
-        const s = String(v ?? '').replace(/[^0-9.\-]/g, '');
-        if (!s || s === '-' || s === '.') return 0;
-        const neg = s[0] === '-';
-        const [w, f = ''] = s.replace('-', '').split('.');
-        const frac = (f + '000').slice(0, 3);
-        const k = parseInt(w || '0', 10) * 100 + parseInt(frac.slice(0, 2), 10) + (parseInt(frac[2], 10) >= 5 ? 1 : 0);
-        return neg ? -k : k;
-      },
-      fmt(k) {
-        const neg = k < 0; k = Math.abs(k);
-        return (neg ? '-' : '') + Math.floor(k / 100).toLocaleString('en-US') + '.' + String(k % 100).padStart(2, '0');
-      },
-      input(k) { return (k / 100).toFixed(2); },
-      scaled(k, n, d) {
-        if (!k || !n || !d) return 0;
-        const p = BigInt(k) * BigInt(n), s = p < 0n ? -1n : 1n, a = p < 0n ? -p : p;
-        return Number(s * ((a * 2n + BigInt(d)) / (2n * BigInt(d))));
-      },
-      mulQty(k, q) { return K.scaled(k, Math.round(q * 10000), 10000); },
-      pct(k, r)    { return K.scaled(k, Math.round(r * 100), 10000); },
-      ratio(k, n, d) { return K.scaled(k, Math.round(n * 10000), Math.round(d * 10000)); },
-    };
-    const vatInclusive = <?= Database::fetchValue('SELECT vat_inclusive FROM tenants WHERE id = ?', [Tenant::id()]) ? 'true' : 'false' ?>;
-    const taxEnabled = <?= $taxEnabled ? 'true' : 'false' ?>;
-    const taxRates   = <?= json_encode((object)$taxRates) ?>;   // product id → effective %
-    const uomEnabled = <?= $uomEnabled ? 'true' : 'false' ?>;
-    const uomMap     = <?= json_encode((object)$uomMap) ?>;      // product id → [{id,name,factor}]
-    const custEnabled = <?= $custEnabled ? 'true' : 'false' ?>;
-    const skipPreview = <?= $skipPreview ? 'true' : 'false' ?>;
-    let lineCount = 0;
-
-    // No inline handlers (the CSP forbids them): the markup carries data-act / data-input /
-    // data-change / data-idx and these delegated listeners route to the functions below.
-    document.addEventListener('click', e => {
-      const a = e.target.closest('[data-act]');
-      if (!a) return;
-      ({
-        addLine: () => addLine(),
-        showPreview: () => showPreview(),
-        confirmSale: () => confirmSale(),
-        closePreview: () => closePreview(),
-        removeLine: () => { a.closest('.line-item').remove(); recalcAll(); },
-      })[a.dataset.act]?.();
-    });
-    document.addEventListener('input', e => {
-      const t = e.target.closest('[data-input]');
-      if (!t) return;
-      if (t.dataset.input === 'recalcLine') recalcLine(Number(t.dataset.idx));
-      else if (t.dataset.input === 'recalcAll') recalcAll();
-    });
-    document.addEventListener('change', e => {
-      const t = e.target.closest('[data-change]');
-      if (!t) return;
-      if (t.dataset.change === 'locationChanged') {
-        // Availability follows the location: relabel every product dropdown already on the page.
-        document.querySelectorAll('.line-item select[name$="[product_id]"]').forEach(sel => {
-          [...sel.options].forEach(o => { const p = productMap[o.value]; if (p) o.textContent = productLabel(p); });
-        });
-      }
-      else if (t.dataset.change === 'productChanged') productChanged(t, Number(t.dataset.idx));
-      else if (t.dataset.change === 'uomChanged') uomChanged(Number(t.dataset.idx));
-    });
-    document.addEventListener('keydown', e => {
-      const t = e.target.closest('[data-scan-input]');
-      if (t && e.key === 'Enter') { e.preventDefault(); scanAdd(t); }
-    });
-
-    function addLine() {
-      document.getElementById('no-items').style.display = 'none';
-      const idx = lineCount++;
-      const div = document.createElement('div');
-      div.className = 'flex gap-2 items-start line-item border border-slate-200 rounded-lg p-3';
-      div.innerHTML = `
-        <div class="flex-1">
-          <select name="items[${idx}][product_id]" data-change="productChanged" data-idx="${idx}"
-                  class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm mb-1">
-            <option value="">- Select product -</option>
-            ${products.map(p => `<option value="${p.id}" data-idx="${idx}">${productLabel(p)}</option>`).join('')}
-          </select>
-          ${uomEnabled ? `<select name="items[${idx}][uom_id]" id="uom-${idx}" data-change="uomChanged" data-idx="${idx}"
-                  class="w-full px-2 py-1.5 border border-slate-300 rounded text-sm mb-1 bg-white" style="display:none"></select>` : ''}
-          <div class="flex gap-2">
-            <div class="flex-1">
-              <label class="text-xs text-slate-500">Qty</label>
-              <input type="number" name="items[${idx}][quantity]" step="0.0001" min="0.0001"
-                     id="qty-${idx}" data-input="recalcLine" data-idx="${idx}"
-                     class="w-full px-2 py-1 border border-slate-300 rounded text-sm">
-            </div>
-            <div class="flex-1">
-              <label class="text-xs text-slate-500">Unit Price (₦)</label>
-              <input type="number" name="items[${idx}][unit_price]" step="0.01" min="0"
-                     id="price-${idx}" data-input="recalcLine" data-idx="${idx}"
-                     class="w-full px-2 py-1 border border-slate-300 rounded text-sm">
-            </div>
-            ${taxEnabled ? `
-            <div class="flex-1">
-              <label class="text-xs text-slate-500">Discount (₦)</label>
-              <input type="number" name="items[${idx}][discount]" step="0.01" min="0" value="0"
-                     id="disc-${idx}" data-input="recalcLine" data-idx="${idx}"
-                     class="w-full px-2 py-1 border border-slate-300 rounded text-sm">
-            </div>` : ''}
-            <div class="flex-1">
-              <label class="text-xs text-slate-500">Line Total</label>
-              <input type="text" readonly id="line-total-${idx}"
-                     class="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded text-sm">
-            </div>
-          </div>
-        </div>
-        <button type="button" data-act="removeLine"
-                class="mt-1 text-red-400 hover:text-red-600 p-1">✕</button>
-      `;
-      document.getElementById('line-items').appendChild(div);
-    }
-
-    function productChanged(sel, idx) {
-      const p = productMap[sel.value];
-      // Rebuild the unit dropdown for this product (base unit + any alternates).
-      if (uomEnabled) {
-        const usel = document.getElementById(`uom-${idx}`);
-        if (usel) {
-          const alts = uomMap[sel.value] || [];
-          if (p) {
-            usel.innerHTML = `<option value="">${p.unit} (base)</option>` +
-              alts.map(u => `<option value="${u.id}" data-factor="${u.factor}">${u.name} (×${u.factor})</option>`).join('');
-            usel.style.display = alts.length ? '' : 'none';
-            usel.value = '';
-          }
-        }
-      }
-      if (p) {
-        document.getElementById(`price-${idx}`).value = K.input(p.selling_price);
-        recalcLine(idx);
-      }
-    }
-
-    // Default the unit price to the base price × the chosen pack factor (still editable).
-    function uomChanged(idx) {
-      const usel = document.getElementById(`uom-${idx}`);
-      const psel = document.querySelector(`[name="items[${idx}][product_id]"]`);
-      const p = productMap[psel?.value];
-      if (!p) return;
-      const opt = usel.options[usel.selectedIndex];
-      const factor = parseFloat(opt?.dataset?.factor) || 1;
-      document.getElementById(`price-${idx}`).value = K.input(K.mulQty(p.selling_price, factor));
-      recalcLine(idx);
-    }
-
-    // The base-unit multiplier currently selected on a line (1 when no alternate unit).
-    function lineFactor(div) {
-      const usel = div.querySelector('[name$="[uom_id]"]');
-      if (!usel || !usel.value) return 1;
-      const opt = usel.options[usel.selectedIndex];
-      return parseFloat(opt?.dataset?.factor) || 1;
-    }
-
-    <?php if ($scanEnabled): ?>
-    // FR-SKU-02: resolve a scanned code and drop in a pre-filled line.
-    async function scanAdd(input) {
-      const code = input.value.trim();
-      const msg  = document.getElementById('scan-msg');
-      if (!code) return;
-      try {
-        const res = await fetch(`?ajax=scan&code=${encodeURIComponent(code)}`);
-        const data = await res.json();
-        if (data.error) { msg.className = 'text-xs mt-1 h-4 text-red-600'; msg.textContent = data.error; }
-        else {
-          addLine();
-          const idx = lineCount - 1;
-          const psel = document.querySelector(`[name="items[${idx}][product_id]"]`);
-          psel.value = data.product_id; productChanged(psel, idx);
-          if (data.uom_id) { const u = document.getElementById(`uom-${idx}`); if (u) { u.value = data.uom_id; uomChanged(idx); } }
-          document.getElementById(`qty-${idx}`).value = 1; recalcLine(idx);
-          const p = productMap[String(data.product_id)];
-          msg.className = 'text-xs mt-1 h-4 text-green-600'; msg.textContent = (p ? p.name : 'Product') + ' added.';
-        }
-      } catch (e) { msg.className = 'text-xs mt-1 h-4 text-red-600'; msg.textContent = 'Scan failed.'; }
-      input.value = ''; input.focus();
-    }
-    <?php endif; ?>
-
-    function recalcLine(idx) {
-      const qty   = parseFloat(document.getElementById(`qty-${idx}`)?.value) || 0;
-      const price = K.parse(document.getElementById(`price-${idx}`)?.value);
-      const disc  = K.parse(document.getElementById(`disc-${idx}`)?.value);
-      const net   = Math.max(K.mulQty(price, qty) - disc, 0);
-      const el = document.getElementById(`line-total-${idx}`);
-      if (el) el.value = '₦' + K.fmt(net);
-      recalcAll();
-    }
-
-    // Mirrors SaleModel::create - line discount, then the order discount pro-rata, then tax.
-    // All kobo; the last line takes the order-discount rounding remainder, as on the server.
-    function recalcAll() {
-      const lines = [];
-      document.querySelectorAll('.line-item').forEach(div => {
-        const sel   = div.querySelector('select');
-        const p     = productMap[sel?.value];
-        const qty   = parseFloat(div.querySelector('[name$="[quantity]"]')?.value) || 0;
-        const price = K.parse(div.querySelector('[name$="[unit_price]"]')?.value);
-        const disc  = K.parse(div.querySelector('[name$="[discount]"]')?.value);
-        const list  = K.mulQty(price, qty);
-        const factor = uomEnabled ? lineFactor(div) : 1;   // COGS is per BASE unit
-        const baseQty = Math.round(qty * factor * 10000) / 10000;
-        lines.push({
-          list,
-          discount: Math.min(Math.max(disc, 0), list),
-          cogs: p ? K.mulQty(p.cost_price, baseQty) : 0,
-          rate: (taxEnabled && p) ? (parseFloat(taxRates[p.id]) || 0) : 0,
-        });
-      });
-
-      const subtotal  = lines.reduce((s, l) => s + l.list, 0);
-      const afterLine = lines.reduce((s, l) => s + (l.list - l.discount), 0);
-      let orderDisc   = K.parse(document.getElementById('order-discount')?.value);
-      orderDisc = Math.min(Math.max(orderDisc, 0), afterLine);
-
-      // Same method as the server: split by remainder, then VAT.
-      const split = (total, weights) => {
-        const sum = weights.reduce((a, b) => a + b, 0);
-        if (sum <= 0 || total === 0) return weights.map(() => 0);
-        const T = BigInt(total), S = BigInt(sum), parts = [], rem = []; let given = 0n;
-        weights.forEach((w, i) => { const ex = T * BigInt(w); parts.push(ex / S); rem.push([ex % S, i]); given += ex / S; });
-        let left = Number(T - given);
-        rem.sort((a, b) => (a[0] === b[0] ? 0 : (a[0] > b[0] ? -1 : 1)) || (a[1] - b[1]));
-        for (const [, i] of rem) { if (left <= 0) break; parts[i] += 1n; left--; }
-        return parts.map(Number);
-      };
-      const shares = split(orderDisc, lines.map(l => l.list - l.discount));
-      let revenue = 0, tax = 0, cogs = 0, discount = 0;
-      lines.forEach((l, i) => {
-        const amount = l.list - l.discount - shares[i];
-        const bp = Math.round(l.rate * 100);
-        const lineTax = vatInclusive ? (bp > 0 ? K.scaled(amount, bp, 10000 + bp) : 0) : K.pct(amount, l.rate);
-        revenue  += vatInclusive ? amount - lineTax : amount;
-        tax      += lineTax;
-        cogs     += l.cogs;
-        discount += l.discount + shares[i];
-      });
-
-      const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-      set('total-subtotal', '₦' + K.fmt(subtotal));
-      set('total-discount', '−₦' + K.fmt(discount));
-      set('total-revenue',  '₦' + K.fmt(revenue));
-      set('total-tax',      '₦' + K.fmt(tax));
-      set('total-gross',    '₦' + K.fmt(revenue + tax));
-      set('total-cogs',     '₦' + K.fmt(cogs));
-      set('total-profit',   '₦' + K.fmt(revenue - cogs));
-    }
-
-    // Pre-save confirmation preview (backlog): built entirely from what's already on the page -
-    // no extra request needed. Only "Confirm" inside the modal actually submits the form.
-    function showPreview() {
-      const form = document.getElementById('sale-form');
-      if (!form.reportValidity()) return; // form.submit() below would skip HTML5 validation
-      if (skipPreview) { form.requestSubmit(); return; }
-
-      const rows = [];
-      document.querySelectorAll('.line-item').forEach(div => {
-        const sel = div.querySelector('select');
-        const p   = productMap[sel?.value];
-        if (!p) return;
-        const qty   = div.querySelector('[name$="[quantity]"]')?.value || '0';
-        const price = K.parse(div.querySelector('[name$="[unit_price]"]')?.value);
-        rows.push({ name: p.name, qty, price });
-      });
-      if (!rows.length) { window.imsNotice('Add at least one product first.'); return; }
-
-      document.getElementById('preview-lines').innerHTML = rows.map(r =>
-        `<tr><td class="py-1">${r.name}</td><td class="py-1 text-right">${r.qty}</td><td class="py-1 text-right">₦${K.fmt(r.price)}</td></tr>`
-      ).join('');
-
-      const totalEl = taxEnabled ? document.getElementById('total-gross') : document.getElementById('total-revenue');
-      document.getElementById('preview-total').textContent = totalEl ? totalEl.textContent : '₦0.00';
-
-      const custSel = custEnabled ? document.querySelector('[name="customer_id"]') : null;
-      const custText = custSel && custSel.value ? custSel.options[custSel.selectedIndex].text : '';
-      document.getElementById('preview-customer').textContent = custText ? `Customer: ${custText}` : '';
-
-      const saleDate = document.querySelector('[name="sale_date"]')?.value || '';
-      document.getElementById('preview-datetime').textContent = `${saleDate}, ${new Date().toLocaleTimeString()}`;
-
-      document.getElementById('preview-modal').style.display = 'flex';
-    }
-
-    function closePreview() {
-      document.getElementById('preview-modal').style.display = 'none';
-    }
-
-    function confirmSale() {
-      document.getElementById('hide-preview-again').value =
-        document.getElementById('preview-hide-again').checked ? '1' : '';
-      document.getElementById('preview-modal').style.display = 'none';
-      document.getElementById('sale-form').requestSubmit();
-    }
-    </script>
-    <?php
+    $vatInclusive = (bool)Database::fetchValue('SELECT vat_inclusive FROM tenants WHERE id = ?', [Tenant::id()]);
+    $cats = Database::fetchAll('SELECT c.id, c.name FROM categories c WHERE c.tenant_id = ? AND EXISTS (SELECT 1 FROM products p WHERE p.category_id = c.id AND p.tenant_id = c.tenant_id AND p.is_deleted = 0) ORDER BY c.name', [Tenant::id()]);
+    ob_start();
+    require VIEW_PATH . '/sale_new.php';
     $content = ob_get_clean();
-    renderView('', ['pageTitle' => 'New Sale', 'content' => $content]);
+    renderView('', ['pageTitle' => 'New sale', 'content' => $content]);
     exit;
 }
 
@@ -809,97 +311,25 @@ if ($action === 'receipt' && isset($_GET['id'])) {
     if (!$sale) { http_response_code(404); require VIEW_PATH . '/errors/404.php'; exit; }
     $items    = SaleModel::items($saleId);
     $business = Database::fetchValue('SELECT business_name FROM tenants WHERE id = ?', [Tenant::id()]) ?: 'BIZLQ';
-    ?><!doctype html>
-    <html lang="en">
-    <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Sale #<?= $sale['id'] ?> - <?= e($business) ?></title>
-    <style>
-      body{margin:0;background:#f8fafc}
-      .toolbar{max-width:680px;margin:16px auto;display:flex;gap:8px;justify-content:flex-end;padding:0 24px}
-      .btn{padding:8px 16px;border-radius:8px;font-size:13px;font-weight:600;border:0;cursor:pointer;text-decoration:none;display:inline-block}
-      .btn-print{background:#4338ca;color:#fff}
-      .btn-back{background:#e2e8f0;color:#334155}
-      .sheet{background:#fff;max-width:680px;margin:0 auto;box-shadow:0 1px 3px rgba(0,0,0,.1);border-radius:8px;font-family:Arial,Helvetica,sans-serif;color:#0f172a;padding:24px}
-      @media print{.toolbar{display:none}body{background:#fff}.sheet{box-shadow:none}}
-    </style>
-    <script src="<?= BASE_URL ?>/assets/js/ui.js" defer></script>
-    </head>
-    <body>
-      <div class="toolbar">
-        <a href="<?= BASE_URL ?>/sales.php?action=view&id=<?= $sale['id'] ?>" class="btn btn-back">← Back</a>
-        <button data-print class="btn btn-print">Print / Save PDF</button>
-      </div>
-      <div class="sheet">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #e2e8f0;padding-bottom:16px;margin-bottom:20px">
-          <div>
-            <div style="font-size:20px;font-weight:bold;color:#4338ca"><?= e($business) ?></div>
-            <div style="font-size:12px;color:#64748b;margin-top:4px">Sale receipt</div>
-          </div>
-          <div style="text-align:right">
-            <div style="font-size:22px;font-weight:bold;letter-spacing:1px;color:#0f172a">RECEIPT</div>
-            <div style="font-size:13px;color:#334155;margin-top:2px">Sale #<?= $sale['id'] ?></div>
-          </div>
-        </div>
-
-        <div style="display:flex;justify-content:space-between;margin-bottom:20px;font-size:13px">
-          <?php if (Tier::feature('customers') && $sale['customer_name']): ?>
-          <div>
-            <div style="color:#94a3b8;font-size:11px;text-transform:uppercase;margin-bottom:4px">Customer</div>
-            <div style="font-weight:bold"><?= e($sale['customer_name']) ?></div>
-            <div style="color:#475569;text-transform:capitalize"><?= e($sale['payment_type'] ?? 'cash') ?></div>
-          </div>
-          <?php endif; ?>
-          <div style="text-align:right;color:#475569;margin-left:auto">
-            <div>Date: <strong><?= e($sale['sale_date']) ?></strong></div>
-            <div>Time: <strong><?= e(date('H:i', strtotime($sale['created_at']))) ?></strong></div>
-          </div>
-        </div>
-
-        <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:20px">
-          <thead>
-            <tr style="background:#f1f5f9;text-align:left">
-              <th style="padding:8px 10px">Item</th>
-              <th style="padding:8px 10px;text-align:right">Qty</th>
-              <th style="padding:8px 10px;text-align:right">Unit price</th>
-              <th style="padding:8px 10px;text-align:right">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            <?php foreach ($items as $l): ?>
-            <tr style="border-bottom:1px solid #e2e8f0">
-              <td style="padding:8px 10px"><?= e($l['product_name']) ?></td>
-              <td style="padding:8px 10px;text-align:right"><?= fmt_qty((float)$l['quantity']) ?></td>
-              <td style="padding:8px 10px;text-align:right"><?= money($l['unit_price']) ?></td>
-              <td style="padding:8px 10px;text-align:right"><?= money($l['line_revenue']) ?></td>
-            </tr>
-            <?php endforeach; ?>
-          </tbody>
-        </table>
-
-        <div style="margin-left:auto;width:260px;font-size:13px">
-          <?php if ((float)($sale['discount_total'] ?? 0) > 0): ?>
-          <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="color:#64748b">Discount</span><span style="color:#b45309">−<?= money($sale['discount_total']) ?></span></div>
-          <?php endif; ?>
-          <?php if (Tier::feature('tax') && (float)($sale['tax_total'] ?? 0) > 0): ?>
-          <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="color:#64748b">Net</span><span><?= money($sale['revenue']) ?></span></div>
-          <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="color:#64748b">Tax</span><span><?= money($sale['tax_total']) ?></span></div>
-          <div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #e2e8f0;font-weight:bold">
-            <span>Total paid</span><span><?= money($sale['gross_total']) ?></span>
-          </div>
-          <?php else: ?>
-          <div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #e2e8f0;font-weight:bold">
-            <span>Total paid</span><span><?= money($sale['revenue']) ?></span>
-          </div>
-          <?php endif; ?>
-        </div>
-
-        <p style="font-size:11px;color:#94a3b8;margin-top:28px;border-top:1px solid #e2e8f0;padding-top:12px">Thank you for your business.</p>
-      </div>
-    </body>
-    </html>
-    <?php
+    require_once VIEW_PATH . '/document.php';
+    $brand  = Ims\Modules\Settings\Branding::for(Tenant::id());
+    $taxed  = Tier::feature('tax') && (float)($sale['tax_total'] ?? 0) > 0;
+    $paid   = $taxed ? $sale['gross_total'] : $sale['revenue'];
+    $totals = [];
+    if ((float)($sale['discount_total'] ?? 0) > 0) $totals[] = ['Discount', '−' . money($sale['discount_total']), false];
+    if ($taxed) { $totals[] = ['Before tax', money($sale['revenue']), false]; $totals[] = ['Tax', money($sale['tax_total']), false]; }
+    $totals[] = ['Total paid', money($paid), true];
+    $party = Tier::feature('customers') && $sale['customer_name'] ? [$sale['customer_name']] : [];
+    $body = doc_render([
+        'kind' => 'Receipt', 'number' => 'Sale #' . $sale['id'], 'business' => $business,
+        'logo' => $brand['logo'] ? BASE_URL . '/' . $brand['logo'] : null, 'color' => $brand['color'], 'powered' => $brand['powered'],
+        'headline_label' => 'Amount paid', 'headline' => money($paid), 'headline_note' => ucfirst((string)($sale['payment_type'] ?? 'cash')),
+        'party_title' => 'Customer', 'party' => $party,
+        'meta' => ['Date' => date('d M Y', strtotime($sale['sale_date'])), 'Time' => date('H:i', strtotime($sale['created_at']))],
+        'items' => array_map(fn($l) => ['name' => $l['product_name'], 'qty' => fmt_qty((float)$l['quantity']), 'price' => money($l['unit_price']), 'amount' => money($l['line_revenue'])], $items),
+        'totals' => $totals,
+    ]);
+    doc_page('Sale #' . $sale['id'] . ' - ' . $business, $body, BASE_URL . '/sales.php?action=view&id=' . (int)$sale['id']);
     exit;
 }
 

@@ -47,7 +47,8 @@
     else { n.textContent = p.name.charAt(0).toUpperCase(); tint(n, p.name); }
     return n;
   }
-  function toast(msg) {
+  function toast(msg, type) {
+    if (window.bizz) { window.bizz(msg, type || 'success'); return; }
     var old = document.querySelector('.o-toast'); if (old) old.parentNode.removeChild(old);
     var t = el('div', 'o-toast', msg); t.setAttribute('role', 'status'); document.body.appendChild(t);
     setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 2300);
@@ -61,7 +62,7 @@
     q = Math.max(0, Math.min(p.max, Math.round(q * 100) / 100));
     if (q > 0) cart[id] = q; else delete cart[id];
     if (!had && q > 0) toast(p.name + ' added');
-    if (q >= p.max && q > 0) toast('That is all the shop has of ' + p.name);
+    if (q >= p.max && q > 0) toast('That is all the shop has of ' + p.name, 'warning');
     updateCard(id); renderSummary();
   }
   function save() { try { sessionStorage.setItem(storeKey, JSON.stringify(cart)); } catch (e) {} }
@@ -184,7 +185,7 @@
 
   function goStep(n, back) {
     if (n < 1 || n > LAST) return;
-    if (n > step && lines().length === 0) { toast('Choose at least one product first'); return; }
+    if (n > step && lines().length === 0) { toast('Choose at least one product first', 'warning'); return; }
     step = n;
     Array.prototype.forEach.call(form.querySelectorAll('[data-step]'), function (s) {
       var on = parseInt(s.getAttribute('data-step'), 10) === n;
@@ -210,7 +211,7 @@
     $('o-err').hidden = true;
     if (step < LAST) { e.preventDefault(); goStep(step + 1, false); return; }
     var ls = lines();
-    if (ls.length === 0) { e.preventDefault(); goStep(1, true); toast('Choose at least one product first'); return; }
+    if (ls.length === 0) { e.preventDefault(); goStep(1, true); toast('Choose at least one product first', 'warning'); return; }
     var name = $('o-name'), phone = $('o-phone');
     if (name.value.trim().length < 2) { e.preventDefault(); fail('Please enter your name.', name); return; }
     var digits = phone.value.replace(/\D/g, '');

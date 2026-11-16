@@ -20,7 +20,8 @@ final class SettingsHandler
             if (!$ctx->can($def['ability'])) continue;
             $sections[$def['section']][$key] = $def + ['value' => $old[$key] ?? $settings->get($key)];
         }
-        $html = Pages::view('Settings')->render('settings', ['sections' => $sections, 'errors' => $errors, 'csrf' => \CSRF::token()]);
+        $brand = $ctx->can('settings.manage') ? \Ims\Modules\Settings\Branding::for($ctx->requireBusiness()) : null;
+        $html = Pages::view('Settings')->render('settings', ['sections' => $sections, 'errors' => $errors, 'csrf' => \CSRF::token(), 'brand' => $brand]);
         return Pages::shell('Settings', $html, 'settings', $errors ? 422 : 200);
     }
 

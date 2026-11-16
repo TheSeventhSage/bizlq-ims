@@ -25,8 +25,8 @@ final class SettingsRegistry
                 'settings.manage', null, 'Every user must set up an authenticator app before using the system.')
             ->define('cash.variance_threshold', 'money', 0, 'Cash-up', 'Cash difference that needs approval',
                 'settings.manage', null, 'A counted drawer that differs from expected by more than this needs a manager to approve it. 0 means every difference needs approval.', 0, 100_000_000_00)
-            ->define('day.mode', 'enum', 'daily', 'Business day', 'Day mode',
-                'settings.manage', ['daily', 'continuous'], 'daily opens and closes a business day; continuous never blocks sales and uses a period lock instead (Enterprise only).')
+            ->define('day.mode', 'enum', 'auto', 'Business day', 'Day mode',
+                'settings.manage', ['auto', 'daily', 'continuous'], 'auto closes each day at midnight and opens the next by itself; daily means you open and close each day; continuous never blocks sales and uses a period lock instead (Enterprise only).')
             ->define('returns.later_day', 'bool', true, 'Returns', 'Refunds on a later day',
                 'settings.manage', null, 'Lets a small shop refund a sale from an earlier day. Enterprise businesses always can.')
             ->define('tax.vat_inclusive', 'bool', false, 'Tax', 'Prices include VAT',

@@ -335,7 +335,8 @@ class Sanitize
     }
     public static function date(mixed $v): ?string
     {
-        $d = DateTime::createFromFormat('Y-m-d', (string)$v);
+        if (!is_string($v)) return null;
+        $d = DateTime::createFromFormat('Y-m-d', $v);
         if ($d && $d->format('Y-m-d') === (string)$v) {
             return $v;
         }
@@ -414,4 +415,12 @@ function paginate(int $total, int $page, int $perPage = ITEMS_PER_PAGE): array
     $page       = max(1, min($page, $totalPages));
     $offset     = ($page - 1) * $perPage;
     return compact('total', 'page', 'perPage', 'totalPages', 'offset');
+}
+
+// The BIZLQ mark, linked when a site address is set.
+function powered_by_bizlq(): string
+{
+    $mark = 'Powered by <strong>BIZLQ</strong>';
+    $url = defined('BIZLQ_SITE_URL') ? (string)BIZLQ_SITE_URL : '';
+    return $url !== '' ? '<a href="' . e($url) . '" target="_blank" rel="noopener">' . $mark . '</a>' : '<span>' . $mark . '</span>';
 }

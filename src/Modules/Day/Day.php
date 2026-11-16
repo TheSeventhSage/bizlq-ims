@@ -10,10 +10,57 @@ use RuntimeException;
 // The business day: open, close, reopen, and the date sales use.
 final class Day
 {
+    private static array $rolled = [];
+
     public static function continuous(int $tid): bool
     {
         $row = Database::fetchOne('SELECT operating_mode, tier FROM tenants WHERE id = ?', [$tid]);
         return ($row['operating_mode'] ?? 'daily') === 'continuous' && ($row['tier'] ?? '') === 'enterprise';
+    }
+
+    public static function automatic(int $tid): bool
+    {
+        return Database::fetchValue('SELECT operating_mode FROM tenants WHERE id = ?', [$tid]) === 'auto';
+    }
+
+    // Automatic mode: close earlier open days, open today.
+    public static function rollover(int $tid, string $today): void
+    {
+        if (isset(self::$rolled[$tid . $today]) || !self::automatic($tid)) return;
+        self::$rolled[$tid . $today] = true;
+        $open = self::openRow($tid);
+        if ($open && $open['date'] === $today && !self::olderOpen($tid, $today)) return;
+        $run = function () use ($tid, $today) {
+            Database::fetchValue('SELECT id FROM tenants WHERE id = ? FOR UPDATE', [$tid]);
+            foreach (Database::fetchAll("SELECT id, `date` FROM business_days WHERE tenant_id = ? AND status = 'open' AND `date` < ? ORDER BY `date` FOR UPDATE", [$tid, $today]) as $d) {
+                self::autoClose($tid, (int)$d['id'], (string)$d['date']);
+            }
+            self::ensureOpen($tid, $today);
+        };
+        Database::inTransaction() ? $run() : Database::transaction($run, retry: true);
+    }
+
+    private static function olderOpen(int $tid, string $today): bool
+    {
+        return (bool)Database::fetchValue("SELECT 1 FROM business_days WHERE tenant_id = ? AND status = 'open' AND `date` < ? LIMIT 1", [$tid, $today]);
+    }
+
+    private static function ensureOpen(int $tid, string $today): void
+    {
+        Database::query("INSERT INTO business_days (tenant_id, `date`, status, opened_at) VALUES (?, ?, 'open', NOW())
+                         ON DUPLICATE KEY UPDATE status = 'open', closed_at = NULL", [$tid, $today]);
+    }
+
+    // Uncounted close; expected is the ledger balance at day end.
+    private static function autoClose(int $tid, int $dayId, string $date): void
+    {
+        Database::query("INSERT INTO closing_stock_records (tenant_id, product_id, record_date, physical_quantity, expected_quantity, variance, notes)
+                         SELECT p.tenant_id, p.id, ?, NULL,
+                                COALESCE((SELECT sm.balance_after FROM stock_movements sm WHERE sm.product_id = p.id AND sm.tenant_id = p.tenant_id
+                                           AND sm.created_at < DATE_ADD(?, INTERVAL 1 DAY) ORDER BY sm.id DESC LIMIT 1), 0), NULL, 'Closed automatically'
+                           FROM products p WHERE p.tenant_id = ? AND p.is_deleted = 0
+                         ON DUPLICATE KEY UPDATE expected_quantity = VALUES(expected_quantity)", [$date, $date, $tid]);
+        Database::query("UPDATE business_days SET status = 'closed', closed_at = CONCAT(`date`, ' 23:59:59') WHERE id = ?", [$dayId]);
     }
 
     /** The open day, newest first; it trades past midnight until closed. */
@@ -24,7 +71,9 @@ final class Day
 
     public static function businessDate(int $tid, string $today): string
     {
-        return self::continuous($tid) ? $today : (self::openRow($tid)['date'] ?? $today);
+        if (self::continuous($tid)) return $today;
+        self::rollover($tid, $today);
+        return self::automatic($tid) ? $today : (self::openRow($tid)['date'] ?? $today);
     }
 
     /** Inside the posting transaction: shared lock on the open day (F-059). */
@@ -32,6 +81,11 @@ final class Day
     {
         if (!Database::inTransaction()) throw new \LogicException('Post inside a transaction.');
         if (self::continuous($tid)) return $today;
+        if (self::automatic($tid)) {
+            if (Database::fetchValue('SELECT status FROM business_days WHERE tenant_id = ? AND `date` = ?', [$tid, $today]) !== 'open') self::ensureOpen($tid, $today);
+            Database::fetchValue('SELECT id FROM business_days WHERE tenant_id = ? AND `date` = ? LOCK IN SHARE MODE', [$tid, $today]);
+            return $today;
+        }
         $row = self::openRow($tid, ' LOCK IN SHARE MODE');
         if (!$row) throw new RuntimeException('No active business day. Open the day from the dashboard before recording sales.');
         return (string)$row['date'];

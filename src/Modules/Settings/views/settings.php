@@ -10,6 +10,44 @@ $inputCls = 'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm t
     <ul class="mt-1 list-disc pl-5"><?php foreach ($errors as $msg): ?><li><?= $v->e($msg) ?></li><?php endforeach; ?></ul>
   </div>
 <?php endif; ?>
+<?php if ($brand !== null): ?>
+<form id="brand" method="post" enctype="multipart/form-data" action="<?= $v->e(\Ims\Kernel\Urls::to('/settings/brand')) ?>" class="max-w-3xl mb-6 scroll-mt-4">
+  <input type="hidden" name="csrf_token" value="<?= $v->e($csrf) ?>">
+  <?= ui_panel_open(['title' => 'Branding']) ?>
+    <p class="text-sm text-ink-3 mb-5">Shown on your order page and invoices.</p>
+    <div class="space-y-5">
+      <div class="flex items-center gap-4">
+        <span class="w-16 h-16 rounded-xl border border-line bg-surface-2 flex items-center justify-center overflow-hidden shrink-0">
+          <?php if ($brand['logo']): ?><img src="<?= $v->e(BASE_URL . '/' . $brand['logo']) ?>" alt="Your logo" class="max-w-full max-h-full object-contain"><?php else: ?><?= ui_icon('package', 'w-6 h-6 text-ink-3', 1.8) ?><?php endif; ?>
+        </span>
+        <div class="min-w-0">
+          <label for="b_logo" class="block text-sm font-semibold text-ink">Logo</label>
+          <input id="b_logo" type="file" name="logo" accept="image/png,image/jpeg,image/webp" class="mt-1 block w-full text-sm text-ink-2 file:mr-3 file:min-h-[44px] file:rounded-lg file:border-0 file:bg-surface-2 file:px-4 file:font-semibold file:text-ink">
+          <?php if ($brand['logo']): ?>
+          <label class="mt-2 inline-flex items-center gap-2 min-h-[44px] text-sm text-ink-2"><input type="checkbox" name="remove_logo" value="1" class="h-5 w-5 rounded border-line"> Remove logo</label>
+          <?php endif; ?>
+        </div>
+      </div>
+      <div>
+        <label for="b_color" class="block text-sm font-semibold text-ink">Brand colour</label>
+        <div class="mt-1 flex items-center gap-3">
+          <input id="b_color" type="color" name="brand_color" value="<?= $v->e($brand['color'] ?? '#0E9F6E') ?>" class="h-11 w-16 rounded-lg border border-line bg-surface p-1 cursor-pointer">
+          <span class="text-sm text-ink-3">Text on it stays readable automatically.</span>
+        </div>
+      </div>
+      <div class="flex items-start gap-3">
+        <?php if ($brand['enterprise']): ?><input type="hidden" name="brand_powered" value="0"><?php endif; ?>
+        <input type="checkbox" id="b_powered" name="brand_powered" value="1" <?= $brand['powered'] ? 'checked' : '' ?> <?= $brand['enterprise'] ? '' : 'disabled' ?> class="mt-0.5 h-5 w-5 rounded border-line text-primary">
+        <label for="b_powered" class="text-sm">
+          <span class="font-semibold text-ink">Show "Powered by BIZLQ"</span>
+          <?php if (!$brand['enterprise']): ?><span class="block text-ink-3">Enterprise can hide it.</span><?php endif; ?>
+        </label>
+      </div>
+    </div>
+    <div class="mt-6 flex justify-end"><?= ui_btn('Save branding', ['type' => 'submit']) ?></div>
+  <?= ui_panel_close() ?>
+</form>
+<?php endif; ?>
 <?php if (!$sections): ?>
   <?= ui_empty(['title' => 'No settings for you here', 'body' => 'Ask the business owner if you need a rule changed.']) ?>
 <?php else: ?>
@@ -34,7 +72,8 @@ $inputCls = 'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm t
               . $v->e(is_int($s['value']) ? number_format($s['value'] / 100, 2, '.', '') : (string)$s['value']) . '" class="' . $inputCls . ($bad ? ' border-danger' : '') . '"'
               . ($bad ? ' aria-invalid="true"' : '') . '>', ['label' => str_replace(' (kobo)', ' (naira)', $s['label']), 'for' => $id, 'hint' => $s['help']]) ?>
         <?php elseif ($s['type'] === 'enum'): ?>
-          <?php $opts = ''; foreach ($s['allowed'] as $o) $opts .= '<option value="' . $v->e($o) . '"' . ($o === $s['value'] ? ' selected' : '') . '>' . $v->e($o) . '</option>'; ?>
+          <?php $names = ['auto' => 'Automatic: opens and closes at midnight', 'daily' => 'Manual: you open and close each day', 'continuous' => 'Continuous, with a period lock (Enterprise)', 'simple' => 'Simple: product cost price', 'fifo' => 'FIFO: oldest stock first', 'average' => 'Average cost'];
+                $opts = ''; foreach ($s['allowed'] as $o) $opts .= '<option value="' . $v->e($o) . '"' . ($o === $s['value'] ? ' selected' : '') . '>' . $v->e($names[$o] ?? $o) . '</option>'; ?>
           <?= ui_field('<select id="' . $v->e($id) . '" name="' . $v->e($field) . '" class="' . $inputCls . '">' . $opts . '</select>', ['label' => $s['label'], 'for' => $id, 'hint' => $s['help']]) ?>
         <?php else: ?>
           <?= ui_field('<input type="text" id="' . $v->e($id) . '" name="' . $v->e($field) . '" value="' . $v->e((string)$s['value']) . '" class="' . $inputCls . '">',

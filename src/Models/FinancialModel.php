@@ -231,7 +231,7 @@ class FinancialModel
         $rows[] = ['', ''];
         $rows[] = ['Expenses by Category', ''];
         foreach ($pnl['expenses'] as $e) {
-            $rows[] = [$e['category'], Money::input((int)$e['total'])];
+            $rows[] = [ExpenseModel::label((string)$e['category']), Money::input((int)$e['total'])];
         }
         $rows[] = ['Total Expenses', Money::input($pnl['totalExpenses'])];
         $rows[] = ['Net Profit', Money::input($pnl['netProfit'])];

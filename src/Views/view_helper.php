@@ -7,6 +7,7 @@
 // Shared BIZLQ UI components (ui_btn, ui_badge, ui_page_header, ui_panel_*, ui_stat,
 // ui_table_*, ui_filter_chip, ui_empty, ui_field, ui_icon). Available on every rendered page.
 require_once __DIR__ . '/components.php';
+require_once __DIR__ . '/../../vendor/bizlq/core/views/components.php';
 
 if (!function_exists('renderView')) {
     function renderView(string $view, array $vars = []): void
@@ -108,7 +109,7 @@ if (!function_exists('buildNotifications')) {
 
         // FR-RECON-10: the business-day notices below are a DAILY-mode concept. A continuous-mode
         // (Enterprise) tenant has no open/close day, so skip them entirely - cash-up replaces them.
-        $dailyMode = !class_exists('ReconPolicy') || !ReconPolicy::isContinuous();
+        $dailyMode = !class_exists('ReconPolicy') || ReconPolicy::isManual();
 
         // FR-RECON-06: prior business days left open.
         $unclosedPrior = $dailyMode ? BusinessDayModel::unclosedPriorDays() : [];

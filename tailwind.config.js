@@ -15,5 +15,6 @@ module.exports = {
   content: [
     './public/**/*.php',
     './src/**/*.php',
+    './public/assets/js/**/*.js',
   ],
 };

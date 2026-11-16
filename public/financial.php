@@ -19,6 +19,7 @@ $to      = Sanitize::date($_GET['to']   ?? date('Y-m-d'))  ?? date('Y-m-d');
 $pnl     = FinancialModel::pnl($from, $to);
 $dailyDate = Sanitize::date($_GET['daily'] ?? date('Y-m-d')) ?? date('Y-m-d');
 $daily   = FinancialModel::dailySummary($dailyDate);
+$canSales = Permission::can('sales.record') || Permission::can('sales.view_all');
 
 ob_start(); ?>
 
@@ -107,7 +108,7 @@ ob_start(); ?>
     <p class="text-xs text-slate-400">No sales on this date.</p>
     <?php else: foreach ($daily['sales'] as $s): ?>
     <div class="flex justify-between py-1.5 text-sm border-b border-slate-50">
-      <span class="text-slate-600"><a class="text-primary-strong font-semibold hover:underline" href="<?= BASE_URL ?>/sales.php?<?= e(http_build_query(['action' => 'view', 'id' => (int)$s['id'], 'back' => 'financial', 'daily' => $dailyDate, 'from' => $from, 'to' => $to])) ?>">Sale #<?= (int)$s['id'] ?></a>
+      <span class="text-slate-600"><?php if ($canSales): ?><a class="inline-block py-2 text-primary-strong font-semibold hover:underline" href="<?= BASE_URL ?>/sales.php?<?= e(http_build_query(['action' => 'view', 'id' => (int)$s['id'], 'back' => 'financial', 'daily' => $dailyDate, 'from' => $from, 'to' => $to])) ?>">Sale #<?= (int)$s['id'] ?></a><?php else: ?>Sale #<?= (int)$s['id'] ?><?php endif; ?>
         <?php if ($s['status']==='cancelled'): ?><span class="text-red-400 text-xs">(void)</span><?php endif; ?>
       </span>
       <span class="<?= $s['status']==='cancelled'?'line-through text-slate-400':'' ?>"><?= money($s['revenue']) ?></span>

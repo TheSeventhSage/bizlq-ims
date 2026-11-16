@@ -16,6 +16,7 @@
 @font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:600;font-display:swap;src:url("../fonts/jetbrains-mono-600.woff2") format("woff2")}
 
 @tailwind base;
+[hidden]{display:none!important}
 @tailwind components;
 @tailwind utilities;
 

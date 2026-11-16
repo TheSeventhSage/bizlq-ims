@@ -33,7 +33,8 @@ class Sanitize
 
     public static function date(mixed $v): ?string
     {
-        $d = DateTime::createFromFormat('Y-m-d', (string)$v);
+        if (!is_string($v)) return null;
+        $d = DateTime::createFromFormat('Y-m-d', $v);
         if ($d && $d->format('Y-m-d') === (string)$v) {
             return (string)$v;
         }

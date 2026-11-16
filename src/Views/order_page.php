@@ -18,6 +18,10 @@ $v = static fn(string $file): string => $base . '/assets/' . $file . '?v=' . ($a
   <title><?= e($title) ?></title>
   <link rel="stylesheet" href="<?= e($v('vendor/app.css')) ?>">
   <link rel="stylesheet" href="<?= e($v('css/order.css')) ?>">
+  <?php if ($brand['color']): ?><link rel="stylesheet" href="<?= e($base . '/brand_css.php?b=' . (int)$biz['id'] . '&v=' . substr(md5($brand['color']), 0, 8)) ?>"><?php endif; ?>
+  <link rel="stylesheet" href="<?= e($v('core/bizlq-ui.css')) ?>">
+  <script src="<?= e($v('core/bizz.js')) ?>" defer></script>
+  <script src="<?= e($v('core/busy.js')) ?>" defer></script>
   <script src="<?= e($v('js/order.js')) ?>" defer></script>
 </head>
 <body class="o-body">
@@ -26,7 +30,7 @@ $v = static fn(string $file): string => $base . '/assets/' . $file . '?v=' . ($a
 <?php if ($done || isset($_GET['sent']) || !$biz['open'] || !$catalogue): ?>
 <div class="o-shell o-shell-narrow">
   <header class="o-brand">
-    <span class="o-avatar" aria-hidden="true"><?= e($initial) ?></span>
+    <?php if ($brand['logo']): ?><img class="o-logo" src="<?= e($base . '/' . $brand['logo']) ?>" alt=""><?php else: ?><span class="o-avatar" aria-hidden="true"><?= e($initial) ?></span><?php endif; ?>
     <div class="min-w-0"><p class="o-eyebrow">Order from</p><h1 class="o-brand-name"><?= e($biz['business_name']) ?></h1></div>
   </header>
 
@@ -76,7 +80,7 @@ $v = static fn(string $file): string => $base . '/assets/' . $file . '?v=' . ($a
   <?php else: ?>
   <main class="o-card o-done"><h2 class="o-title">Nothing to order yet</h2><p class="o-muted">There is nothing in stock right now. Please check again later.</p></main>
   <?php endif; ?>
-  <footer class="o-foot">Powered by BIZLQ</footer>
+  <?php if ($brand['powered']): ?><footer class="o-foot"><?= powered_by_bizlq() ?></footer><?php endif; ?>
 </div>
 
 <?php else: ?>
@@ -87,7 +91,7 @@ $v = static fn(string $file): string => $base . '/assets/' . $file . '?v=' . ($a
 
   <header class="o-top">
     <div class="o-brand">
-      <span class="o-avatar" aria-hidden="true"><?= e($initial) ?></span>
+      <?php if ($brand['logo']): ?><img class="o-logo" src="<?= e($base . '/' . $brand['logo']) ?>" alt=""><?php else: ?><span class="o-avatar" aria-hidden="true"><?= e($initial) ?></span><?php endif; ?>
       <div class="min-w-0">
         <p class="o-eyebrow">Order from</p>
         <h1 class="o-brand-name"><?= e($biz['business_name']) ?></h1>
@@ -198,7 +202,7 @@ $v = static fn(string $file): string => $base . '/assets/' . $file . '?v=' . ($a
           'desc' => mb_substr(trim((string)($p['description'] ?? '')), 0, 220),
       ], $catalogue),
   ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>
-  <footer class="o-foot">Powered by BIZLQ</footer>
+  <?php if ($brand['powered']): ?><footer class="o-foot"><?= powered_by_bizlq() ?></footer><?php endif; ?>
 </form>
 <?php endif; ?>
 </body>

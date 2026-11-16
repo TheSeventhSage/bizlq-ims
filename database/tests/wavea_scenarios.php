@@ -36,9 +36,10 @@ $csv = http($port, 'GET', '/inventory.php?export=csv', $jc)['body'];
 check('Cashier inventory CSV has no cost columns', str_contains($csv, 'Probe item') && !str_contains($csv, 'Cost price') && !str_contains($csv, '43.21'));
 $ajax = json_decode(http($port, 'GET', "/sales.php?ajax=product&pid={$pid}", $jc)['body'], true);
 check('Cashier product lookup returns no cost', is_array($ajax) && array_key_exists('cost_price', $ajax) && $ajax['cost_price'] === null, json_encode($ajax));
+$find = fn($jar) => json_decode(http($port, 'GET', '/sales.php?ajax=search&q=Probe', $jar)['body'], true)['items'][0] ?? [];
 $new = http($port, 'GET', '/sales.php?action=new', $jc)['body'];
-check('the sale screen source carries no cost for a Cashier', str_contains($new, 'Probe item') && !str_contains($new, '"cost_price":4321') && !str_contains($new, 'Gross Profit'));
-check('the Owner still sees cost on both', str_contains(http($port, 'GET', '/inventory.php', $jo)['body'], 'Cost price') && str_contains(http($port, 'GET', '/sales.php?action=new', $jo)['body'], '"cost_price":4321'));
+check('the sale screen source carries no cost for a Cashier', ($find($jc)['name'] ?? '') === 'Probe item' && ($find($jc)['cost'] ?? null) === 0 && !str_contains($new, '4321') && !str_contains($new, 'Gross Profit'));
+check('the Owner still sees cost on both', str_contains(http($port, 'GET', '/inventory.php', $jo)['body'], 'Cost price') && ($find($jo)['cost'] ?? null) === 4321);
 
 Database::query("INSERT INTO products (tenant_id, category_id, name, cost_price, selling_price, unit) VALUES (?, ?, '=1+1', 1, 2, 'pieces')", [$T, $cat]);
 $evil = http($port, 'GET', '/inventory.php?export=csv', $jo)['body'];

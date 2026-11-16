@@ -22,7 +22,7 @@ $action = $p ? $url . '/' . (int)$p['id'] : $url;
         <?= ui_field('<select id="f_cat" name="category_id" required class="' . $in . '">' . $copts . '</select>' . $err('category_id'), ['label' => 'Category', 'for' => 'f_cat', 'required' => true]) ?>
         <div data-cat-new hidden class="mt-2 flex gap-2">
           <input type="text" maxlength="100" placeholder="New category name" aria-label="New category name" class="<?= $in ?>">
-          <?= ui_btn('Add', ['type' => 'button', 'size' => 'sm', 'attrs' => 'data-cat-add']) ?>
+          <?= ui_btn('Add', ['type' => 'button', 'attrs' => 'data-cat-add']) ?>
         </div>
         <p data-cat-error class="mt-1 text-xs text-danger" role="alert" hidden></p>
       </div>

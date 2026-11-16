@@ -37,7 +37,12 @@ class ReconPolicy
             $tier = Database::fetchValue('SELECT tier FROM tenants WHERE id = ?', [$tenantId ?? Tenant::id()]);
             if ($tier !== 'enterprise') return 'daily';
         }
-        return $mode === 'continuous' ? 'continuous' : 'daily';
+        return in_array($mode, ['continuous', 'auto'], true) ? $mode : 'daily';
+    }
+
+    public static function isManual(?int $tenantId = null): bool
+    {
+        return self::mode($tenantId) === 'daily';
     }
 
     public static function isContinuous(?int $tenantId = null): bool
@@ -57,7 +62,7 @@ class ReconPolicy
      */
     public static function salesAllowed(?int $tenantId = null): bool
     {
-        if (self::isContinuous($tenantId)) return true;
+        if (!self::isManual($tenantId)) return true;
         return BusinessDayModel::isOpen($tenantId);
     }
 

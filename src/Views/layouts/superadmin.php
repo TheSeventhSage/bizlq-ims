@@ -6,6 +6,9 @@
   <title><?= e($pageTitle ?? 'Super Admin') ?> - BIZLQ Super Admin</title>
   <link rel="stylesheet" href="<?= BASE_URL ?>/assets/vendor/app.css">
   <script src="<?= BASE_URL ?>/assets/js/ui.js" defer></script>
+  <link rel="stylesheet" href="<?= BASE_URL ?>/assets/core/bizlq-ui.css">
+  <script src="<?= BASE_URL ?>/assets/core/bizz.js" defer></script>
+  <script src="<?= BASE_URL ?>/assets/core/busy.js" defer></script>
 </head>
 <body class="h-full flex flex-col">
 
@@ -39,16 +42,7 @@
 </div>
 <?php endif; ?>
 
-<!-- Flash messages -->
-<?php $flash = Flash::get(); if ($flash): ?>
-<div id="flash-msg" class="mx-6 mt-4 px-4 py-3 rounded-lg text-sm font-medium flex items-center gap-2
-  <?= $flash['type'] === 'success' ? 'bg-green-50 text-green-800 border border-green-200' :
-      ($flash['type'] === 'error'  ? 'bg-red-50 text-red-800 border border-red-200' :
-                                     'bg-amber-50 text-amber-800 border border-amber-200') ?>">
-  <?= e($flash['msg']) ?>
-  <button class="ml-auto" data-dismiss="flash-msg">×</button>
-</div>
-<?php endif; ?>
+<?= ui_bizz(Flash::get()) ?>
 
 <main class="flex-1 overflow-y-auto p-6">
   <?= $content ?? '' ?>

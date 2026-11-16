@@ -4,6 +4,10 @@ require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
 
 $gate = isset($_GET['gate']);
+if (($gate || $_SERVER['REQUEST_METHOD'] === 'POST') && Ims\Modules\Day\Day::automatic(Tenant::id())) {
+    Flash::success('Days now open and close by themselves at midnight. Count your stock here any time.');
+    redirect('cycle_count.php');
+}
 
 // ─── DATA ENTRY (POST) ─────────────────────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

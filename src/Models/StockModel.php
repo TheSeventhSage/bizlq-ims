@@ -90,13 +90,14 @@ class ClosingStockModel
                        WHERE si.product_id=p.id AND s.sale_date=? AND s.status='completed' AND s.tenant_id=p.tenant_id),
                       0
                     ) AS sold_qty,
-                    COALESCE(cs.expected_quantity,
-                      CASE WHEN ? >= CURDATE() OR EXISTS (SELECT 1 FROM business_days bd WHERE bd.tenant_id=p.tenant_id AND bd.`date`=? AND bd.status='open') THEN COALESCE(inv.quantity, 0)
+                    CASE WHEN EXISTS (SELECT 1 FROM business_days bd WHERE bd.tenant_id=p.tenant_id AND bd.`date`=? AND bd.status='open') THEN COALESCE(inv.quantity, 0)
+                    ELSE COALESCE(cs.expected_quantity,
+                      CASE WHEN ? >= CURDATE() THEN COALESCE(inv.quantity, 0)
                            ELSE COALESCE((SELECT sm.balance_after FROM stock_movements sm
                                            WHERE sm.product_id=p.id AND sm.tenant_id=p.tenant_id
                                              AND sm.created_at < DATE_ADD(?, INTERVAL 1 DAY)
                                            ORDER BY sm.id DESC LIMIT 1), 0)
-                      END) AS expected_qty,
+                      END) END AS expected_qty,
                     COALESCE(cs.physical_quantity, NULL) AS physical_quantity,
                     COALESCE(cs.variance, NULL) AS variance,
                     cs.notes AS notes,

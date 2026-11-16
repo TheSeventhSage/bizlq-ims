@@ -13,6 +13,7 @@ final class ImsApp extends App
         $r->get('/_kernel/ping', fn(Request $q, Context $c) => Response::json(['ok' => true, 'kernel' => 'ims']), 'public')->name('kernel.ping');
         $r->get('/settings', [\Ims\Modules\Settings\Http\SettingsHandler::class, 'show'])->ability('settings.manage')->name('settings.show');
         $r->post('/settings', [\Ims\Modules\Settings\Http\SettingsHandler::class, 'save'])->ability('settings.manage')->name('settings.save');
+        $r->post('/settings/brand', [\Ims\Modules\Settings\Http\BrandHandler::class, 'save'])->ability('settings.manage')->name('settings.brand');
         $loc = \Ims\Modules\Locations\Http\LocationHandler::class;
         $r->get('/locations', [$loc, 'show'])->ability('locations.manage')->feature('locations')->name('locations');
         $r->post('/locations', [$loc, 'create'])->ability('locations.manage')->feature('locations');

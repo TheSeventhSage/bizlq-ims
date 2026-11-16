@@ -114,6 +114,7 @@ $yesterday = date('Y-m-d', strtotime('-1 day'));
 $pastExp = (function () use ($P4, $T, $yesterday) { foreach (ClosingStockModel::getForDate($yesterday, $T) as $r) if ((int)$r['product_id'] === $P4) return (float)$r['expected_qty']; return null; })();
 check('for an earlier day expected is the balance at the end of that day (0 before the item existed)', $pastExp !== null && abs($pastExp - 0) < 0.001, 'expected=' . var_export($pastExp, true));
 ClosingStockModel::saveBulk(date('Y-m-d'), [['product_id' => $P4, 'physical_quantity' => 12, 'expected_quantity' => 12, 'notes' => '', 'reason' => '', 'custom_note' => '']]);
+Database::query("UPDATE business_days SET status = 'closed' WHERE tenant_id = ? AND `date` = ?", [$T, date('Y-m-d')]);
 Database::beginTransaction(); InventoryModel::postMovement($P4, -2, 'adjustment', null, 'after close', $T); Database::commit();
 check('a closed day keeps the expected figure saved when it was closed', abs($exp() - 12) < 0.001 && abs(onHand($P4) - 10) < 0.001, 'expected=' . $exp() . ' on-hand=' . onHand($P4));
 

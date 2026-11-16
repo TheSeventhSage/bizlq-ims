@@ -13,6 +13,7 @@
   var timer = null;
   var latest = 0;
   var filled = '';
+  var filledFor = '';
 
   function userTypedName() { return nameEl.value !== '' && nameEl.value !== filled; }
 
@@ -29,12 +30,12 @@
     }
     labelEl.textContent = text;
     var name = (crm && crm.checked && crm.found && crm.name) ? crm.name : local.name;
-    if (name) { nameEl.value = name; filled = name; } else clearFilled();
+    if (name) { nameEl.value = name; filled = name; filledFor = digitsOf(input.value); } else clearFilled();
   }
 
   function clearFilled() {
-    if (!userTypedName()) nameEl.value = '';
-    filled = '';
+    if (!userTypedName() || (filledFor && filledFor !== digitsOf(input.value))) nameEl.value = '';
+    filled = ''; filledFor = '';
   }
 
   function get(digits, enrich) {

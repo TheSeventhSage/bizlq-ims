@@ -37,6 +37,7 @@ final class CategoryHandler
         if (str_contains($req->header('accept'), 'application/json')) {
             if (!$ok) return Response::json(['ok' => false, 'error' => $why], 422);
             $row = \Bizlq\Core\Database::fetchOne('SELECT id, name FROM categories WHERE tenant_id = ? AND name = ?', [$ctx->requireBusiness(), trim($req->str('name'))]);
+            if (!$row) return Response::json(['ok' => false, 'error' => 'Saved, but it could not be shown. Reload the page.'], 500);
             return Response::json(['ok' => true, 'id' => (int)$row['id'], 'name' => $row['name']]);
         }
         if (!$ok) return $this->index($req, $ctx, $why, ['name' => $req->str('name'), 'description' => $req->str('description')]);
