@@ -279,7 +279,7 @@ ob_start(); ?>
       <td class="px-4 py-3 text-right mono font-semibold text-ink"><?= money($item['inventory_value']) ?></td><?php endif; ?>
       <td class="px-4 py-3"><?= ui_badge($item['stock_status'], $tone) ?></td>
       <td class="px-4 py-3 text-right whitespace-nowrap">
-        <button type="button" @click="openAdjust(<?= (int)$item['product_id'] ?>, <?= htmlspecialchars(json_encode($item['name']), ENT_QUOTES) ?>)"
+        <button type="button" @click="openAdjust(<?= (int)$item['product_id'] ?>, <?= htmlspecialchars(json_encode($item['name']), ENT_QUOTES) ?>, <?= htmlspecialchars(json_encode(fmt_qty($item['quantity'], false)), ENT_QUOTES) ?>)"
                 class="text-primary-strong hover:text-primary text-xs font-semibold mr-3">Adjust</button>
         <a href="?movements=<?= (int)$item['product_id'] ?>"
            class="inline-block px-3 py-1.5 bg-surface-2 hover:bg-surface-3 text-ink-2 rounded-lg text-xs font-semibold">History</a>
@@ -313,16 +313,20 @@ ob_start(); ?>
               ['label' => 'Location', 'hint' => 'Where the stock was added or removed.']
         ) ?>
         <?php endif; ?>
+        <p class="text-sm text-ink-2"><?= !empty($adjLocs) && count($adjLocs) > 1 ? 'Stock now, all branches' : 'Stock now' ?>: <strong class="text-ink mono" x-text="adjust.current"></strong></p>
+        <input type="hidden" name="delta" :value="change()">
         <?= ui_field(
-              '<input type="number" name="delta" step="0.0001" required class="w-full px-3 py-2 border border-line rounded-lg text-sm bg-surface text-ink">',
-              ['label' => 'Quantity change', 'hint' => 'Positive adds stock, negative removes it.']
+              '<input type="number" x-model="adjust.qty" step="0.0001" min="0" required x-ref="adjQty" class="w-full px-3 py-2 border border-line rounded-lg text-sm bg-surface text-ink mono">',
+              ['label' => 'New stock quantity', 'hint' => 'Type what you have now. Sales made meanwhile are kept.']
         ) ?>
+        <p class="text-sm" :class="changeClass()"
+           x-text="changeText()"></p>
         <?= ui_field(
               '<input type="text" name="note" required maxlength="500" placeholder="Explain this adjustment" class="w-full px-3 py-2 border border-line rounded-lg text-sm bg-surface text-ink">',
               ['label' => 'Reason / note', 'required' => true]
         ) ?>
         <div class="flex gap-2">
-          <?= ui_btn('Save adjustment', ['type' => 'submit', 'variant' => 'primary', 'class' => 'flex-1 justify-center']) ?>
+          <?= ui_btn('Save adjustment', ['type' => 'submit', 'variant' => 'primary', 'class' => 'flex-1 justify-center', 'attrs' => ':disabled="noChange()"']) ?>
           <button type="button" @click="adjust.open=false" class="px-4 py-2 border border-line rounded-lg text-sm font-semibold text-ink-2 hover:bg-surface-2">Cancel</button>
         </div>
       </form>

@@ -109,3 +109,53 @@
     }
   });
 })();
+
+(function () {
+  'use strict';
+  var box = document.querySelector('[data-cat-quick]');
+  if (!box) return;
+  var select = box.querySelector('select');
+  var row = box.querySelector('[data-cat-new]');
+  var input = row.querySelector('input');
+  var btn = row.querySelector('[data-cat-add]');
+  var err = box.querySelector('[data-cat-error]');
+  var newOpt = select.querySelector('option[value="new"]');
+  var last = select.value === 'new' ? '' : select.value;
+
+  function fail(msg) { err.textContent = msg; err.hidden = false; }
+
+  select.addEventListener('change', function () {
+    if (select.value === 'new') { row.hidden = false; err.hidden = true; input.focus(); }
+    else { row.hidden = true; last = select.value; }
+  });
+
+  function add() {
+    var name = input.value.trim();
+    if (!name) { fail('Type the new category name.'); input.focus(); return; }
+    btn.disabled = true; btn.setAttribute('aria-busy', 'true');
+    var body = new FormData();
+    body.append('name', name);
+    body.append('csrf_token', box.getAttribute('data-csrf'));
+    fetch(box.getAttribute('data-cat-quick'), { method: 'POST', body: body, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+      .then(function (d) {
+        if (!d.ok) { fail(d.error || 'The category could not be added. Try again.'); return; }
+        var opt = document.createElement('option');
+        opt.value = String(d.id); opt.textContent = d.name;
+        select.insertBefore(opt, newOpt);
+        select.value = opt.value; last = opt.value;
+        row.hidden = true; err.hidden = true; input.value = '';
+      })
+      .catch(function () { fail('No connection. Try again.'); })
+      .then(function () { btn.disabled = false; btn.removeAttribute('aria-busy'); });
+  }
+
+  btn.addEventListener('click', add);
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); add(); }
+    if (e.key === 'Escape') { row.hidden = true; select.value = last; }
+  });
+  select.form.addEventListener('submit', function (e) {
+    if (select.value === 'new') { e.preventDefault(); fail('Add the new category first, or choose one.'); input.focus(); }
+  });
+})();

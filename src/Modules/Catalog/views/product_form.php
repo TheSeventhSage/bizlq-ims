@@ -17,7 +17,15 @@ $action = $p ? $url . '/' . (int)$p['id'] : $url;
     <div class="grid gap-4 sm:grid-cols-2">
       <div class="sm:col-span-2"><?= ui_field('<input id="f_name" name="name" maxlength="200" required value="' . $val('name') . '" class="' . $in . '">' . $err('name'), ['label' => 'Name', 'for' => 'f_name', 'required' => true]) ?></div>
       <?php $copts = '<option value="">Choose a category</option>'; $cur = (int)($old['category_id'] ?? $p['category_id'] ?? 0); foreach ($categories as $c) $copts .= '<option value="' . (int)$c['id'] . '"' . ($cur === (int)$c['id'] ? ' selected' : '') . '>' . $v->e($c['name']) . '</option>'; ?>
-      <div><?= ui_field('<select id="f_cat" name="category_id" required class="' . $in . '">' . $copts . '</select>' . $err('category_id'), ['label' => 'Category', 'for' => 'f_cat', 'required' => true]) ?></div>
+      <?php if ($canCategory ?? false) $copts .= '<option value="new">+ Add a new category</option>'; ?>
+      <div data-cat-quick="<?= $v->e($categoryUrl ?? '') ?>" data-csrf="<?= $v->e($csrf) ?>">
+        <?= ui_field('<select id="f_cat" name="category_id" required class="' . $in . '">' . $copts . '</select>' . $err('category_id'), ['label' => 'Category', 'for' => 'f_cat', 'required' => true]) ?>
+        <div data-cat-new hidden class="mt-2 flex gap-2">
+          <input type="text" maxlength="100" placeholder="New category name" aria-label="New category name" class="<?= $in ?>">
+          <?= ui_btn('Add', ['type' => 'button', 'size' => 'sm', 'attrs' => 'data-cat-add']) ?>
+        </div>
+        <p data-cat-error class="mt-1 text-xs text-danger" role="alert" hidden></p>
+      </div>
       <div><?= ui_field('<input id="f_unit" name="unit" maxlength="50" required value="' . $val('unit', 'pieces') . '" class="' . $in . '">' . $err('unit'), ['label' => 'Unit', 'for' => 'f_unit', 'hint' => 'For example pieces, kg, carton.']) ?></div>
       <div><?= ui_field('<input id="f_price" name="selling_price" inputmode="decimal" required value="' . $naira('selling_price') . '" class="' . $in . '"' . ($canPrice ? '' : ' readonly') . '>' . $err('selling_price'), ['label' => 'Selling price (₦)', 'for' => 'f_price', 'required' => true, 'hint' => $canPrice ? '' : 'You may not change prices.']) ?></div>
       <?php if ($money || !$p): ?>

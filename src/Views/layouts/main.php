@@ -94,6 +94,7 @@ $notifTones = [
         $ordersLink,
         ['href'=>'inventory.php', 'icon'=>'layers',   'label'=>'Stock'],
         ['href'=>'products',      'icon'=>'package',  'label'=>'Products'],
+        ['href'=>'categories',    'icon'=>'tag',      'label'=>'Categories'],
       ]],
       ['label' => 'Every day', 'items' => [
         ['href'=>'stock_intake.php',  'icon'=>'scan',    'label'=>'Add new stock'],
@@ -130,7 +131,6 @@ $notifTones = [
 
     // Rarely used pages share the single "More" dropdown.
     $more = [
-        ['href'=>'categories',      'icon'=>'tag',     'label'=>'Categories'],
         ['href'=>'movements.php',   'icon'=>'history', 'label'=>'Stock history'],
         ['href'=>'cycle_count.php', 'icon'=>'refresh', 'label'=>'Count stock'],
     ];

@@ -79,8 +79,7 @@ class ClosingStockModel
     public static function getForDate(string $date, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();
-        // Expected is what the ledger says is on hand: today it is the live on-hand, for an earlier day the balance
-        // after the last movement of that day, and for a closed day the figure saved when it was closed.
+        // Open day or today: live stock; past day: its end balance.
         return Database::fetchAll(
             "SELECT p.id AS product_id, p.name, p.unit,
                     COALESCE(o.quantity_recorded, 0) AS opening_qty,
@@ -92,7 +91,7 @@ class ClosingStockModel
                       0
                     ) AS sold_qty,
                     COALESCE(cs.expected_quantity,
-                      CASE WHEN ? >= CURDATE() THEN COALESCE(inv.quantity, 0)
+                      CASE WHEN ? >= CURDATE() OR EXISTS (SELECT 1 FROM business_days bd WHERE bd.tenant_id=p.tenant_id AND bd.`date`=? AND bd.status='open') THEN COALESCE(inv.quantity, 0)
                            ELSE COALESCE((SELECT sm.balance_after FROM stock_movements sm
                                            WHERE sm.product_id=p.id AND sm.tenant_id=p.tenant_id
                                              AND sm.created_at < DATE_ADD(?, INTERVAL 1 DAY)
@@ -109,7 +108,7 @@ class ClosingStockModel
              LEFT JOIN closing_stock_records cs ON cs.product_id=p.id AND cs.record_date=? AND cs.tenant_id=p.tenant_id
              WHERE p.is_deleted=0 AND p.tenant_id=?
              ORDER BY p.name",
-            [$date, $date, $date, $date, $date, $tenantId]
+            [$date, $date, $date, $date, $date, $date, $tenantId]
         );
     }
 

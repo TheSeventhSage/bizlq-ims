@@ -5,6 +5,11 @@ class ExpenseModel
         'Rent','Salary','Transport','Fuel','Utilities','Maintenance','Miscellaneous'
     ];
 
+    public static function label(string $category): string
+    {
+        return $category === 'Miscellaneous' ? 'Miscellaneous (Other)' : $category;
+    }
+
     public static function all(array $filters = [], int $page = 1, ?int $tenantId = null): array
     {
         $tenantId ??= Tenant::id();

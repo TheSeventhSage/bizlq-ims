@@ -62,7 +62,7 @@ ob_start(); ?>
         <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Expenses</p>
         <?php foreach ($pnl['expenses'] as $e): ?>
         <div class="flex justify-between py-1.5">
-          <span class="text-slate-600"><?= e($e['category']) ?></span>
+          <span class="text-slate-600"><?= e(ExpenseModel::label((string)$e['category'])) ?></span>
           <span class="text-orange-700">(<?= money($e['total']) ?>)</span>
         </div>
         <?php endforeach; ?>
@@ -82,8 +82,7 @@ ob_start(); ?>
     </div>
   </div>
 
-  <!-- Daily Summary -->
-  <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-6">
+  <div id="daily-summary" class="bg-white rounded-xl border border-slate-100 shadow-sm p-6 scroll-mt-4">
     <div class="flex items-center justify-between mb-4">
       <h2 class="text-sm font-semibold text-slate-800">Daily Summary</h2>
       <form method="GET" class="flex gap-2">
@@ -108,7 +107,7 @@ ob_start(); ?>
     <p class="text-xs text-slate-400">No sales on this date.</p>
     <?php else: foreach ($daily['sales'] as $s): ?>
     <div class="flex justify-between py-1.5 text-sm border-b border-slate-50">
-      <span class="text-slate-600">Sale #<?= $s['id'] ?>
+      <span class="text-slate-600"><a class="text-primary-strong font-semibold hover:underline" href="<?= BASE_URL ?>/sales.php?<?= e(http_build_query(['action' => 'view', 'id' => (int)$s['id'], 'back' => 'financial', 'daily' => $dailyDate, 'from' => $from, 'to' => $to])) ?>">Sale #<?= (int)$s['id'] ?></a>
         <?php if ($s['status']==='cancelled'): ?><span class="text-red-400 text-xs">(void)</span><?php endif; ?>
       </span>
       <span class="<?= $s['status']==='cancelled'?'line-through text-slate-400':'' ?>"><?= money($s['revenue']) ?></span>
@@ -119,7 +118,7 @@ ob_start(); ?>
     <div class="text-xs text-slate-500 font-semibold uppercase tracking-wider mb-2 mt-3">Expenses</div>
     <?php foreach ($daily['expenses'] as $e): ?>
     <div class="flex justify-between py-1.5 text-sm border-b border-slate-50">
-      <span class="text-slate-600"><?= e($e['category']) ?></span>
+      <span class="text-slate-600"><?= e(ExpenseModel::label((string)$e['category'])) ?></span>
       <span class="text-orange-700"><?= money($e['amount']) ?></span>
     </div>
     <?php endforeach; ?>

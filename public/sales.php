@@ -673,7 +673,12 @@ if ($action === 'view' && isset($_GET['id'])) {
     ob_start(); ?>
     <div>
     <div class="flex items-center justify-between mb-4">
+      <?php if (($_GET['back'] ?? '') === 'financial'):
+        $bq = array_filter(['daily' => Sanitize::date($_GET['daily'] ?? ''), 'from' => Sanitize::date($_GET['from'] ?? ''), 'to' => Sanitize::date($_GET['to'] ?? '')]); ?>
+      <a href="<?= BASE_URL ?>/financial.php?<?= e(http_build_query($bq)) ?>#daily-summary" class="text-sm text-blue-600 hover:underline inline-block">← Back to Daily Summary</a>
+      <?php else: ?>
       <a href="<?= BASE_URL ?>/sales.php" class="text-sm text-blue-600 hover:underline inline-block">← Back to Sales</a>
+      <?php endif; ?>
       <a href="<?= BASE_URL ?>/sales.php?action=receipt&id=<?= $sale['id'] ?>" target="_blank"
          class="text-sm text-blue-600 hover:underline inline-block">Print receipt</a>
     </div>

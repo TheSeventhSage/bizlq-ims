@@ -56,19 +56,15 @@ ob_start(); ?>
   <?php
   $cur  = CURRENCY_SYMBOL;
   $kpis = [
-    ['label' => 'Total products',   'value' => number_format($totalProducts)],
-    ['label' => 'Inventory value',  'value' => Money::format($totalInvValue),   'prefix' => $cur],
-    ['label' => 'Revenue today',    'value' => Money::format($todayRevenue),    'prefix' => $cur],
-    ['label' => 'Expenses today',   'value' => Money::format($todayExpenses),   'prefix' => $cur],
-    ['label' => 'Gross profit',     'value' => Money::format($todayGrossProfit), 'prefix' => $cur],
-    [
-      'label' => 'Net profit',
-      'value' => Money::format($todayNetProfit),
-      'prefix' => $cur,
-      'sub' => $todayNetProfit >= 0 ? 'In profit today' : 'Below break-even'
-    ],
+    ['key' => 'products', 'label' => 'Total products',          'value' => number_format($totalProducts), 'sub' => 'Products in your list'],
+    ['key' => 'value',    'label' => 'Total stock value',       'value' => Money::format($totalInvValue), 'prefix' => $cur, 'sub' => 'All stock now, at cost price'],
+    ['key' => 'sales',    'label' => 'Total sales today',       'value' => Money::format($todayRevenue), 'prefix' => $cur, 'sub' => "Money from today's sales"],
+    ['key' => 'expenses', 'label' => 'Total expenses today',    'value' => Money::format($todayExpenses), 'prefix' => $cur, 'sub' => 'Money spent today'],
+    ['key' => 'gross',    'label' => 'Gross profit today',      'value' => Money::format($todayGrossProfit), 'prefix' => $cur, 'sub' => 'Sales minus what the items cost you'],
+    ['key' => 'net',      'label' => 'Net profit today',        'value' => Money::format($todayNetProfit), 'prefix' => $cur,
+     'sub' => ($todayNetProfit >= 0 ? 'In profit' : 'At a loss') . ': gross profit minus expenses'],
   ];
-  if (!$canMoney) $kpis = array_values(array_filter($kpis, fn($k) => !in_array($k['label'], ['Inventory value', 'Gross profit', 'Net profit'], true)));
+  if (!$canMoney) $kpis = array_values(array_filter($kpis, fn($k) => !in_array($k['key'], ['value', 'gross', 'net'], true)));
   foreach ($kpis as $kpi) {
     echo ui_stat($kpi);
   }

@@ -1,13 +1,4 @@
-/*
- * Sale screen: type a customer phone, get the name and "Returning customer, 7 purchases" (plan Sec. 5).
- *
- *   <input data-crm-lookup="/customer_lookup.php" data-crm-name="id of the name field" data-crm-label="id of the label">
- *
- * Local first: the first request answers from this business's own sales in milliseconds. The CRM's view is a SECOND,
- * background request; if it is slow, down or refuses, nothing changes on screen and there is no error to show. The
- * page waits 400 ms after typing stops, only looks up complete numbers, caches every answer for the life of the page,
- * and never overwrites a name the user has typed.
- */
+// Sale form: the name follows the typed customer phone.
 (function () {
   'use strict';
 
@@ -18,16 +9,15 @@
   var labelEl = document.getElementById(input.getAttribute('data-crm-label'));
   if (!url || !nameEl || !labelEl) return;
 
-  var cache = {};          // digits -> {local, crm}
+  var cache = {};
   var timer = null;
-  var latest = 0;          // guards against an older answer arriving after a newer number was typed
-  var filled = '';         // the last name this script put in the field
+  var latest = 0;
+  var filled = '';
 
   function userTypedName() { return nameEl.value !== '' && nameEl.value !== filled; }
 
   function digitsOf(v) { return (v || '').replace(/\D/g, ''); }
 
-  // A complete Nigerian mobile number: 0803 123 4567, 803 123 4567 or +234 803 123 4567.
   function complete(d) {
     return (d.length === 11 && d.charAt(0) === '0') || (d.length === 13 && d.indexOf('234') === 0) || (d.length === 10 && /^[789]/.test(d));
   }
@@ -39,7 +29,12 @@
     }
     labelEl.textContent = text;
     var name = (crm && crm.checked && crm.found && crm.name) ? crm.name : local.name;
-    if (name && !userTypedName()) { nameEl.value = name; filled = name; }
+    if (name) { nameEl.value = name; filled = name; } else clearFilled();
+  }
+
+  function clearFilled() {
+    if (!userTypedName()) nameEl.value = '';
+    filled = '';
   }
 
   function get(digits, enrich) {
@@ -52,15 +47,15 @@
   function lookup() {
     var digits = digitsOf(input.value);
     var mine = ++latest;
-    if (!complete(digits)) { labelEl.textContent = ''; return; }
+    if (!complete(digits)) { labelEl.textContent = ''; clearFilled(); return; }
     if (cache[digits]) { show(cache[digits].local, cache[digits].crm); return; }
 
     get(digits, false).then(function (local) {
-      if (mine !== latest || !local || !local.valid) { if (mine === latest) labelEl.textContent = ''; return; }
+      if (mine !== latest || !local || !local.valid) { if (mine === latest) { labelEl.textContent = ''; clearFilled(); } return; }
       cache[digits] = { local: local, crm: null };
       show(local, null);
       if (!local.enrich) return;
-      get(digits, true).then(function (full) {   // background: failure changes nothing
+      get(digits, true).then(function (full) { 
         if (!full || !full.crm || !full.crm.checked) return;
         cache[digits].crm = full.crm;
         if (mine === latest) show(local, full.crm);
