@@ -246,6 +246,13 @@ $notifTones = [
     <?php endforeach; ?>
   </nav>
 
+  <?php if (Auth::check() && !Plan::isEnterprisePlan()): $goEnt = Plan::isPro(); ?>
+  <div class="px-4 pt-4">
+    <a href="<?= BASE_URL ?>/upgrade.php" class="flex items-center justify-center h-11 rounded-lg bg-primary text-primary-fg text-sm font-semibold hover:bg-primary-strong">
+      <?= $goEnt ? 'Upgrade to Enterprise' : 'Upgrade to Pro' ?>
+    </a>
+  </div>
+  <?php endif; ?>
   <!-- User info -->
   <div class="px-4 py-4 border-t border-shell-line">
     <div class="flex items-center gap-3">
@@ -290,13 +297,6 @@ $notifTones = [
     <span class="px-3 py-1.5 bg-warning-bg text-warning-fg rounded-lg text-xs font-semibold whitespace-nowrap">
       Trial: <?= (int)$tdl ?> day<?= $tdl == 1 ? '' : 's' ?> left
     </span>
-    <?php endif; ?>
-    <?php if (!Plan::isEnterprisePlan()): // top of the ladder hides the CTA (superset: Trial -> Pro -> Enterprise) ?>
-      <?php $goEnt = Plan::isPro(); ?>
-      <a href="<?= BASE_URL ?>/upgrade.php"
-         class="px-4 py-2 <?= $goEnt ? 'bg-secondary hover:bg-secondary-strong text-secondary-fg' : 'bg-warning hover:brightness-95 text-white' ?> rounded-lg text-sm font-semibold whitespace-nowrap">
-        <?= $goEnt ? 'Upgrade to Enterprise' : 'Upgrade to Pro' ?>
-      </a>
     <?php endif; ?>
 
     <?php if (class_exists('Auth') && Auth::check()): ?>
@@ -346,7 +346,7 @@ $notifTones = [
   <?= ui_bizz(Flash::get()) ?>
 
   <!-- Page content -->
-  <main class="flex-1 overflow-y-auto p-6<?= !empty($important) ? ' pb-28' : '' ?>">
+  <main class="flex-1 overflow-y-auto p-4 sm:p-6<?= !empty($important) ? ' pb-28' : '' ?>">
     <?php if (defined('IMS_READ_ONLY') || (class_exists('CurrentContext') && CurrentContext::get() && CurrentContext::get()->access === 'expired')): ?>
     <div class="mb-4 rounded-xl border border-warning/30 bg-warning-bg px-4 py-3 text-sm text-warning-fg" role="status">Your plan has ended, so this business is read-only. You can still view and export your records. <?= Permission::can('billing.manage') ? '<a class="font-semibold underline" href="' . BASE_URL . '/upgrade.php">Renew</a>' : 'Ask the owner to renew.' ?></div>
     <?php endif; ?>

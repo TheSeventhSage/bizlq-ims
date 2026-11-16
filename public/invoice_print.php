@@ -20,6 +20,8 @@ $isReceipt   = $inv['status'] === 'paid';
 require_once VIEW_PATH . '/document.php';
 $brand = Ims\Modules\Settings\Branding::for(Tenant::id());
 $party = array_values(array_filter([$inv['customer_name'], $inv['customer_email'] ?? '', $inv['customer_phone'] ?? '', $inv['customer_address'] ?? '']));
+$invSale = $inv['sale_id'] ? SaleModel::find((int)$inv['sale_id']) : null;
+[$docItems, $docTotals] = $invSale ? doc_sale_figures($invSale, $lines) : [[], [['Total', money($inv['total']), true]]];
 $meta = ['Date' => date('d M Y', strtotime($inv['invoice_date']))];
 if (!empty($inv['due_date'])) $meta['Due'] = date('d M Y', strtotime($inv['due_date']));
 $meta['Status'] = ucfirst($inv['status']);
@@ -30,8 +32,8 @@ $body = doc_render([
     'headline_color' => !$isReceipt && $outstanding > 0 ? '#B91C1C' : null,
     'headline_note' => !$isReceipt && !empty($inv['due_date']) ? 'Due by ' . date('d M Y', strtotime($inv['due_date'])) : '',
     'party_title' => 'Bill to', 'party' => $party, 'meta' => $meta,
-    'items' => array_map(fn($l) => ['name' => $l['product_name'], 'qty' => fmt_qty($l['quantity']), 'price' => money($l['unit_price']), 'amount' => money($l['line_revenue'])], $lines),
-    'totals' => [['Total', money($inv['total']), false], ['Paid', money($inv['amount_paid']), false], ['Balance due', money($outstanding), true]],
+    'items' => $docItems,
+    'totals' => array_merge($docTotals, [['Paid', money($inv['amount_paid']), false], ['Balance due', money($outstanding), true]]),
     'notes' => $inv['notes'] ?? '',
 ]);
 

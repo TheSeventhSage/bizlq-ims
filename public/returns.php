@@ -4,7 +4,7 @@ require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Views/view_helper.php';
 Auth::require();
 $laterDay = (new Ims\Modules\Settings\SettingsService())->forBusiness(Tenant::id())->get('returns.later_day');
-if (!Tier::isEnterprise() && !$laterDay) { Flash::error('Refunds on a later day are switched off in Settings.'); redirect('index.php'); }
+if (!Tier::isEnterprise() && !$laterDay && ReconPolicy::isManual()) { Flash::error('Refunds on a later day are switched off in Settings.'); redirect('index.php'); }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     CSRF::require();

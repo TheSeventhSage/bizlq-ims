@@ -6,7 +6,7 @@ namespace Ims\Modules\Sales;
 use Bizlq\Core\Database;
 use Ims\Modules\Stock\{Qty, Stock};
 
-// Product search for the sale screen; never loads the whole list.
+// Sale screen product search; never loads every product.
 final class SaleCatalog
 {
     public const LIMIT = 40;

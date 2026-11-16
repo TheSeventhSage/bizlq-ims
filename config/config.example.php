@@ -17,7 +17,7 @@ define('DB_CHARSET', 'utf8mb4');
 
 // ─── APPLICATION ──────────────────────────────────────────────────────────────
 define('APP_NAME', 'IMS');
-define('BIZLQ_SITE_URL', ''); // Link for the "Powered by BIZLQ" mark
+define('BIZLQ_SITE_URL', ''); // Empty links the mark to landing.php
 define('APP_ENV', 'development'); // 'production' | 'development'
 define('APP_KEY', '');             // 32+ random characters; encrypts two-factor secrets. Set before anyone enables 2FA, and never change it afterwards
 defined('BASE_URL') || define('BASE_URL', 'http://localhost/ims/public'); // No trailing slash

@@ -1,6 +1,5 @@
 <?php
-// Closes yesterday and opens today for automatic-day businesses.
-// Schedule just after midnight: php database/tools/day_rollover.php
+// Closes yesterday, opens today; run_jobs.php also does this.
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit('CLI only'); }
 require_once __DIR__ . '/../../src/load.php';
 

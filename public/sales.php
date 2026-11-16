@@ -153,6 +153,8 @@ if ($action === 'new') {
     $mainLocId   = (int)(LocationModel::mainId() ?? 0);
     if ($saleLocs && !in_array($mainLocId, array_map(fn($l) => (int)$l['id'], $saleLocs), true)) $mainLocId = (int)$saleLocs[0]['id'];
     $vatInclusive = (bool)Database::fetchValue('SELECT vat_inclusive FROM tenants WHERE id = ?', [Tenant::id()]);
+    $me = UserModel::find((int)($_SESSION['user_id'] ?? 0));
+    $skipPreview = !empty($me['hide_sale_summary_modal']);
     $cats = Database::fetchAll('SELECT c.id, c.name FROM categories c WHERE c.tenant_id = ? AND EXISTS (SELECT 1 FROM products p WHERE p.category_id = c.id AND p.tenant_id = c.tenant_id AND p.is_deleted = 0) ORDER BY c.name', [Tenant::id()]);
     ob_start();
     require VIEW_PATH . '/sale_new.php';
@@ -262,6 +264,8 @@ if ($action === 'view' && isset($_GET['id'])) {
           Void Sale
         </button>
       </form>
+      <?php elseif ($sale['status'] === 'completed' && Permission::can('returns.create')): ?>
+      <a href="<?= BASE_URL ?>/returns.php?action=new&amp;sale_id=<?= (int)$sale['id'] ?>" class="mb-6 inline-flex items-center min-h-[44px] px-4 rounded-lg border border-line text-sm font-semibold text-ink hover:bg-surface-2">Refund items</a>
       <?php endif; ?>
 
       <!-- Sale summary (backlog): line items grouped by category, and a note you can add to any
@@ -314,20 +318,16 @@ if ($action === 'receipt' && isset($_GET['id'])) {
     $business = Database::fetchValue('SELECT business_name FROM tenants WHERE id = ?', [Tenant::id()]) ?: 'BIZLQ';
     require_once VIEW_PATH . '/document.php';
     $brand  = Ims\Modules\Settings\Branding::for(Tenant::id());
-    $taxed  = Tier::feature('tax') && (float)($sale['tax_total'] ?? 0) > 0;
-    $paid   = $taxed ? $sale['gross_total'] : $sale['revenue'];
-    $totals = [];
-    if ((float)($sale['discount_total'] ?? 0) > 0) $totals[] = ['Discount', '−' . money($sale['discount_total']), false];
-    if ($taxed) { $totals[] = ['Before tax', money($sale['revenue']), false]; $totals[] = ['Tax', money($sale['tax_total']), false]; }
-    $totals[] = ['Total paid', money($paid), true];
+    [$docItems, $totals] = doc_sale_figures($sale, $items);
     $party = Tier::feature('customers') && $sale['customer_name'] ? [$sale['customer_name']] : [];
     $body = doc_render([
         'kind' => 'Receipt', 'number' => 'Sale #' . $sale['id'], 'business' => $business,
         'logo' => $brand['logo'] ? BASE_URL . '/' . $brand['logo'] : null, 'color' => $brand['color'], 'powered' => $brand['powered'],
-        'headline_label' => 'Amount paid', 'headline' => money($paid), 'headline_note' => ucfirst((string)($sale['payment_type'] ?? 'cash')),
+        'headline_label' => ($sale['payment_type'] ?? '') === 'credit' ? 'Amount due' : 'Amount paid', 'headline' => money((int)$sale['gross_total']),
+        'headline_note' => doc_pay_label($sale),
         'party_title' => 'Customer', 'party' => $party,
         'meta' => ['Date' => date('d M Y', strtotime($sale['sale_date'])), 'Time' => date('H:i', strtotime($sale['created_at']))],
-        'items' => array_map(fn($l) => ['name' => $l['product_name'], 'qty' => fmt_qty((float)$l['quantity']), 'price' => money($l['unit_price']), 'amount' => money($l['line_revenue'])], $items),
+        'items' => $docItems,
         'totals' => $totals,
     ]);
     $flash = Flash::get();
@@ -349,31 +349,28 @@ $pg      = $result['pagination'];
 $baseUrl = BASE_URL . '/sales.php?' . http_build_query(array_filter($filters));
 
 ob_start(); ?>
-<div class="flex flex-wrap gap-3 mb-5 items-start">
-  <form class="flex flex-wrap gap-2" method="GET">
-    <input type="date" name="from" value="<?= $filters['from'] ?>"
-           class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
-    <input type="date" name="to" value="<?= $filters['to'] ?>"
-           class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
-    <select name="status" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
-      <option value="">All Statuses</option>
-      <option value="completed" <?= $filters['status']==='completed'?'selected':''?>>Completed</option>
-      <option value="cancelled" <?= $filters['status']==='cancelled'?'selected':''?>>Cancelled</option>
-    </select>
-    <button type="submit" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-sm">Filter</button>
-  </form>
+<div class="flex flex-wrap items-start gap-4 mb-5">
+  <div class="min-w-0">
+    <h1 class="text-2xl font-bold tracking-tight text-ink">Sales</h1>
+    <p class="mt-1 text-base text-ink-3">Every sale, newest first.</p>
+  </div>
   <?php if ($dayOpen): ?>
-  <a href="?action=new" class="ml-auto px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium">
-    + New Sale
-  </a>
+  <a href="?action=new" class="ml-auto inline-flex items-center gap-2 h-11 px-4 rounded-lg bg-primary text-primary-fg text-base font-semibold hover:bg-primary-strong"><?= ui_icon('plus', 'w-5 h-5', 2) ?> New sale</a>
   <?php else: ?>
-  <button type="button" disabled
-          title="No active business day. Open the day from the dashboard before recording sales."
-          class="ml-auto px-4 py-2 bg-slate-200 text-slate-400 rounded-lg text-sm font-medium cursor-not-allowed">
-    Day Not Open
-  </button>
+  <span class="ml-auto inline-flex items-center h-11 px-4 rounded-lg bg-surface-3 text-ink-3 text-base font-semibold" title="No business day is open.">Day not open</span>
   <?php endif; ?>
 </div>
+
+<form method="GET" class="mb-5 grid grid-cols-2 sm:flex sm:flex-wrap gap-3">
+  <label class="text-sm text-ink-3">From<input type="date" name="from" value="<?= e($filters['from']) ?>" class="mt-1 block w-full sm:w-44 h-11 px-3 rounded-lg border border-line bg-surface text-base text-ink"></label>
+  <label class="text-sm text-ink-3">To<input type="date" name="to" value="<?= e($filters['to']) ?>" class="mt-1 block w-full sm:w-44 h-11 px-3 rounded-lg border border-line bg-surface text-base text-ink"></label>
+  <label class="text-sm text-ink-3">Status<select name="status" class="mt-1 block w-full sm:w-44 h-11 px-3 rounded-lg border border-line bg-surface text-base text-ink">
+    <option value="">All</option>
+    <option value="completed" <?= $filters['status']==='completed'?'selected':''?>>Completed</option>
+    <option value="cancelled" <?= $filters['status']==='cancelled'?'selected':''?>>Voided</option>
+  </select></label>
+  <div class="flex items-end"><button type="submit" class="w-full sm:w-auto h-11 px-5 rounded-lg border border-line bg-surface text-base font-semibold text-ink hover:bg-surface-2">Filter</button></div>
+</form>
 
 <div class="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
   <div class="overflow-x-auto">

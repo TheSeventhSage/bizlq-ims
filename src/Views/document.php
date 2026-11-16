@@ -1,18 +1,47 @@
 <?php
 // Shared receipt and invoice design; inline styles survive email.
 
+// Lines as quantity times price, then the totals that explain them.
+function doc_sale_figures(array $sale, array $items): array
+{
+    $rows = []; $sub = 0;
+    foreach ($items as $l) {
+        $alt = !empty($l['uom_id']) && (float)($l['uom_factor'] ?? 1) > 0;
+        $qty = $alt ? (float)$l['uom_quantity'] : (float)$l['quantity'];
+        $price = $alt ? Money::mulQty((int)$l['unit_price'], (string)$l['uom_factor']) : (int)$l['unit_price'];
+        $amount = Money::mulQty((int)$l['unit_price'], (string)$l['quantity']);
+        $sub += $amount;
+        $rows[] = ['name' => $l['product_name'], 'qty' => fmt_qty($qty), 'price' => money($price), 'amount' => money($amount)];
+    }
+    $disc = (int)$sale['discount_total']; $tax = (int)$sale['tax_total']; $gross = (int)$sale['gross_total'];
+    $totals = [];
+    if ($disc || $tax) $totals[] = ['Subtotal', money($sub), false];
+    if ($disc) $totals[] = ['Discount', '−' . money($disc), false];
+    if ($tax && $sub - $disc !== $gross) $totals[] = ['Tax', money($tax), false];
+    $totals[] = ['Total', money($gross), true];
+    if ($tax && $sub - $disc === $gross) $totals[] = ['Includes tax', money($tax), false];
+    return [$rows, $totals];
+}
+
+function doc_pay_label(array $sale): string
+{
+    $m = ['cash' => 'Paid in cash', 'pos' => 'Paid by POS', 'transfer' => 'Paid by bank transfer', 'ussd' => 'Paid by USSD', 'split' => 'Split payment', 'credit' => 'On credit'];
+    if (($sale['payment_type'] ?? '') === 'credit') return 'On credit';
+    return $m[(string)($sale['payment_method'] ?? 'cash')] ?? 'Paid';
+}
+
 function doc_render(array $d): string
 {
     $accent = $d['color'] ?? '#0E9F6E';
     $ink = '#14161F'; $muted = '#6B7080'; $rule = '#E6E8EE';
-    $font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+    $font = "Georgia,'Times New Roman',serif";
     ob_start(); ?>
-<div style="font-family:<?= $font ?>;color:<?= $ink ?>;max-width:680px;margin:0 auto;padding:32px 28px;font-size:15px;line-height:1.5">
+<div style="font-family:<?= $font ?>;color:<?= $ink ?>;max-width:680px;margin:0 auto;padding:32px 28px;font-size:14px;line-height:1.5">
   <div style="height:4px;background:<?= e($accent) ?>;border-radius:2px;margin:-8px 0 28px"></div>
   <table role="presentation" style="width:100%;border-collapse:collapse"><tr>
     <td style="vertical-align:top">
       <?php if (!empty($d['logo'])): ?><img src="<?= e($d['logo']) ?>" alt="" style="max-height:56px;max-width:160px;display:block;margin-bottom:10px"><?php endif; ?>
-      <div style="font-size:18px;font-weight:700"><?= e($d['business']) ?></div>
+      <div style="font-size:16px;font-weight:700"><?= e($d['business']) ?></div>
     </td>
     <td style="vertical-align:top;text-align:right">
       <div style="font-size:26px;font-weight:700;letter-spacing:-.01em"><?= e($d['kind']) ?></div>
@@ -22,7 +51,7 @@ function doc_render(array $d): string
 
   <div style="margin:28px 0;padding:18px 20px;border-radius:12px;background:<?= e($d['soft'] ?? '#F3F5F8') ?>">
     <div style="color:<?= $muted ?>;font-size:14px"><?= e($d['headline_label']) ?></div>
-    <div style="font-size:30px;font-weight:700;letter-spacing:-.01em;color:<?= e($d['headline_color'] ?? $ink) ?>"><?= $d['headline'] ?></div>
+    <div style="font-size:26px;font-weight:700;letter-spacing:-.01em;color:<?= e($d['headline_color'] ?? $ink) ?>"><?= $d['headline'] ?></div>
     <?php if (!empty($d['headline_note'])): ?><div style="color:<?= $muted ?>;font-size:14px"><?= e($d['headline_note']) ?></div><?php endif; ?>
   </div>
 
@@ -70,7 +99,7 @@ function doc_render(array $d): string
 
   <?php if (!empty($d['notes'])): ?><p style="margin:28px 0 0;color:<?= $muted ?>"><?= e($d['notes']) ?></p><?php endif; ?>
   <p style="margin:36px 0 0;font-weight:600">Thank you for your business.</p>
-  <?php if (!empty($d['powered'])): ?><p style="margin:24px 0 0;padding-top:14px;border-top:1px solid <?= $rule ?>;color:<?= $muted ?>;font-size:13px;text-align:center">Powered by <strong style="color:<?= $ink ?>">BIZLQ</strong></p><?php endif; ?>
+  <?php if (!empty($d['powered'])): ?><p style="margin:24px 0 0;padding-top:14px;border-top:1px solid <?= $rule ?>;color:<?= $muted ?>;font-size:14px;text-align:center"><a href="<?= e(bizlq_site_url()) ?>" style="color:<?= $muted ?>;text-decoration:none">Powered by <strong style="color:<?= $ink ?>">BIZLQ</strong></a></p><?php endif; ?>
 </div>
 <?php
     return (string)ob_get_clean();
@@ -90,7 +119,7 @@ function doc_page(string $title, string $body, string $backUrl, string $actions 
   body{margin:0;background:#F1F3F7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
   .bar{max-width:680px;margin:0 auto;padding:16px;display:flex;gap:10px;align-items:center}
   .bar .grow{flex:1}
-  .btn{min-height:44px;padding:0 18px;border-radius:12px;font-size:15px;font-weight:600;border:0;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;font-family:inherit}
+  .btn{min-height:44px;padding:0 18px;border-radius:12px;font-size:14px;font-weight:600;border:0;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;font-family:inherit}
   .btn-main{background:#14161F;color:#fff}
   .btn-quiet{background:transparent;color:#14161F}
   .btn-quiet:hover{background:#E4E7EF}

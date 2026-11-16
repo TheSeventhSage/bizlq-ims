@@ -63,14 +63,13 @@ then run the two review agents (logic tester and findings recorder).
 4. **Buying and branches:** Suppliers, Purchase orders, Reorder, Transfers, Batches, Units.
 5. **Customers and orders:** Orders, Returns, Invoices, Customers, Customer sync, the public order page.
 6. **Admin:** Users, Roles, Security, API tokens, Audit log, Notifications, Billing, Upgrade, sign-in pages.
-7. **Customers app** on the same components (it also needs core 2.x first; see `CRM-ADOPTION-HANDOFF.md`).
+7. **Customers app:** after Phase 5, by owner decision (it needs core 2.x first; see `CRM-ADOPTION-HANDOFF.md`).
 8. **Clean-up:** delete `view_helper.php`, the old `components.php`, `order.css`, the raw palette, the bridge shims and
    `style-src 'unsafe-inline'`; run the architecture tests in strict mode on the whole codebase.
 
-## 6. Decisions for the owner
+## 6. Owner decisions (2026-11-16)
 
-1. Folder: `frontend/` inside each app, with shared components in core (as above)?
-2. Customers app in the same phase (wave 7), or after?
-3. The web address the "Powered by BIZLQ" mark should link to (`BIZLQ_SITE_URL`, empty for now).
-4. The old "confirm this sale" pop-up was dropped on the new sale screen, because the cart already shows everything.
-   Keep it dropped?
+1. Folder layout agreed: `frontend/` inside each app, shared components in `core`.
+2. The Customers app moves after Phase 5, not inside it.
+3. "Powered by BIZLQ" links to `landing.php` until `BIZLQ_SITE_URL` is set.
+4. The sale confirmation pop-up stays (restored, with "Don't ask again").

@@ -32,7 +32,7 @@ $inputCls = 'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm t
         <label for="b_color" class="block text-sm font-semibold text-ink">Brand colour</label>
         <div class="mt-1 flex items-center gap-3">
           <input id="b_color" type="color" name="brand_color" value="<?= $v->e($brand['color'] ?? '#0E9F6E') ?>" class="h-11 w-16 rounded-lg border border-line bg-surface p-1 cursor-pointer">
-          <span class="text-sm text-ink-3">Text on it stays readable automatically.</span>
+          <?php if ($brand['color']): ?><label class="inline-flex items-center gap-2 min-h-[44px] text-sm text-ink-2"><input type="checkbox" name="reset_color" value="1" class="h-5 w-5 rounded border-line"> Use the default colour</label><?php endif; ?>
         </div>
       </div>
       <div class="flex items-start gap-3">

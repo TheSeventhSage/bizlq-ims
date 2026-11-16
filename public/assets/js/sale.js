@@ -76,7 +76,8 @@
       .then(function (d) {
         if (mine !== ticket) return;
         shown = d.items || [];
-        status.textContent = shown.length ? (search.value.trim() || cat ? '' : 'Most sold') : 'Nothing matches. Try another word.';
+        status.textContent = shown.length ? '' : 'Nothing matches. Try another word.';
+        status.hidden = shown.length > 0;
         renderList();
       })
       .catch(function () { if (mine === ticket) status.textContent = 'Could not load products. Check the connection.'; })
@@ -85,15 +86,23 @@
 
   function inCart(id) { for (var i = 0; i < cart.length; i++) if (cart[i].p.id === id) return cart[i]; return null; }
 
+  function stockBadge(p) {
+    var out = p.qty <= 0, low = !out && p.qty <= 5;
+    var cls = out ? 'bg-danger-bg text-danger-fg' : (low ? 'bg-warning-bg text-warning-fg' : 'bg-success-bg text-success-fg');
+    return '<span class="inline-flex items-center h-7 px-2.5 rounded-md text-sm font-medium ' + cls + '">' + (out ? 'Out of stock' : qtyText(p.qty) + ' in stock') + '</span>';
+  }
+
   function renderList() {
     list.innerHTML = shown.map(function (p, i) {
-      var line = inCart(p.id), out = p.qty <= 0;
-      return '<li><button type="button" data-pick="' + i + '" class="w-full flex items-center gap-4 min-h-[64px] px-1 text-left hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none">' +
-        '<span class="flex-1 min-w-0"><span class="block text-base font-medium text-ink truncate">' + esc(p.name) + '</span>' +
-        '<span class="block text-sm ' + (out ? 'text-danger-fg' : 'text-ink-3') + '">' + (out ? 'Out of stock' : qtyText(p.qty) + ' ' + esc(p.unit) + ' in stock') + '</span></span>' +
-        '<span class="text-base text-ink tabular-nums">' + K.fmt(p.price) + '</span>' +
-        '<span class="w-9 h-9 shrink-0 rounded-md flex items-center justify-center text-sm font-semibold ' + (line ? 'bg-ink text-surface' : 'border border-line text-ink-3') + '" aria-hidden="true">' + (line ? qtyText(line.qty) : '+') + '</span>' +
-        '</button></li>';
+      var line = inCart(p.id);
+      return '<tr class="hover:bg-surface-2">' +
+        '<td class="px-4 py-3"><span class="block font-medium text-ink">' + esc(p.name) + '</span>' +
+        '<span class="sm:hidden mt-1 block">' + stockBadge(p) + '</span></td>' +
+        '<td class="px-4 py-3 hidden sm:table-cell">' + stockBadge(p) + '</td>' +
+        '<td class="px-4 py-3 text-right text-ink tabular-nums whitespace-nowrap">' + K.fmt(p.price) + '</td>' +
+        '<td class="px-4 py-3 text-right"><button type="button" data-pick="' + i + '" class="inline-flex items-center justify-center h-10 min-w-[5.5rem] px-3 rounded-lg text-sm font-semibold ' +
+        (line ? 'bg-primary-soft text-primary-strong border border-primary-border' : 'border border-line text-ink hover:bg-surface-2') + '">' +
+        (line ? 'Added · ' + qtyText(line.qty) : 'Add') + '</button></td></tr>';
     }).join('');
   }
 
@@ -178,6 +187,7 @@
 
   function openCart(on) {
     $('sale-cart').classList.toggle('hidden', !on);
+    $('sale-cart').classList.toggle('flex', on);
     document.body.classList.toggle('overflow-hidden', on);
   }
 
@@ -208,18 +218,8 @@
     if (cfg.scan) scan(code).then(done); else done(false);
   });
 
-  var cats = $('sale-cats');
-  if (cats) cats.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-cat]'); if (!b) return;
-    cat = parseInt(b.getAttribute('data-cat'), 10) || 0;
-    cats.querySelectorAll('[data-cat]').forEach(function (x) {
-      var on = x === b;
-      x.setAttribute('aria-pressed', on ? 'true' : 'false');
-      x.classList.toggle('border-ink', on); x.classList.toggle('text-ink', on);
-      x.classList.toggle('border-transparent', !on); x.classList.toggle('text-ink-3', !on);
-    });
-    load();
-  });
+  var catSel = $('sale-cat');
+  if (catSel) catSel.addEventListener('change', function () { cat = parseInt(catSel.value, 10) || 0; load(); });
 
   list.addEventListener('click', function (e) {
     var b = e.target.closest('[data-pick]'); if (b) add(shown[+b.getAttribute('data-pick')]);
@@ -290,6 +290,32 @@
     if (e.target.closest('[data-cart-close]')) openCart(false);
   });
 
+  var confirmed = false, dlg = $('sale-confirm');
+  var okBtn = dlg && dlg.querySelector('[data-confirm-ok]'), backBtn = dlg && dlg.querySelector('[data-confirm-cancel]');
+  if (!okBtn || !backBtn) dlg = null;
+  function askConfirm(due) {
+    $('confirm-lines').innerHTML = cart.map(function (l) {
+      return '<li class="flex justify-between gap-3 py-2"><span class="min-w-0 truncate">' + esc(qtyText(l.qty)) + ' × ' + esc(l.p.name) + '</span><span class="tabular-nums">' + K.fmt(Math.max(K.mulQty(l.price, l.qty) - l.disc, 0)) + '</span></li>';
+    }).join('');
+    $('confirm-total').textContent = submit.textContent.replace(/^Record sale · /, '');
+    var m = form.querySelector('[name="payment_method"]:checked'), who = $('cust-link').textContent;
+    $('confirm-meta').textContent = 'Paid by ' + (m ? m.parentNode.textContent.trim() : 'Cash') + (who !== 'Add customer' ? ' · ' + who.replace('Customer: ', '') : '');
+    dlg.hidden = false;
+    document.body.style.overflow = 'hidden';
+    okBtn.focus();
+  }
+  function closeConfirm() { dlg.hidden = true; document.body.style.overflow = ''; submit.focus(); }
+  if (dlg) {
+    backBtn.addEventListener('click', closeConfirm);
+    dlg.addEventListener('mousedown', function (e) { if (e.target === dlg) closeConfirm(); });
+    dlg.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); closeConfirm(); } });
+    okBtn.addEventListener('click', function () {
+      $('hide-preview-again').value = $('confirm-skip').checked ? '1' : '';
+      confirmed = true; dlg.hidden = true; document.body.style.overflow = '';
+      form.requestSubmit(submit);
+    });
+  }
+
   form.addEventListener('submit', function (e) {
     var bad = cart.filter(function (l) { return !(l.qty > 0); })[0];
     if (!cart.length || bad) { e.preventDefault(); toast(bad ? 'Each item needs a quantity above 0.' : 'Add at least one product.', 'warning'); return; }
@@ -300,6 +326,8 @@
       html += f('product_id', l.p.id) + f('quantity', qtyText(l.qty)) + f('unit_price', K.input(l.price)) + (cfg.tax ? f('discount', K.input(l.disc)) : '') + (l.uom ? f('uom_id', l.uom) : '');
     });
     $('sale-lines-out').innerHTML = html;
+    if (cfg.confirm && dlg && !confirmed) { e.preventDefault(); askConfirm(); return; }
+    confirmed = false;
   });
 
   totals();

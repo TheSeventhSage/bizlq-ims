@@ -28,7 +28,7 @@ html {
   background:
     radial-gradient(
       46rem 26rem at 8% -8%,
-      rgba(14, 159, 110, 0.2),
+      color-mix(in srgb, var(--primary) 20%, transparent),
       transparent 62%
     ),
     radial-gradient(
@@ -38,7 +38,7 @@ html {
     ),
     radial-gradient(
       30rem 20rem at 50% 108%,
-      rgba(14, 159, 110, 0.1),
+      color-mix(in srgb, var(--primary) 10%, transparent),
       transparent 60%
     ),
     var(--canvas);
@@ -127,10 +127,10 @@ html {
   flex: none;
   border-radius: 0.9rem;
   background: linear-gradient(135deg, var(--primary), var(--primary-strong));
-  color: #fff;
+  color: var(--on-primary, #fff);
   font-weight: 800;
   font-size: 1.2rem;
-  box-shadow: 0 8px 20px -8px rgba(14, 159, 110, 0.7);
+  box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--primary) 70%, transparent);
 }
 .o-eyebrow {
   margin: 0;
@@ -209,8 +209,8 @@ html {
 .o-progress li.is-current .o-dot {
   border-color: var(--primary);
   background: var(--primary);
-  color: #fff;
-  box-shadow: 0 0 0 4px rgba(14, 159, 110, 0.18);
+  color: var(--on-primary, #fff);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 18%, transparent);
 }
 .o-progress li.is-current {
   color: var(--text);
@@ -300,14 +300,14 @@ html {
 }
 .o-btn-primary {
   background: linear-gradient(180deg, var(--primary), var(--primary-strong));
-  color: #fff;
+  color: var(--on-primary, #fff);
   box-shadow:
-    0 10px 22px -10px rgba(14, 159, 110, 0.9),
+    0 10px 22px -10px color-mix(in srgb, var(--primary) 90%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 .o-btn-primary:hover {
   box-shadow:
-    0 14px 26px -10px rgba(14, 159, 110, 1),
+    0 14px 26px -10px color-mix(in srgb, var(--primary) 100%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 .o-btn-primary:disabled {
@@ -614,7 +614,7 @@ html:not(.o-js) #o-send {
 .o-field textarea:focus {
   outline: 0;
   border-color: var(--primary);
-  box-shadow: 0 0 0 4px rgba(14, 159, 110, 0.15);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 15%, transparent);
 }
 .o-assure {
   display: flex;
@@ -1271,7 +1271,7 @@ body.o-lock {
 }
 .o-add:hover {
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary, #fff);
 }
 .o-add:active {
   transform: scale(0.97);

@@ -15,7 +15,7 @@ final class BrandHandler
     {
         $tid = $ctx->requireBusiness();
         $back = Response::redirect(Urls::to('/settings') . '#brand', 303);
-        $color = strtoupper(trim($req->str('brand_color')));
+        $color = $req->str('reset_color') === '1' ? '' : strtoupper(trim($req->str('brand_color')));
         if ($color !== '' && !Branding::validColor($color)) return $back->withFlash('error', 'Pick a colour, for example #0E9F6E.');
         $brand = Branding::for($tid);
         $powered = $req->str('brand_powered', '1') !== '0';
@@ -26,7 +26,8 @@ final class BrandHandler
         } catch (RuntimeException $e) {
             return $back->withFlash('error', $e->getMessage());
         }
-        Branding::put($tid, 'brand.color', $color === '' ? null : $color, $ctx->userId);
+        $logoOnly = !$brand['color'] && $color === '#0E9F6E';
+        if (!$logoOnly) Branding::put($tid, 'brand.color', $color === '' ? null : $color, $ctx->userId);
         if ($brand['enterprise']) Branding::put($tid, 'brand.powered_by', $powered, $ctx->userId);
         \Ims\Modules\Platform\Audit::record($ctx, 'brand.change', 'setting', null, ['color' => $brand['color']], ['color' => $color ?: null, 'powered_by' => $powered], $req->ip);
         return $back->withFlash('success', 'Branding saved.');

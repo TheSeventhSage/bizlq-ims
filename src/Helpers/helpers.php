@@ -421,6 +421,11 @@ function paginate(int $total, int $page, int $perPage = ITEMS_PER_PAGE): array
 function powered_by_bizlq(): string
 {
     $mark = 'Powered by <strong>BIZLQ</strong>';
+    return '<a href="' . e(bizlq_site_url()) . '" target="_blank" rel="noopener">' . $mark . '</a>';
+}
+
+function bizlq_site_url(): string
+{
     $url = defined('BIZLQ_SITE_URL') ? (string)BIZLQ_SITE_URL : '';
-    return $url !== '' ? '<a href="' . e($url) . '" target="_blank" rel="noopener">' . $mark . '</a>' : '<span>' . $mark . '</span>';
+    return $url !== '' ? $url : BASE_URL . '/landing.php';
 }
