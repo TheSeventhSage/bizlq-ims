@@ -155,13 +155,15 @@
     return parts.map(Number);
   }
 
+  function uncheck(box) { var i = box.querySelector('input'); if (i) i.checked = false; }
+
   function totals() {
     var lines = cart.map(function (l) {
       var gross = K.mulQty(l.price, l.qty);
       return { list: gross, discount: Math.min(Math.max(l.disc, 0), gross), rate: cfg.tax ? (l.p.rate || 0) : 0 };
     });
     var afterLine = 0, anyFree = lines.some(function (l) { return l.list - l.discount <= 0; }), freeRow = $('free-row');
-    if (freeRow) { freeRow.hidden = !anyFree; if (!anyFree) freeRow.querySelector('input').checked = false; }
+    if (freeRow) { freeRow.hidden = !anyFree; if (!anyFree) uncheck(freeRow); }
     lines.forEach(function (l) { afterLine += l.list - l.discount; });
     var od = $('order-discount') ? Math.min(Math.max(K.parse($('order-discount').value), 0), afterLine) : 0;
     var shares = split(od, lines.map(function (l) { return l.list - l.discount; }));
@@ -274,7 +276,7 @@
   if (credit) credit.addEventListener('change', function () {
     $('credit-due').hidden = !credit.checked;
     var over = $('override-row');
-    if (over) { over.hidden = !credit.checked; if (!credit.checked) over.querySelector('input').checked = false; }
+    if (over) { over.hidden = !credit.checked; if (!credit.checked) uncheck(over); }
   });
   var custSel = $('customer-id'), custName = $('customer-name');
   function custLink() {
