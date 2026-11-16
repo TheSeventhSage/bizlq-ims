@@ -113,50 +113,63 @@
 (function () {
   'use strict';
   var box = document.querySelector('[data-cat-quick]');
-  if (!box) return;
+  var modal = box && box.querySelector('[data-cat-modal]');
+  if (!modal) return;
   var select = box.querySelector('select');
-  var row = box.querySelector('[data-cat-new]');
-  var input = row.querySelector('input');
-  var btn = row.querySelector('[data-cat-add]');
-  var err = box.querySelector('[data-cat-error]');
-  var newOpt = select.querySelector('option[value="new"]');
-  var last = select.value === 'new' ? '' : select.value;
+  var opener = box.querySelector('[data-cat-open]');
+  var input = modal.querySelector('input');
+  var add = modal.querySelector('[data-cat-add]');
+  var err = modal.querySelector('[data-cat-error]');
 
-  function fail(msg) { err.textContent = msg; err.hidden = false; }
+  function show(on) {
+    modal.hidden = !on;
+    document.body.style.overflow = on ? 'hidden' : '';
+    if (on) { err.hidden = true; input.value = ''; input.focus(); } else opener.focus();
+  }
+  function fail(msg) { err.textContent = msg; err.hidden = false; input.focus(); }
 
-  select.addEventListener('change', function () {
-    if (select.value === 'new') { row.hidden = false; err.hidden = true; input.focus(); }
-    else { row.hidden = true; last = select.value; }
-  });
-
-  function add() {
-    if (btn.disabled) return;
+  function save() {
+    if (add.disabled) return;
     var name = input.value.trim();
-    if (!name) { fail('Type the new category name.'); input.focus(); return; }
-    btn.disabled = true; btn.setAttribute('aria-busy', 'true');
+    if (!name) { fail('Type a name for the category.'); return; }
+    add.disabled = true; if (window.busy) window.busy.on(add);
     var body = new FormData();
     body.append('name', name);
     body.append('csrf_token', box.getAttribute('data-csrf'));
     fetch(box.getAttribute('data-cat-quick'), { method: 'POST', body: body, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
-      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Your session may have ended. Reload the page and sign in.' }; }); })
+      .then(function (r) {
+        return r.json().catch(function () {
+          return { ok: false, error: r.status === 503 ? 'The system is being updated. Try again in a minute.' : 'Your session may have ended. Reload the page and sign in.' };
+        });
+      })
       .then(function (d) {
         if (!d.ok) { fail(d.error || 'The category could not be added. Try again.'); return; }
         var opt = document.createElement('option');
         opt.value = String(d.id); opt.textContent = d.name;
-        select.insertBefore(opt, newOpt);
-        select.value = opt.value; last = opt.value;
-        row.hidden = true; err.hidden = true; input.value = '';
+        select.appendChild(opt);
+        select.value = opt.value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        show(false);
+        if (window.bizz) window.bizz.success('Category "' + d.name + '" added.');
       })
       .catch(function () { fail('No connection. Try again.'); })
-      .then(function () { btn.disabled = false; btn.removeAttribute('aria-busy'); });
+      .then(function () { add.disabled = false; if (window.busy) window.busy.off(add); });
   }
 
-  btn.addEventListener('click', add);
+  opener.addEventListener('click', function () { show(true); });
+  modal.querySelector('[data-cat-cancel]').addEventListener('click', function () { show(false); });
+  modal.addEventListener('mousedown', function (e) { if (e.target === modal) show(false); });
+  add.addEventListener('click', save);
   input.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') { e.preventDefault(); add(); }
-    if (e.key === 'Escape') { row.hidden = true; select.value = last; }
+    if (e.key === 'Enter') { e.preventDefault(); save(); }
   });
-  select.form.addEventListener('submit', function (e) {
-    if (select.value === 'new') { e.preventDefault(); fail('Add the new category first, or choose one.'); input.focus(); }
-  });
+  modal.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); show(false); } });
+})();
+
+(function () {
+  'use strict';
+  var nodes = document.querySelectorAll('[data-clear-storage]');
+  for (var i = 0; i < nodes.length; i++) {
+    try { sessionStorage.removeItem(nodes[i].getAttribute('data-clear-storage')); } catch (e) {}
+  }
 })();

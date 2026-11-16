@@ -5,7 +5,7 @@
  * shared hosting gives no cache guarantee.
  */
 // Loaded in file order, before core_aliases.php: the interfaces below need the core autoloader first.
-require_once __DIR__ . '/../../vendor/bizlq/core/autoload.php';
+require_once __DIR__ . '/../../../core/autoload.php';
 
 /** Nonces seen in the last ten minutes; a unique key on (client, nonce) makes "seen before" atomic. */
 final class DbNonceStore implements \Bizlq\Core\NonceStore

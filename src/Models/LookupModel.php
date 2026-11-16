@@ -64,7 +64,7 @@ class LookupModel
 
             $ok = $res['status'] === 200 && is_array($res['json']);
             if ($ok) {
-                Schema::setDirectory(dirname(__DIR__, 2) . '/vendor/bizlq/core/contracts/v1');
+                Schema::setDirectory(dirname(__DIR__, 3) . '/core/contracts/v1');
                 $ok = Schema::validate('crm.lookup.response', $res['json']) === [] && ($res['json']['ok'] ?? false) === true;
             }
             if (!$ok) {

@@ -123,45 +123,39 @@ async function inventoryAdjust() {
 
 async function categoryQuick() {
   const box = new El('div', { 'data-cat-quick': '/ims/public/categories', 'data-csrf': 'tok123' });
-  const select = new El('select'); const row = new El('div', { hidden: true }); const input = new El('input');
-  const btn = new El('button'); const err = new El('p', { hidden: true }); const form = new El('form');
-  const newOpt = new El('option', { value: 'new' });
-  select.value = ''; select.form = form; select.options = [new El('option', { value: '' }), new El('option', { value: '3' }), newOpt];
-  select.querySelector = (s) => (s === 'option[value="new"]' ? newOpt : null);
-  select.insertBefore = (o, ref) => { const i = select.options.indexOf(ref); select.options.splice(i < 0 ? select.options.length : i, 0, o); };
-  row.querySelector = (s) => (s === 'input' ? input : s === '[data-cat-add]' ? btn : null);
-  box.querySelector = (s) => ({ select, '[data-cat-new]': row, '[data-cat-error]': err }[s] || null);
-  const fetch = fakeFetch();
-  const document = { querySelector: (s) => (s === '[data-cat-quick]' ? box : null), addEventListener() {}, createElement: (t) => new El(t), getElementById: () => null };
-  const window = {};
-  vm.runInNewContext(js('ui.js'), { document, window, fetch, FormData, WeakSet, setTimeout });
+  const select = new El('select'); const modal = new El('div', { hidden: true }); const input = new El('input');
+  const add = new El('button'); const cancel = new El('button'); const opener = new El('button'); const err = new El('p', { hidden: true });
+  select.value = '3'; select.options = []; select.appendChild = (o) => select.options.push(o); select.dispatchEvent = () => true;
+  modal.querySelector = (s) => ({ input, '[data-cat-add]': add, '[data-cat-error]': err, '[data-cat-cancel]': cancel }[s] || null);
+  box.querySelector = (s) => ({ select, '[data-cat-modal]': modal, '[data-cat-open]': opener }[s] || null);
+  const fetch = fakeFetch(), toasts = [];
+  const document = { querySelector: (s) => (s === '[data-cat-quick]' ? box : null), querySelectorAll: () => [], addEventListener() {}, createElement: (t) => new El(t), getElementById: () => null, body: { style: {} } };
+  const window = { bizz: { success: (m) => toasts.push(m) } };
+  class Event { constructor(t) { this.type = t; } }
+  vm.runInNewContext(js('ui.js'), { document, window, fetch, FormData, WeakSet, setTimeout, Event, sessionStorage: { removeItem() {} } });
 
-  select.value = '3'; select.fire('change');
-  select.value = 'new'; select.fire('change');
-  check('JS category: choosing "+ Add" shows the name box', row.hidden === false && input.focused > 0);
-  btn.fire('click');
+  opener.fire('click');
+  check('JS category: "New" opens the modal with the name focused', modal.hidden === false && input.focused > 0);
+  add.fire('click');
   check('JS category: an empty name is refused without a request', fetch.calls.length === 0 && !err.hidden && err.textContent.includes('name'));
-  check('JS category: submitting while "+ Add" is chosen is stopped', form.fire('submit').defaultPrevented);
-  input.value = '  Snacks  '; btn.fire('click');
+  input.value = '  Snacks  '; add.fire('click');
   const c0 = fetch.calls[0];
   check('JS category: posts name and token as JSON request', c0 && c0.url === '/ims/public/categories' && c0.opts.method === 'POST' && c0.opts.headers.Accept === 'application/json'
-    && c0.opts.body.get('name') === 'Snacks' && c0.opts.body.get('csrf_token') === 'tok123' && btn.disabled);
+    && c0.opts.body.get('name') === 'Snacks' && c0.opts.body.get('csrf_token') === 'tok123' && add.disabled);
   fetch.json(0, 422, { ok: false, error: 'Another category already uses that name.' }); await tick(); await tick();
-  check('JS category: a server refusal is shown and the box stays', !err.hidden && err.textContent === 'Another category already uses that name.' && select.value === 'new' && !btn.disabled);
-  input.value = 'Snacks 2'; btn.fire('click');
-  fetch.json(1, 403); await tick(); await tick();
-  check('JS category: a non-JSON refusal shows a plain message', !err.hidden && err.textContent.length > 10 && !/undefined|\{/.test(err.textContent), err.textContent);
-  btn.fire('click'); fetch.calls[2].reject(new Error('offline')); await tick(); await tick(); await tick();
-  check('JS category: no connection is said plainly and the button comes back', err.textContent.includes('No connection') && !btn.disabled);
-  btn.fire('click');
+  check('JS category: a server refusal is shown and the modal stays', !err.hidden && err.textContent === 'Another category already uses that name.' && !modal.hidden && !add.disabled);
+  input.value = 'Snacks 2'; add.fire('click');
+  fetch.json(1, 503); await tick(); await tick();
+  check('JS category: a non-JSON refusal shows a plain message', !err.hidden && /updated/.test(err.textContent), err.textContent);
+  add.fire('click'); fetch.calls[2].reject(new Error('offline')); await tick(); await tick(); await tick();
+  check('JS category: no connection is said plainly and the button comes back', err.textContent.includes('No connection') && !add.disabled);
+  add.fire('click');
   fetch.json(3, 200, { ok: true, id: 41, name: '<img src=x>' }); await tick(); await tick();
-  const added = select.options[select.options.length - 2];
-  check('JS category: the new category is added above "+ Add" and chosen', added.value === '41' && added.textContent === '<img src=x>' && select.value === '41' && row.hidden && err.hidden && input.value === '');
-  check('JS category: submitting with the new category is allowed', !form.fire('submit').defaultPrevented);
-  select.value = 'new'; select.fire('change'); input.fire('keydown', { key: 'Escape' });
-  check('JS category: Escape goes back to the last real choice', select.value === '41' && row.hidden);
-  select.value = 'new'; select.fire('change');
-  input.value = 'Drinks'; const before = fetch.calls.length;
+  const added = select.options[select.options.length - 1];
+  check('JS category: the new category is added, chosen, the modal closes', added && added.value === '41' && added.textContent === '<img src=x>' && select.value === '41' && modal.hidden && toasts.length === 1);
+  opener.fire('click'); modal.fire('keydown', { key: 'Escape' });
+  check('JS category: Escape closes the modal and keeps the choice', modal.hidden && select.value === '41');
+  opener.fire('click'); input.value = 'Drinks'; const before = fetch.calls.length;
   input.fire('keydown', { key: 'Enter' }); input.fire('keydown', { key: 'Enter' });
   check('JS category: pressing Enter twice sends one request', fetch.calls.length - before === 1, (fetch.calls.length - before) + ' requests');
 }

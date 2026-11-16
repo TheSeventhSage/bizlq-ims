@@ -30,6 +30,12 @@ if (Crm::enabled()) {
     }
 }
 
+// Automatic days: close yesterday and open today.
+foreach (Database::fetchAll("SELECT id FROM tenants WHERE operating_mode = 'auto'") as $t) {
+    try { Ims\Modules\Day\Day::rollover((int)$t['id'], date('Y-m-d')); }
+    catch (Throwable $e) { Logger::error('Day rollover failed for business ' . $t['id'] . ': ' . $e->getMessage()); }
+}
+
 // Order page housekeeping: forget orders handled more than a year ago (the sale is the record).
 try { $o = OrderModel::purge(); if ($o) fwrite(STDOUT, "Orders: purged {$o} old handled order(s).
 "); }

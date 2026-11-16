@@ -11,7 +11,7 @@
  * Every request that passes the signature check appends "tenant_id phone" to the file named by STUB_LOG, so the test can
  * count how many times the CRM was actually called.
  */
-require __DIR__ . '/../../vendor/bizlq/core/autoload.php';
+require __DIR__ . '/../../../core/autoload.php';
 
 use Bizlq\Core\Integration;
 use Bizlq\Core\NonceStore;

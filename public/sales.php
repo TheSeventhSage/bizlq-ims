@@ -41,7 +41,7 @@ if (in_array($_GET['ajax'] ?? '', ['search', 'items'], true)) {
     $opt = ['money' => $canMoney, 'tax' => Tier::feature('tax'), 'uom' => Tier::feature('uom')];
     try {
         $found = $_GET['ajax'] === 'items'
-            ? Ims\Modules\Sales\SaleCatalog::byIds(Tenant::id(), explode(',', (string)($_GET['ids'] ?? '')), $sLoc, $opt)
+            ? Ims\Modules\Sales\SaleCatalog::byIds(Tenant::id(), (is_string($_GET['ids'] ?? null) ? explode(',', $_GET['ids']) : []), $sLoc, $opt)
             : Ims\Modules\Sales\SaleCatalog::search(Tenant::id(), is_string($_GET['q'] ?? null) ? $_GET['q'] : '', (int)($_GET['cat'] ?? 0), $sLoc, $opt);
     } catch (RuntimeException $e) {
         jsonResponse(['items' => [], 'error' => $e->getMessage()], 422);
@@ -114,6 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 Flash::error($result['error']);
             }
         }
+        redirect('sales.php?action=new');
     }
 
     if ($postAction === 'void') {
@@ -329,7 +330,9 @@ if ($action === 'receipt' && isset($_GET['id'])) {
         'items' => array_map(fn($l) => ['name' => $l['product_name'], 'qty' => fmt_qty((float)$l['quantity']), 'price' => money($l['unit_price']), 'amount' => money($l['line_revenue'])], $items),
         'totals' => $totals,
     ]);
-    doc_page('Sale #' . $sale['id'] . ' - ' . $business, $body, BASE_URL . '/sales.php?action=view&id=' . (int)$sale['id']);
+    $flash = Flash::get();
+    $clear = ($flash['type'] ?? '') === 'success' ? '<span hidden data-clear-storage="ims-sale-' . (int)Tenant::id() . '-' . (int)($_SESSION['user_id'] ?? 0) . '"></span>' : '';
+    doc_page('Sale #' . $sale['id'] . ' - ' . $business, $body, BASE_URL . '/sales.php?action=view&id=' . (int)$sale['id'], $clear, $flash);
     exit;
 }
 

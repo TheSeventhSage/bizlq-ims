@@ -92,7 +92,7 @@ echo "\n=== O2: inline category (JSON) ===\n";
 $jo = login($port, $u['Owner']); $jc = login($port, $u['Cashier']); $ja = login($port, $u['Accountant']); $jo2 = login($port, $u2['Owner']);
 $form = http($port, 'GET', '/products/new', $jo);
 $tok = token($form['body']);
-check('the product form offers "+ Add a new category"', $form['status'] === 200 && str_contains($form['body'], '<option value="new">+ Add a new category</option>'));
+check('the product form offers a New category modal', $form['status'] === 200 && str_contains($form['body'], 'data-cat-open') && str_contains($form['body'], 'data-cat-modal'));
 check('the quick-add box carries the categories address and the form token', (bool)preg_match('#data-cat-quick="[^"]*/categories" data-csrf="' . preg_quote($tok, '#') . '"#', $form['body']));
 $cl = http($port, 'GET', "/closing_stock.php?gate=1&date={$D}", login($port, $uA['Owner']))['body'];
 check('the close screen for the old open day shows live stock', preg_match('/data-pid="' . $M . '" data-expected="([\d.]+)"/', $cl, $mm) === 1 && (float)$mm[1] === 8.5, $mm[1] ?? 'no row');

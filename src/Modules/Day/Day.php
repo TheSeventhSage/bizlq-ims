@@ -59,7 +59,7 @@ final class Day
                                 COALESCE((SELECT sm.balance_after FROM stock_movements sm WHERE sm.product_id = p.id AND sm.tenant_id = p.tenant_id
                                            AND sm.created_at < DATE_ADD(?, INTERVAL 1 DAY) ORDER BY sm.id DESC LIMIT 1), 0), NULL, 'Closed automatically'
                            FROM products p WHERE p.tenant_id = ? AND p.is_deleted = 0
-                         ON DUPLICATE KEY UPDATE expected_quantity = VALUES(expected_quantity)", [$date, $date, $tid]);
+                         ON DUPLICATE KEY UPDATE product_id = product_id", [$date, $date, $tid]);
         Database::query("UPDATE business_days SET status = 'closed', closed_at = CONCAT(`date`, ' 23:59:59') WHERE id = ?", [$dayId]);
     }
 
@@ -82,7 +82,10 @@ final class Day
         if (!Database::inTransaction()) throw new \LogicException('Post inside a transaction.');
         if (self::continuous($tid)) return $today;
         if (self::automatic($tid)) {
-            if (Database::fetchValue('SELECT status FROM business_days WHERE tenant_id = ? AND `date` = ?', [$tid, $today]) !== 'open') self::ensureOpen($tid, $today);
+            $status = Database::fetchValue('SELECT status FROM business_days WHERE tenant_id = ? AND `date` = ?', [$tid, $today]);
+            $later = $status === 'closed' ? self::openRow($tid) : null;
+            if ($later && $later['date'] > $today) $today = (string)$later['date'];
+            elseif ($status !== 'open') self::ensureOpen($tid, $today);
             Database::fetchValue('SELECT id FROM business_days WHERE tenant_id = ? AND `date` = ? LOCK IN SHARE MODE', [$tid, $today]);
             return $today;
         }

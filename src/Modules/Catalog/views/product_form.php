@@ -17,14 +17,24 @@ $action = $p ? $url . '/' . (int)$p['id'] : $url;
     <div class="grid gap-4 sm:grid-cols-2">
       <div class="sm:col-span-2"><?= ui_field('<input id="f_name" name="name" maxlength="200" required value="' . $val('name') . '" class="' . $in . '">' . $err('name'), ['label' => 'Name', 'for' => 'f_name', 'required' => true]) ?></div>
       <?php $copts = '<option value="">Choose a category</option>'; $cur = (int)($old['category_id'] ?? $p['category_id'] ?? 0); foreach ($categories as $c) $copts .= '<option value="' . (int)$c['id'] . '"' . ($cur === (int)$c['id'] ? ' selected' : '') . '>' . $v->e($c['name']) . '</option>'; ?>
-      <?php if ($canCategory ?? false) $copts .= '<option value="new">+ Add a new category</option>'; ?>
       <div data-cat-quick="<?= $v->e($categoryUrl ?? '') ?>" data-csrf="<?= $v->e($csrf) ?>">
-        <?= ui_field('<select id="f_cat" name="category_id" required class="' . $in . '">' . $copts . '</select>' . $err('category_id'), ['label' => 'Category', 'for' => 'f_cat', 'required' => true]) ?>
-        <div data-cat-new hidden class="mt-2 flex gap-2">
-          <input type="text" maxlength="100" placeholder="New category name" aria-label="New category name" class="<?= $in ?>">
-          <?= ui_btn('Add', ['type' => 'button', 'attrs' => 'data-cat-add']) ?>
+        <?= ui_field('<div class="flex gap-2"><select id="f_cat" name="category_id" required class="' . $in . '">' . $copts . '</select>'
+            . (($canCategory ?? false) ? '<button type="button" data-cat-open class="shrink-0 h-[42px] px-3 rounded-lg border border-line bg-surface text-sm font-semibold text-ink hover:bg-surface-2">New</button>' : '')
+            . '</div>' . $err('category_id'), ['label' => 'Category', 'for' => 'f_cat', 'required' => true]) ?>
+        <?php if ($canCategory ?? false): ?>
+        <div data-cat-modal hidden class="ims-dlg-back">
+          <div class="ims-dlg" role="dialog" aria-modal="true" aria-labelledby="cat-modal-t">
+            <h2 class="ims-dlg-title" id="cat-modal-t">New category</h2>
+            <label for="cat-modal-name" class="block mt-4 text-sm font-medium text-ink-2 mb-1">Name</label>
+            <input id="cat-modal-name" type="text" maxlength="100" autocomplete="off" class="<?= $in ?>">
+            <p data-cat-error class="mt-2 text-sm text-danger" role="alert" hidden></p>
+            <div class="ims-dlg-actions">
+              <button type="button" data-cat-cancel class="ims-dlg-btn">Cancel</button>
+              <button type="button" data-cat-add class="ims-dlg-btn is-primary">Add category</button>
+            </div>
+          </div>
         </div>
-        <p data-cat-error class="mt-1 text-xs text-danger" role="alert" hidden></p>
+        <?php endif; ?>
       </div>
       <div><?= ui_field('<input id="f_unit" name="unit" maxlength="50" required value="' . $val('unit', 'pieces') . '" class="' . $in . '">' . $err('unit'), ['label' => 'Unit', 'for' => 'f_unit', 'hint' => 'For example pieces, kg, carton.']) ?></div>
       <div><?= ui_field('<input id="f_price" name="selling_price" inputmode="decimal" required value="' . $naira('selling_price') . '" class="' . $in . '"' . ($canPrice ? '' : ' readonly') . '>' . $err('selling_price'), ['label' => 'Selling price (₦)', 'for' => 'f_price', 'required' => true, 'hint' => $canPrice ? '' : 'You may not change prices.']) ?></div>

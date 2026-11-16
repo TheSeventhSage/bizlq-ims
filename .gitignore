@@ -19,3 +19,6 @@
 Thumbs.db
 .claude
 bash.exe.stackdump
+
+# Link to ../core/ui, not a copy
+public/assets/core

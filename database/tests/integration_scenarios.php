@@ -152,7 +152,7 @@ check('a sale to a customer with no valid phone is a normal sale with no pointer
 useTenant($T);
 
 echo "\n=== D: rendering (current state, schema, isolation) ===\n";
-Schema::setDirectory(dirname(__DIR__, 2) . '/vendor/bizlq/core/contracts/v1');
+Schema::setDirectory(dirname(__DIR__, 3) . '/core/contracts/v1');
 $ev = FeedModel::saleEvent($s1, $T, 7001, date('Y-m-d H:i:s'));
 check('a sale renders as sale.upserted that satisfies the contract', Schema::validate('sale.upserted', $ev) === [], implode('; ', Schema::validate('sale.upserted', $ev)));
 check('it is the CURRENT state: the voided sale reads as cancelled with voided_at', $ev['data']['status'] === 'cancelled' && $ev['data']['voided_at'] !== null);

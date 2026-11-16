@@ -5,7 +5,7 @@ require __DIR__ . '/_test_env.php';
 require __DIR__ . '/../../config/config.php';
 
 const GATES = ['guard', 'golden', 'architecture', 'settings', 'bus', 'pricing', 'tax', 'locmod', 'catalog', 'wavea', 'costing', 'finance', 'day', 'returnsmod', 'salesmod', 'wavef', 'robust', 'crmside', 'wavec', 'reports', 'integrity', 'tier_upgrade', 'rbac', 'billing', 'purchasing', 'location', 'customer', 'returns_tax', 'uom_batch', 'cashup',
-               'platform', 'reliability', 'money', 'csp', 'twofactor', 'core', 'kernel', 'integration', 'integration_off', 'sso', 'lookup', 'order', 'movements', 'owner1'];
+               'platform', 'reliability', 'money', 'csp', 'twofactor', 'core', 'kernel', 'integration', 'integration_off', 'sso', 'lookup', 'order', 'movements', 'owner1', 'owner2'];
 const GATES_ON = ['integrity', 'tier_upgrade', 'rbac', 'billing', 'purchasing', 'location', 'customer', 'returns_tax', 'uom_batch', 'cashup',
                   'platform', 'reliability', 'money', 'twofactor'];
 $opts = getopt('', ['only:', 'plan', 'no-reset'], $rest);

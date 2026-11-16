@@ -136,7 +136,7 @@ Database::query("INSERT INTO rate_limits (bucket, attempts, window_start) VALUES
 check('the 121st lookup in a minute by one user is 429', get($port, $q('0803 123 0001'), $jarBB)['status'] === 429);
 
 echo "\n=== C: CRM enrichment ===\n";
-Schema::setDirectory(dirname(__DIR__, 2) . '/vendor/bizlq/core/contracts/v1');
+Schema::setDirectory(dirname(__DIR__, 3) . '/core/contracts/v1');
 $r = get($port, $q('0803 123 1111', true), $jar);
 check('found in the CRM: the corrected name, tags and profile link come back', $r['status'] === 200 && ($r['json']['crm']['checked'] ?? false) === true && $r['json']['crm']['found'] === true
     && $r['json']['crm']['name'] === 'Chika Eze-Okafor' && $r['json']['crm']['tags'] === ['Wholesale', 'VIP'] && str_contains($r['json']['crm']['profile_url'], 'customer.php?id=123'), json_encode($r['json']['crm'] ?? null));

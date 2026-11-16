@@ -17,7 +17,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'save_settings') {
         Permission::require('settings.manage');
-        $mode = ($_POST['operating_mode'] ?? 'daily') === 'continuous' && Tier::isEnterprise() ? 'continuous' : 'daily';
+        $mode = (string)($_POST['operating_mode'] ?? 'auto');
+        if (!in_array($mode, ['auto', 'daily', 'continuous'], true) || ($mode === 'continuous' && !Tier::isEnterprise())) $mode = 'auto';
         $threshold = max(0, Sanitize::money($_POST['cash_variance_threshold'] ?? 0));
         $lock = Sanitize::date($_POST['period_lock_date'] ?? '') ?: null;
         $prev = Database::fetchOne('SELECT operating_mode, cash_variance_threshold, period_lock_date FROM tenants WHERE id = ?', [Tenant::id()]);
@@ -63,7 +64,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $tenant   = Database::fetchOne('SELECT operating_mode, period_lock_date, cash_variance_threshold FROM tenants WHERE id = ?', [Tenant::id()]);
-$continuous = ($tenant['operating_mode'] ?? 'daily') === 'continuous';
+$opMode = (string)($tenant['operating_mode'] ?? 'auto');
+$continuous = $opMode === 'continuous';
 $threshold  = (int)($tenant['cash_variance_threshold'] ?? 0);
 $breakdown  = CashUpModel::expectedCash($date);
 $existing   = Database::fetchOne(
@@ -112,10 +114,14 @@ ob_start(); ?>
     <h3 class="text-sm font-semibold text-slate-700 mb-3">Operating model</h3>
     <form method="POST" class="space-y-4">
       <?= CSRF::field() ?><input type="hidden" name="action" value="save_settings">
-      <div class="grid sm:grid-cols-2 gap-3">
-        <label class="flex items-start gap-2 p-3 border rounded-lg cursor-pointer <?= !$continuous ? 'border-indigo-500 bg-indigo-50' : 'border-slate-300' ?>">
-          <input type="radio" name="operating_mode" value="daily" <?= !$continuous ? 'checked' : '' ?> class="mt-1 text-indigo-600">
-          <span><span class="font-semibold text-sm">Daily</span><span class="block text-xs text-slate-500">Open a business day, trade, count, close. Sales require an open day.</span></span>
+      <div class="grid sm:grid-cols-3 gap-3">
+        <label class="flex items-start gap-2 p-3 border rounded-lg cursor-pointer <?= $opMode === 'auto' ? 'border-indigo-500 bg-indigo-50' : 'border-slate-300' ?>">
+          <input type="radio" name="operating_mode" value="auto" <?= $opMode === 'auto' ? 'checked' : '' ?> class="mt-1 text-indigo-600">
+          <span><span class="font-semibold text-sm">Automatic</span><span class="block text-xs text-slate-500">Days close at midnight and open by themselves.</span></span>
+        </label>
+        <label class="flex items-start gap-2 p-3 border rounded-lg cursor-pointer <?= $opMode === 'daily' ? 'border-indigo-500 bg-indigo-50' : 'border-slate-300' ?>">
+          <input type="radio" name="operating_mode" value="daily" <?= $opMode === 'daily' ? 'checked' : '' ?> class="mt-1 text-indigo-600">
+          <span><span class="font-semibold text-sm">Manual</span><span class="block text-xs text-slate-500">Open a business day, trade, count, close. Sales require an open day.</span></span>
         </label>
         <label class="flex items-start gap-2 p-3 border rounded-lg cursor-pointer <?= $continuous ? 'border-indigo-500 bg-indigo-50' : 'border-slate-300' ?>">
           <input type="radio" name="operating_mode" value="continuous" <?= $continuous ? 'checked' : '' ?> class="mt-1 text-indigo-600">

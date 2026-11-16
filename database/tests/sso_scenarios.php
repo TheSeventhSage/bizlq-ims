@@ -144,7 +144,7 @@ check('a business whose plan has expired still gets a code (the CRM shows the no
 $codeExp = codeFrom($r['location']);
 
 echo "\n=== B: the code and the identity ===\n";
-Schema::setDirectory(dirname(__DIR__, 2) . '/vendor/bizlq/core/contracts/v1');
+Schema::setDirectory(dirname(__DIR__, 3) . '/core/contracts/v1');
 check('only the hash of the code is stored', (int)Database::fetchValue('SELECT COUNT(*) FROM sso_codes WHERE code_hash = ?', [hash('sha256', $code1)]) === 1
     && (int)Database::fetchValue('SELECT COUNT(*) FROM sso_codes WHERE code_hash = ?', [$code1]) === 0);
 $r = $api->post("{$base}/api/internal/v1/sso_exchange.php", ['code' => $code1]);

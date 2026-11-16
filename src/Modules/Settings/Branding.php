@@ -34,8 +34,8 @@ final class Branding
         if (!$color || !self::validColor($color)) return '';
         $rgb = self::rgb($color);
         $strong = $rgb;
-        for ($i = 0; $i < 20 && self::contrast($strong, [255, 255, 255]) < 4.5; $i++) $strong = self::mix($strong, [0, 0, 0], 0.12);
-        $on = self::contrast($rgb, [255, 255, 255]) >= 3 ? '#FFFFFF' : '#111111';
+        for ($i = 0; $i < 60 && self::contrast($strong, [255, 255, 255]) < 4.5; $i++) $strong = self::rgb(self::hex(self::mix($strong, [0, 0, 0], 0.08)));
+        $on = self::contrast($rgb, [255, 255, 255]) >= 4.5 || self::contrast($rgb, [255, 255, 255]) >= self::contrast($rgb, [17, 17, 17]) ? '#FFFFFF' : '#111111';
         return ':root{--primary:' . $color . ';--primary-strong:' . self::hex($strong) . ';--primary-soft:' . self::hex(self::mix($rgb, [255, 255, 255], 0.9))
             . ';--primary-border:' . self::hex(self::mix($rgb, [255, 255, 255], 0.72)) . ';--on-primary:' . $on . ';--ring:' . $color . '}';
     }
@@ -46,6 +46,8 @@ final class Branding
         if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) throw new RuntimeException('Choose an image to upload.');
         if ($file['size'] > MAX_UPLOAD_SIZE) throw new RuntimeException('The logo must be 2 MB or smaller.');
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+        $dim = @getimagesize($file['tmp_name']);
+        if (!$dim || $dim[0] < 16 || $dim[1] < 16 || $dim[0] > 6000 || $dim[1] > 6000) throw new RuntimeException('The logo must be a PNG, JPG or WebP between 16 and 6000 pixels wide and high.');
         $src = match ($mime) {
             'image/png' => @imagecreatefrompng($file['tmp_name']),
             'image/jpeg' => @imagecreatefromjpeg($file['tmp_name']),

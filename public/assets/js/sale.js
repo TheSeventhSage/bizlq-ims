@@ -1,18 +1,20 @@
-// New sale screen: search, cart, live totals, submit.
+// Sale screen: search products, build the cart, record.
 (function () {
   'use strict';
   var form = document.getElementById('sale-form');
   if (!form) return;
   var cfg = JSON.parse(form.getAttribute('data-sale') || '{}');
   var $ = function (id) { return document.getElementById(id); };
-  var search = $('sale-search'), grid = $('sale-grid'), status = $('sale-status');
+  var search = $('sale-search'), list = $('sale-list'), status = $('sale-status');
   var linesEl = $('cart-lines'), totalsEl = $('cart-totals'), submit = $('sale-submit');
-  var cart = [], shown = [], cat = 0, ticket = 0, timer = null;
+  var cart = [], shown = [], cat = 0, ticket = 0, timer = null, open = -1;
 
-  // Integer kobo, rounded once, half away from zero, as on the server.
+  // Integer kobo, rounded once, half away from zero.
   var K = {
     parse: function (v) {
-      var s = String(v == null ? '' : v).replace(/[^0-9.\-]/g, '');
+      var t = String(v == null ? '' : v).trim();
+      if (/e/i.test(t) && isFinite(Number(t))) t = Number(t).toFixed(3);
+      var s = t.replace(/[^0-9.\-]/g, '');
       if (!s || s === '-' || s === '.') return 0;
       var neg = s[0] === '-', parts = s.replace('-', '').split('.'), w = parts[0], f = ((parts[1] || '') + '000').slice(0, 3);
       var k = parseInt(w || '0', 10) * 100 + parseInt(f.slice(0, 2), 10) + (parseInt(f[2], 10) >= 5 ? 1 : 0);
@@ -36,6 +38,7 @@
   function qtyText(q) { return String(Math.round(q * 10000) / 10000); }
   function loc() { var l = $('sale-location'); return l ? l.value : ''; }
   function toast(m, t) { if (window.bizz) window.bizz(m, t || 'info'); }
+  function itemsUrl(ids) { return cfg.search.replace('ajax=search', 'ajax=items') + '&ids=' + ids.join(',') + '&loc=' + encodeURIComponent(loc()); }
 
   function get(url) {
     return fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } }).then(function (r) {
@@ -44,32 +47,53 @@
     });
   }
 
+  function save() {
+    try {
+      sessionStorage.setItem(cfg.key, JSON.stringify(cart.map(function (l) { return { id: l.p.id, qty: l.qty, price: l.price, disc: l.disc, uom: l.uom }; })));
+    } catch (e) {}
+  }
+
+  function restore() {
+    var saved;
+    try { saved = JSON.parse(sessionStorage.getItem(cfg.key) || '[]'); } catch (e) { saved = []; }
+    if (!saved.length) return;
+    get(itemsUrl(saved.map(function (s) { return s.id; }))).then(function (r) {
+      var byId = {};
+      (r.items || []).forEach(function (p) { byId[p.id] = p; });
+      saved.forEach(function (s) {
+        var p = byId[s.id]; if (!p) return;
+        var u = (p.uoms || []).filter(function (x) { return String(x.id) === String(s.uom); })[0];
+        cart.push({ p: p, qty: s.qty, price: s.price, disc: s.disc || 0, uom: u ? String(u.id) : '', factor: u ? u.factor : 1 });
+      });
+      renderCart(); renderList();
+    }).catch(function () {});
+  }
+
   function load() {
     var mine = ++ticket;
-    status.textContent = 'Loading…';
-    grid.setAttribute('aria-busy', 'true');
+    list.setAttribute('aria-busy', 'true');
     get(cfg.search + '&q=' + encodeURIComponent(search.value.trim()) + '&cat=' + cat + '&loc=' + encodeURIComponent(loc()))
       .then(function (d) {
         if (mine !== ticket) return;
         shown = d.items || [];
-        status.textContent = shown.length ? (search.value.trim() || cat ? '' : 'Popular products') : 'No products match. Try another word.';
-        renderGrid();
+        status.textContent = shown.length ? (search.value.trim() || cat ? '' : 'Most sold') : 'Nothing matches. Try another word.';
+        renderList();
       })
       .catch(function () { if (mine === ticket) status.textContent = 'Could not load products. Check the connection.'; })
-      .then(function () { if (mine === ticket) grid.removeAttribute('aria-busy'); });
+      .then(function () { if (mine === ticket) list.removeAttribute('aria-busy'); });
   }
 
   function inCart(id) { for (var i = 0; i < cart.length; i++) if (cart[i].p.id === id) return cart[i]; return null; }
 
-  function renderGrid() {
-    grid.innerHTML = shown.map(function (p, i) {
+  function renderList() {
+    list.innerHTML = shown.map(function (p, i) {
       var line = inCart(p.id), out = p.qty <= 0;
-      return '<button type="button" data-pick="' + i + '" class="relative text-left min-h-[96px] p-3 rounded-2xl border bg-surface hover:border-primary focus-visible:ring-2 focus-visible:ring-primary transition-colors ' + (line ? 'border-primary' : 'border-line') + '">' +
-        '<span class="block font-semibold text-ink leading-snug line-clamp-2">' + esc(p.name) + '</span>' +
-        '<span class="block mt-1 text-base font-bold text-ink">' + K.fmt(p.price) + '</span>' +
-        '<span class="block text-sm ' + (out ? 'text-danger-fg' : 'text-ink-3') + '">' + (out ? 'Out of stock' : qtyText(p.qty) + ' ' + esc(p.unit) + ' left') + '</span>' +
-        (line ? '<span class="absolute top-2 right-2 min-w-[1.75rem] h-7 px-2 rounded-full bg-primary text-primary-fg text-sm font-bold flex items-center justify-center">' + qtyText(line.qty) + '</span>' : '') +
-        '</button>';
+      return '<li><button type="button" data-pick="' + i + '" class="w-full flex items-center gap-4 min-h-[64px] px-1 text-left hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none">' +
+        '<span class="flex-1 min-w-0"><span class="block text-base font-medium text-ink truncate">' + esc(p.name) + '</span>' +
+        '<span class="block text-sm ' + (out ? 'text-danger-fg' : 'text-ink-3') + '">' + (out ? 'Out of stock' : qtyText(p.qty) + ' ' + esc(p.unit) + ' in stock') + '</span></span>' +
+        '<span class="text-base text-ink tabular-nums">' + K.fmt(p.price) + '</span>' +
+        '<span class="w-9 h-9 shrink-0 rounded-md flex items-center justify-center text-sm font-semibold ' + (line ? 'bg-ink text-surface' : 'border border-line text-ink-3') + '" aria-hidden="true">' + (line ? qtyText(line.qty) : '+') + '</span>' +
+        '</button></li>';
     }).join('');
   }
 
@@ -78,31 +102,36 @@
     if (line) line.qty = Math.round((line.qty + 1) * 10000) / 10000;
     else cart.push(line = { p: p, qty: 1, price: p.price, disc: 0, uom: '', factor: 1 });
     if (line.qty * line.factor > p.qty) toast('Only ' + qtyText(p.qty) + ' ' + p.unit + ' of ' + p.name + ' in stock.', 'warning');
-    renderCart(); renderGrid();
+    renderCart(); renderList();
+  }
+
+  function lineHtml(l, i) {
+    var edit = i === open, uoms = cfg.uom && l.p.uoms && l.p.uoms.length, inp = 'w-full h-11 px-3 rounded-lg border border-line bg-surface text-base';
+    var head = '<button type="button" data-open="' + i + '" aria-expanded="' + edit + '" class="w-full flex items-start gap-3 py-3 text-left">' +
+      '<span class="flex-1 min-w-0"><span class="block text-base text-ink truncate">' + esc(l.p.name) + '</span>' +
+      '<span class="block text-sm text-ink-3 tabular-nums">' + qtyText(l.qty) + ' × ' + K.fmt(l.price) + '</span></span>' +
+      '<span class="text-base text-ink tabular-nums" data-total="' + i + '"></span></button>';
+    if (!edit) return '<li>' + head + '</li>';
+    return '<li>' + head + '<div class="pb-4 space-y-3">' +
+      '<div class="flex items-center gap-3"><div class="inline-flex items-center rounded-lg border border-line">' +
+      '<button type="button" data-step="-1" data-i="' + i + '" class="w-12 h-11 text-lg text-ink-2 hover:bg-surface-2" aria-label="One less">−</button>' +
+      '<input type="number" inputmode="decimal" step="0.0001" min="0.0001" value="' + qtyText(l.qty) + '" data-qty="' + i + '" aria-label="Quantity" class="w-16 h-11 text-center text-base border-x border-line bg-surface">' +
+      '<button type="button" data-step="1" data-i="' + i + '" class="w-12 h-11 text-lg text-ink-2 hover:bg-surface-2" aria-label="One more">+</button></div>' +
+      '<button type="button" data-rm="' + i + '" class="ml-auto min-h-[44px] px-2 text-sm font-medium text-danger-fg hover:underline">Remove</button></div>' +
+      '<label class="block text-sm text-ink-3">Price (₦)<input type="number" step="0.01" min="0" value="' + K.input(l.price) + '" data-price="' + i + '" class="mt-1 ' + inp + '"></label>' +
+      (cfg.tax ? '<label class="block text-sm text-ink-3">Discount (₦)<input type="number" step="0.01" min="0" value="' + K.input(l.disc) + '" data-disc="' + i + '" class="mt-1 ' + inp + '"></label>' : '') +
+      (uoms ? '<label class="block text-sm text-ink-3">Unit<select data-uom="' + i + '" class="mt-1 ' + inp + '"><option value="">' + esc(l.p.unit) + '</option>' +
+        l.p.uoms.map(function (u) { return '<option value="' + u.id + '"' + (String(u.id) === String(l.uom) ? ' selected' : '') + '>' + esc(u.name) + ' (×' + u.factor + ')</option>'; }).join('') + '</select></label>' : '') +
+      '</div></li>';
   }
 
   function renderCart() {
+    if (open >= cart.length) open = -1;
     $('cart-empty').hidden = cart.length > 0;
-    linesEl.innerHTML = cart.map(function (l, i) {
-      var uoms = cfg.uom && l.p.uoms && l.p.uoms.length;
-      return '<li class="py-3" data-line="' + i + '">' +
-        '<div class="flex items-start gap-2"><span class="flex-1 min-w-0 font-semibold text-ink leading-snug">' + esc(l.p.name) + '</span>' +
-        '<button type="button" data-rm="' + i + '" class="-mt-2 -mr-2 inline-flex items-center justify-center w-11 h-11 rounded-xl text-ink-3 hover:bg-surface-2 hover:text-danger-fg" aria-label="Remove ' + esc(l.p.name) + '">✕</button></div>' +
-        '<div class="mt-1 flex items-center gap-3">' +
-        '<div class="inline-flex items-center rounded-xl border border-line">' +
-        '<button type="button" data-step="-1" data-i="' + i + '" class="w-11 h-11 text-xl text-ink-2 hover:bg-surface-2 rounded-l-xl" aria-label="One less">−</button>' +
-        '<input type="number" inputmode="decimal" step="0.0001" min="0.0001" value="' + qtyText(l.qty) + '" data-qty="' + i + '" aria-label="Quantity" class="w-16 h-11 text-center text-base font-semibold border-x border-line bg-surface">' +
-        '<button type="button" data-step="1" data-i="' + i + '" class="w-11 h-11 text-xl text-ink-2 hover:bg-surface-2 rounded-r-xl" aria-label="One more">+</button></div>' +
-        '<span class="ml-auto text-base font-bold text-ink" data-total="' + i + '"></span></div>' +
-        '<details class="mt-1"><summary class="list-none cursor-pointer inline-flex items-center min-h-[44px] text-sm text-ink-3 hover:text-ink">' + K.fmt(l.price) + ' each · change</summary>' +
-        '<div class="grid gap-2 ' + (cfg.tax ? 'grid-cols-2' : '') + '">' +
-        '<label class="text-sm text-ink-2">Price (₦)<input type="number" step="0.01" min="0" value="' + K.input(l.price) + '" data-price="' + i + '" class="mt-1 w-full h-11 px-3 rounded-xl border border-line bg-surface text-base"></label>' +
-        (cfg.tax ? '<label class="text-sm text-ink-2">Discount (₦)<input type="number" step="0.01" min="0" value="' + K.input(l.disc) + '" data-disc="' + i + '" class="mt-1 w-full h-11 px-3 rounded-xl border border-line bg-surface text-base"></label>' : '') +
-        (uoms ? '<label class="text-sm text-ink-2 ' + (cfg.tax ? 'col-span-2' : '') + '">Unit<select data-uom="' + i + '" class="mt-1 w-full h-11 px-3 rounded-xl border border-line bg-surface text-base"><option value="">' + esc(l.p.unit) + '</option>' +
-          l.p.uoms.map(function (u) { return '<option value="' + u.id + '"' + (String(u.id) === String(l.uom) ? ' selected' : '') + '>' + esc(u.name) + ' (×' + u.factor + ')</option>'; }).join('') + '</select></label>' : '') +
-        '</div></details></li>';
-    }).join('');
+    $('cart-extra').hidden = cart.length === 0;
+    linesEl.innerHTML = cart.map(lineHtml).join('');
     totals();
+    save();
   }
 
   function split(total, weights) {
@@ -118,51 +147,48 @@
 
   function totals() {
     var lines = cart.map(function (l) {
-      var list = K.mulQty(l.price, l.qty);
-      return { list: list, discount: Math.min(Math.max(l.disc, 0), list), cogs: K.mulQty(l.p.cost, Math.round(l.qty * l.factor * 10000) / 10000), rate: cfg.tax ? (l.p.rate || 0) : 0 };
+      var gross = K.mulQty(l.price, l.qty);
+      return { list: gross, discount: Math.min(Math.max(l.disc, 0), gross), rate: cfg.tax ? (l.p.rate || 0) : 0 };
     });
-    var subtotal = 0, afterLine = 0;
-    lines.forEach(function (l) { subtotal += l.list; afterLine += l.list - l.discount; });
+    var afterLine = 0;
+    lines.forEach(function (l) { afterLine += l.list - l.discount; });
     var od = $('order-discount') ? Math.min(Math.max(K.parse($('order-discount').value), 0), afterLine) : 0;
     var shares = split(od, lines.map(function (l) { return l.list - l.discount; }));
-    var revenue = 0, tax = 0, cogs = 0, discount = 0;
+    var revenue = 0, tax = 0;
     lines.forEach(function (l, i) {
       var amount = l.list - l.discount - shares[i], bp = Math.round(l.rate * 100);
       var lt = cfg.vatInclusive ? (bp > 0 ? K.scaled(amount, bp, 10000 + bp) : 0) : K.pct(amount, l.rate);
-      revenue += cfg.vatInclusive ? amount - lt : amount; tax += lt; cogs += l.cogs; discount += l.discount + shares[i];
+      revenue += cfg.vatInclusive ? amount - lt : amount; tax += lt;
       var el = linesEl.querySelector('[data-total="' + i + '"]'); if (el) el.textContent = K.fmt(l.list - l.discount);
     });
     var due = revenue + tax, rows = [];
-    if (cfg.tax && (discount || tax)) {
-      rows.push(['Subtotal', K.fmt(subtotal)]);
-      if (discount) rows.push(['Discount', '−' + K.fmt(discount)]);
-      if (tax) rows.push(['Tax', K.fmt(tax)]);
-    }
-    totalsEl.innerHTML = rows.map(function (r) { return '<div class="flex justify-between text-ink-2"><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>'; }).join('') +
-      '<div class="flex justify-between items-baseline pt-1"><dt class="text-base font-semibold text-ink">Total</dt><dd class="text-2xl font-extrabold text-ink">' + K.fmt(due) + '</dd></div>' +
-      (cfg.money && cart.length ? '<div class="flex justify-between text-ink-3"><dt>Profit</dt><dd>' + K.fmt(revenue - cogs) + '</dd></div>' : '');
-    var n = cart.length;
-    $('cart-count').textContent = n ? n + (n === 1 ? ' item' : ' items') : '';
-    $('bar-count').textContent = n + (n === 1 ? ' item · view' : ' items · view');
+    if (od) rows.push(['Discount', '−' + K.fmt(od)]);
+    if (tax && !cfg.vatInclusive) rows.push(['Tax', K.fmt(tax)]);
+    totalsEl.innerHTML = rows.map(function (r) { return '<div class="flex justify-between text-ink-3"><dt>' + r[0] + '</dt><dd class="tabular-nums">' + r[1] + '</dd></div>'; }).join('') +
+      '<div class="flex justify-between items-baseline"><dt class="text-base text-ink">Total</dt><dd class="text-2xl font-bold text-ink tabular-nums">' + K.fmt(due) + '</dd></div>' +
+      (tax && cfg.vatInclusive ? '<div class="flex justify-between text-sm text-ink-3"><dt>Includes tax</dt><dd class="tabular-nums">' + K.fmt(tax) + '</dd></div>' : '');
+    var n = 0; cart.forEach(function (l) { n += l.qty; });
+    var count = qtyText(n) + (n === 1 ? ' item' : ' items');
+    $('bar-count').textContent = count;
     $('bar-total').textContent = K.fmt(due);
-    $('sale-bar').hidden = n === 0;
-    submit.disabled = n === 0;
-    submit.textContent = n ? 'Record sale · ' + K.fmt(due) : 'Record sale';
+    $('sale-bar').hidden = cart.length === 0;
+    submit.disabled = cart.length === 0;
+    submit.textContent = cart.length ? 'Record sale · ' + K.fmt(due) : 'Record sale';
   }
 
   function openCart(on) {
-    var c = $('sale-cart');
-    c.classList.toggle('hidden', !on);
+    $('sale-cart').classList.toggle('hidden', !on);
     document.body.classList.toggle('overflow-hidden', on);
   }
 
   function scan(code) {
     return get(cfg.scan + '&code=' + encodeURIComponent(code)).then(function (d) {
       if (!d.product_id) return false;
-      return get(cfg.search.replace('ajax=search', 'ajax=items') + '&ids=' + d.product_id + '&loc=' + encodeURIComponent(loc())).then(function (r) {
+      return get(itemsUrl([d.product_id])).then(function (r) {
         var p = (r.items || [])[0]; if (!p) return false;
         add(p);
-        if (d.uom_id) { var l = inCart(p.id); var u = (p.uoms || []).filter(function (x) { return x.id === d.uom_id; })[0]; if (l && u) { l.uom = String(u.id); l.factor = u.factor; l.price = K.mulQty(p.price, u.factor); renderCart(); } }
+        var l = inCart(p.id), u = (p.uoms || []).filter(function (x) { return x.id === d.uom_id; })[0];
+        if (l && u) { l.uom = String(u.id); l.factor = u.factor; l.price = K.mulQty(p.price, u.factor); renderCart(); }
         toast(p.name + ' added.', 'success');
         return true;
       });
@@ -176,8 +202,8 @@
     var code = search.value.trim();
     if (!code) return;
     var done = function (ok) {
-      if (ok) { search.value = ''; load(); return; }
-      if (shown.length === 1) { add(shown[0]); search.value = ''; load(); }
+      if (!ok && shown.length === 1) { add(shown[0]); ok = true; }
+      if (ok) { search.value = ''; load(); }
     };
     if (cfg.scan) scan(code).then(done); else done(false);
   });
@@ -189,57 +215,74 @@
     cats.querySelectorAll('[data-cat]').forEach(function (x) {
       var on = x === b;
       x.setAttribute('aria-pressed', on ? 'true' : 'false');
-      x.classList.toggle('bg-ink', on); x.classList.toggle('text-surface', on);
-      x.classList.toggle('bg-surface', !on); x.classList.toggle('text-ink-2', !on);
+      x.classList.toggle('border-ink', on); x.classList.toggle('text-ink', on);
+      x.classList.toggle('border-transparent', !on); x.classList.toggle('text-ink-3', !on);
     });
     load();
   });
 
-  grid.addEventListener('click', function (e) {
+  list.addEventListener('click', function (e) {
     var b = e.target.closest('[data-pick]'); if (b) add(shown[+b.getAttribute('data-pick')]);
   });
 
   linesEl.addEventListener('click', function (e) {
-    var rm = e.target.closest('[data-rm]'), st = e.target.closest('[data-step]');
-    if (rm) { cart.splice(+rm.getAttribute('data-rm'), 1); renderCart(); renderGrid(); }
+    var op = e.target.closest('[data-open]'), rm = e.target.closest('[data-rm]'), st = e.target.closest('[data-step]');
+    if (op) { var i = +op.getAttribute('data-open'); open = open === i ? -1 : i; renderCart(); return; }
+    if (rm) { cart.splice(+rm.getAttribute('data-rm'), 1); open = -1; renderCart(); renderList(); }
     if (st) {
-      var l = cart[+st.getAttribute('data-i')];
+      var k = +st.getAttribute('data-i'), l = cart[k];
       var q = Math.round((l.qty + (+st.getAttribute('data-step'))) * 10000) / 10000;
-      if (q <= 0) cart.splice(+st.getAttribute('data-i'), 1); else l.qty = q;
-      renderCart(); renderGrid();
+      if (q <= 0) { cart.splice(k, 1); open = -1; } else l.qty = q;
+      renderCart(); renderList();
     }
   });
   linesEl.addEventListener('input', function (e) {
     var t = e.target, i;
-    if (t.hasAttribute('data-qty')) { i = +t.getAttribute('data-qty'); cart[i].qty = Math.max(0, parseFloat(t.value) || 0); totals(); }
-    if (t.hasAttribute('data-price')) { i = +t.getAttribute('data-price'); cart[i].price = Math.max(0, K.parse(t.value)); totals(); }
-    if (t.hasAttribute('data-disc')) { i = +t.getAttribute('data-disc'); cart[i].disc = Math.max(0, K.parse(t.value)); totals(); }
+    if (t.hasAttribute('data-qty')) { i = +t.getAttribute('data-qty'); cart[i].qty = Math.max(0, parseFloat(t.value) || 0); }
+    else if (t.hasAttribute('data-price')) { i = +t.getAttribute('data-price'); cart[i].price = Math.max(0, K.parse(t.value)); }
+    else if (t.hasAttribute('data-disc')) { i = +t.getAttribute('data-disc'); cart[i].disc = Math.max(0, K.parse(t.value)); }
+    else return;
+    var head = linesEl.querySelector('[data-open="' + i + '"] .text-sm');
+    if (head) head.textContent = qtyText(cart[i].qty) + ' × ' + K.fmt(cart[i].price);
+    totals(); save();
   });
   linesEl.addEventListener('change', function (e) {
     var t = e.target;
-    if (t.hasAttribute('data-qty')) renderGrid();
+    if (t.hasAttribute('data-qty')) renderList();
     if (t.hasAttribute('data-uom')) {
       var l = cart[+t.getAttribute('data-uom')], u = (l.p.uoms || []).filter(function (x) { return String(x.id) === t.value; })[0];
       l.uom = t.value; l.factor = u ? u.factor : 1; l.price = K.mulQty(l.p.price, l.factor); renderCart();
     }
   });
 
+  form.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'submit') e.preventDefault();
+  });
+
+  form.querySelectorAll('[data-toggle]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var box = $(b.getAttribute('data-toggle'));
+      box.hidden = !box.hidden;
+      if (!box.hidden) { var f = box.querySelector('input,select'); if (f) f.focus(); }
+    });
+  });
+
   if ($('order-discount')) $('order-discount').addEventListener('input', totals);
   var credit = $('pay-credit');
   if (credit) credit.addEventListener('change', function () { $('credit-due').hidden = !credit.checked; });
   var custSel = $('customer-id'), custName = $('customer-name');
-  function custSummary() {
+  function custLink() {
     var t = (custName && custName.value.trim()) || (custSel && custSel.value ? custSel.options[custSel.selectedIndex].text : '');
-    $('cust-summary').textContent = t || 'Add customer';
+    $('cust-link').textContent = t ? 'Customer: ' + t : 'Add customer';
   }
-  [custSel, custName, $('customer-phone')].forEach(function (el) { if (el) { el.addEventListener('change', custSummary); el.addEventListener('input', custSummary); } });
+  [custSel, custName, $('customer-phone')].forEach(function (el) { if (el) { el.addEventListener('change', custLink); el.addEventListener('input', custLink); } });
 
   var locSel = $('sale-location');
   if (locSel) locSel.addEventListener('change', function () {
     load();
     if (!cart.length) return;
-    get(cfg.search.replace('ajax=search', 'ajax=items') + '&ids=' + cart.map(function (l) { return l.p.id; }).join(',') + '&loc=' + encodeURIComponent(loc()))
-      .then(function (r) { (r.items || []).forEach(function (p) { var l = inCart(p.id); if (l) l.p.qty = p.qty; }); renderGrid(); });
+    get(itemsUrl(cart.map(function (l) { return l.p.id; })))
+      .then(function (r) { (r.items || []).forEach(function (p) { var l = inCart(p.id); if (l) l.p.qty = p.qty; }); renderList(); });
   });
 
   document.addEventListener('click', function (e) {
@@ -250,15 +293,16 @@
   form.addEventListener('submit', function (e) {
     var bad = cart.filter(function (l) { return !(l.qty > 0); })[0];
     if (!cart.length || bad) { e.preventDefault(); toast(bad ? 'Each item needs a quantity above 0.' : 'Add at least one product.', 'warning'); return; }
-    if (credit && credit.checked && custSel && !custSel.value) { e.preventDefault(); toast('Pick the account customer for a credit sale.', 'warning'); $('cart-customer').open = true; return; }
-    var out = $('sale-lines-out'), html = '';
+    if (credit && credit.checked && custSel && !custSel.value) { e.preventDefault(); toast('Pick the account customer for a credit sale.', 'warning'); $('cust-box').hidden = false; return; }
+    var html = '';
     cart.forEach(function (l, i) {
       var f = function (k, v) { return '<input type="hidden" name="items[' + i + '][' + k + ']" value="' + esc(v) + '">'; };
       html += f('product_id', l.p.id) + f('quantity', qtyText(l.qty)) + f('unit_price', K.input(l.price)) + (cfg.tax ? f('discount', K.input(l.disc)) : '') + (l.uom ? f('uom_id', l.uom) : '');
     });
-    out.innerHTML = html;
+    $('sale-lines-out').innerHTML = html;
   });
 
   totals();
   load();
+  restore();
 })();

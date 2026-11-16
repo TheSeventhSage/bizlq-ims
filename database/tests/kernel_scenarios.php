@@ -1,7 +1,7 @@
 <?php
 // Gate: the vendored core kernel suites (no database, then ims_test).
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit('CLI only'); }
-$core = dirname(__DIR__, 2) . '/vendor/bizlq/core/tests';
+$core = dirname(__DIR__, 3) . '/core/tests';
 $total = [0, 0];
 foreach (['kernel_scenarios.php' => [], 'kernel_db_scenarios.php' => ['-d', 'auto_prepend_file=' . __DIR__ . '/_kernel_db_prepend.php']] as $suite => $extra) {
     $p = proc_open(array_merge([PHP_BINARY], $extra, ["{$core}/{$suite}"]), [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, null, getenv());
