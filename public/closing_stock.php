@@ -47,7 +47,7 @@ if (!$gate) {
     $date = Sanitize::date($_GET['date'] ?? date('Y-m-d')) ?? date('Y-m-d');
     if ($date > date('Y-m-d')) $date = date('Y-m-d');
     $products = ClosingStockModel::getForDate($date);
-    $canClose = BusinessDayModel::isOpenOn($date);
+    $canClose = BusinessDayModel::isOpenOn($date) && ReconPolicy::isManual();
 
     ob_start(); ?>
     <div class="flex flex-wrap gap-3 items-center mb-5">

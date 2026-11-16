@@ -15,16 +15,15 @@ $link  = 'inline-flex items-center min-h-[44px] text-base font-medium text-ink-2
   <div id="sale-lines-out" hidden></div>
 
   <section aria-label="Products" class="min-w-0">
-    <div class="flex items-center gap-4 mb-6">
-      <h1 class="text-2xl font-bold tracking-tight text-ink">New sale</h1>
-      <?php if ($locChoice): ?>
+    <?php if ($locChoice): ?>
+    <div class="flex items-center gap-4 mb-4">
       <label class="ml-auto flex items-center gap-2 text-base text-ink-2">From
         <select name="location_id" id="sale-location" class="h-11 px-3 rounded-lg border border-line bg-surface text-base text-ink">
           <?php foreach ($saleLocs as $l): ?><option value="<?= (int)$l['id'] ?>" <?= (int)$l['id'] === $mainLocId ? 'selected' : '' ?>><?= e($l['name']) ?></option><?php endforeach; ?>
         </select>
       </label>
-      <?php endif; ?>
     </div>
+    <?php endif; ?>
 
     <div class="relative">
       <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3"><?= ui_icon('search', 'w-5 h-5', 1.8) ?></span>
@@ -55,8 +54,8 @@ $link  = 'inline-flex items-center min-h-[44px] text-base font-medium text-ink-2
       <p id="cart-empty" class="py-12 text-base text-ink-3 border-t border-line">No items yet.</p>
       <ul id="cart-lines" class="border-t border-line divide-y divide-line"></ul>
 
-      <div id="cart-extra" class="mt-2 border-t border-line pt-2" hidden>
-        <button type="button" data-toggle="cust-box" class="<?= $link ?>" id="cust-link">Add customer</button>
+      <div id="cart-extra" class="mt-2 border-t border-line pt-1" hidden>
+        <button type="button" data-toggle="cust-box" class="<?= $link ?> w-full" id="cust-link">Add customer</button>
         <div id="cust-box" class="pb-3 space-y-3" hidden>
           <?php if ($crmOn): ?>
           <input type="tel" name="customer_phone" id="customer-phone" maxlength="30" autocomplete="off" placeholder="Phone" aria-label="Customer phone"
@@ -73,7 +72,7 @@ $link  = 'inline-flex items-center min-h-[44px] text-base font-medium text-ink-2
           <input type="date" name="due_date" id="credit-due" min="<?= date('Y-m-d') ?>" aria-label="Due date" class="<?= $field ?>" hidden>
           <?php endif; ?>
         </div>
-        <button type="button" data-toggle="more-box" class="<?= $link ?> block">Add note<?= $taxEnabled ? ' or discount' : '' ?></button>
+        <button type="button" data-toggle="more-box" class="<?= $link ?> w-full">Add note<?= $taxEnabled ? ' or discount' : '' ?></button>
         <div id="more-box" class="pb-3 space-y-3" hidden>
           <input type="text" name="notes" maxlength="500" placeholder="Note" aria-label="Note" class="<?= $field ?>">
           <?php if ($taxEnabled): ?>

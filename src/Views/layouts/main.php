@@ -6,6 +6,7 @@ $notifications = (class_exists('Auth') && Auth::check() && function_exists('buil
     ? buildNotifications() : [];
 $notifCount = count($notifications);
 $important  = array_values(array_filter($notifications, fn($n) => !empty($n['important'])));
+if (basename($_SERVER['PHP_SELF'] ?? '') === 'sales.php' && ($_GET['action'] ?? '') === 'new') $important = [];
 
 // Business-day state drives the persistent header day button. Hidden in continuous mode
 // (Enterprise) which those tenants trade without an open/close day (FR-RECON-10).
@@ -105,8 +106,8 @@ $notifTones = [
         ['href'=>'expenses.php',      'icon'=>'receipt', 'label'=>'Expenses'],
         $returnsLink,
         ($feat('cash_up') && $can('financials.view')) ? ['href'=>'cash_up.php', 'icon'=>'trending', 'label'=>'Count the till'] : null,
-        ['href'=>'opening_stock.php', 'icon'=>'sunrise', 'label'=>'Day openings'],
-        ['href'=>'closing_stock.php', 'icon'=>'sunset',  'label'=>'Day closings'],
+        $continuousMode ? null : ['href'=>'opening_stock.php', 'icon'=>'sunrise', 'label'=>'Day openings'],
+        ['href'=>'closing_stock.php', 'icon'=>'sunset',  'label'=>$continuousMode ? 'Day history' : 'Day closings'],
       ]],
       ['label' => 'Money', 'items' => [
         ['href'=>'financial.php', 'icon'=>'trending', 'label'=>'Profit & loss'],
