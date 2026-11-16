@@ -96,11 +96,12 @@
     list.innerHTML = shown.map(function (p, i) {
       var line = inCart(p.id);
       return '<tr class="hover:bg-surface-2">' +
-        '<td class="px-5 py-3"><span class="block font-medium text-ink">' + esc(p.name) + '</span>' +
-        '<span class="sm:hidden mt-1 block">' + stockBadge(p) + '</span></td>' +
+        '<td class="px-4 sm:px-5 py-3"><span class="block font-medium text-ink [overflow-wrap:anywhere]">' + esc(p.name) + '</span>' +
+        '<span class="sm:hidden mt-0.5 block text-base font-semibold text-ink tabular-nums">' + K.fmt(p.price) + '</span>' +
+        '<span class="sm:hidden mt-1.5 block">' + stockBadge(p) + '</span></td>' +
         '<td class="px-5 py-3 hidden sm:table-cell">' + stockBadge(p) + '</td>' +
-        '<td class="px-5 py-3 text-right text-ink tabular-nums whitespace-nowrap">' + K.fmt(p.price) + '</td>' +
-        '<td class="px-5 py-3 text-right"><button type="button" data-pick="' + i + '" class="inline-flex items-center justify-center h-10 min-w-[5.5rem] px-3 rounded-lg text-sm font-semibold ' +
+        '<td class="px-5 py-3 hidden sm:table-cell text-right text-ink tabular-nums whitespace-nowrap">' + K.fmt(p.price) + '</td>' +
+        '<td class="pl-2 pr-4 sm:px-5 py-3 text-right align-middle w-px"><button type="button" data-pick="' + i + '" class="inline-flex items-center justify-center h-11 min-w-[5.5rem] px-3 rounded-lg text-sm font-semibold whitespace-nowrap ' +
         (line ? 'bg-primary-soft text-primary-strong border border-primary-border' : 'border border-line text-ink hover:bg-surface-2') + '">' +
         (line ? 'Added · ' + qtyText(line.qty) : 'Add') + '</button></td></tr>';
     }).join('');
@@ -159,7 +160,8 @@
       var gross = K.mulQty(l.price, l.qty);
       return { list: gross, discount: Math.min(Math.max(l.disc, 0), gross), rate: cfg.tax ? (l.p.rate || 0) : 0 };
     });
-    var afterLine = 0;
+    var afterLine = 0, anyFree = lines.some(function (l) { return l.list - l.discount <= 0; }), freeRow = $('free-row');
+    if (freeRow) { freeRow.hidden = !anyFree; if (!anyFree) freeRow.querySelector('input').checked = false; }
     lines.forEach(function (l) { afterLine += l.list - l.discount; });
     var od = $('order-discount') ? Math.min(Math.max(K.parse($('order-discount').value), 0), afterLine) : 0;
     var shares = split(od, lines.map(function (l) { return l.list - l.discount; }));
@@ -269,7 +271,11 @@
 
   if ($('order-discount')) $('order-discount').addEventListener('input', totals);
   var credit = $('pay-credit');
-  if (credit) credit.addEventListener('change', function () { $('credit-due').hidden = !credit.checked; });
+  if (credit) credit.addEventListener('change', function () {
+    $('credit-due').hidden = !credit.checked;
+    var over = $('override-row');
+    if (over) { over.hidden = !credit.checked; if (!credit.checked) over.querySelector('input').checked = false; }
+  });
   var custSel = $('customer-id'), custName = $('customer-name');
   function custLink() {
     var t = (custName && custName.value.trim()) || (custSel && custSel.value ? custSel.options[custSel.selectedIndex].text : '');

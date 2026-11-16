@@ -7,14 +7,14 @@
     if (!b) return;
     var text = b.getAttribute('data-copy');
     var done = function () { var o = b.textContent; b.textContent = 'Copied'; setTimeout(function () { b.textContent = o; }, 1500); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () {});
-    else { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (x) {} document.body.removeChild(t); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { });
+    else { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (x) { } document.body.removeChild(t); }
   });
 
   var form = document.getElementById('order-form');
   if (!form) return;
   var DATA;
-  try { DATA = JSON.parse(document.getElementById('o-data').textContent); } catch (e) { return; }
+  // try { DATA = JSON.parse(document.getElementById('o-data').textContent); } catch (e) { return; }
 
   document.documentElement.classList.add('o-js');
   Array.prototype.forEach.call(form.querySelectorAll('.o-nojs input'), function (i) { i.disabled = true; });
@@ -65,7 +65,7 @@
     if (q >= p.max && q > 0) toast('That is all the shop has of ' + p.name, 'warning');
     updateCard(id); renderSummary();
   }
-  function save() { try { sessionStorage.setItem(storeKey, JSON.stringify(cart)); } catch (e) {} }
+  function save() { try { sessionStorage.setItem(storeKey, JSON.stringify(cart)); } catch (e) { } }
   function restore() {
     var src = DATA.hasQty ? DATA.initial : null;
     if (!src) { try { src = JSON.parse(sessionStorage.getItem(storeKey) || '{}'); } catch (e) { src = {}; } }
@@ -219,7 +219,7 @@
     var box = $('o-hidden'); clear(box);
     ls.forEach(function (l) { var h = document.createElement('input'); h.type = 'hidden'; h.name = 'qty[' + l.p.id + ']'; h.value = qtyText(l.q); box.appendChild(h); });
     var s = $('o-send'); s.disabled = true; s.textContent = 'Sending...';
-    try { sessionStorage.removeItem(storeKey); } catch (x) {}
+    try { sessionStorage.removeItem(storeKey); } catch (x) { }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('o-aside').classList.contains('is-open')) closeSummary(); });
 

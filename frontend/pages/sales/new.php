@@ -6,7 +6,7 @@ $cfg = [
     'key' => 'ims-sale-' . (int)Tenant::id() . '-' . (int)($_SESSION['user_id'] ?? 0), 'confirm' => !$skipPreview,
 ];
 $field = bz_input_class();
-$selectCls = ['class' => ''];
+$selectCls = ['class' => 'flex-1 sm:flex-none min-w-0'];
 $link  = 'w-full inline-flex items-center min-h-[44px] text-base font-medium text-primary-strong hover:underline';
 ?>
 <form method="POST" id="sale-form" action="<?= BASE_URL ?>/sales.php" data-sale='<?= e(json_encode($cfg)) ?>'
@@ -21,13 +21,13 @@ $link  = 'w-full inline-flex items-center min-h-[44px] text-base font-medium tex
 
   <div class="flex-1 min-h-0 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6">
     <section aria-label="Products" class="flex flex-col min-h-0 bg-surface border border-line rounded-lg shadow-sm">
-      <div class="shrink-0 p-4 flex flex-wrap gap-3 border-b border-line">
+      <div class="shrink-0 p-4 flex flex-wrap gap-3 border-b border-line [&>div]:basis-full sm:[&>div]:basis-0">
         <?= bz_search('sale-search', $scanEnabled ? 'Search or scan a product' : 'Search products', ['autofocus' => true]) ?>
         <?php if ($cats) echo bz_select('', [0 => 'All categories'] + array_column($cats, 'name', 'id'), 0, ['id' => 'sale-cat', 'aria-label' => 'Category'] + $selectCls); ?>
         <?php if ($locChoice) echo bz_select('location_id', array_column($saleLocs, 'name', 'id'), $mainLocId, ['id' => 'sale-location', 'aria-label' => 'Sell from'] + $selectCls); ?>
       </div>
       <div class="flex-1 min-h-0 overflow-y-auto">
-        <?= bz_table_open(['Product', ['Stock', 'hide-sm'], ['Price', 'right'], ''], ['id' => 'sale-list', 'sticky' => true, 'noStack' => true]) . bz_table_close() ?>
+        <?= bz_table_open(['Product', ['Stock', 'hide-sm'], ['Price', 'right hide-sm'], ''], ['id' => 'sale-list', 'sticky' => true, 'noStack' => true]) . bz_table_close() ?>
         <p id="sale-status" class="px-5 py-6 text-base text-ink-3" role="status" aria-live="polite"></p>
       </div>
     </section>
@@ -44,6 +44,7 @@ $link  = 'w-full inline-flex items-center min-h-[44px] text-base font-medium tex
         <p id="cart-empty" class="py-12 text-center text-base text-ink-3">No products added yet.</p>
         <ul id="cart-lines" class="divide-y divide-line"></ul>
         <div id="cart-extra" class="border-t border-line py-1" hidden>
+          <div id="free-row" hidden><?= bz_check('free_items', 'Yes, give the ₦0 item for free') ?></div>
           <button type="button" data-toggle="cust-box" class="<?= $link ?>" id="cust-link">Add customer</button>
           <div id="cust-box" class="pb-3 space-y-3" hidden>
             <?php if ($crmOn): ?>
@@ -59,6 +60,9 @@ $link  = 'w-full inline-flex items-center min-h-[44px] text-base font-medium tex
             </select>
             <?= bz_check('payment_type', 'Sell on credit', ['id' => 'pay-credit', 'value' => 'credit']) ?>
             <input type="date" name="due_date" id="credit-due" min="<?= date('Y-m-d') ?>" aria-label="Due date" class="<?= $field ?>" hidden>
+            <?php if (Permission::can('credit.override')): ?>
+            <div id="override-row" hidden><?= bz_check('credit_override', 'Allow this sale to pass the credit limit') ?></div>
+            <?php endif; ?>
             <?php endif; ?>
           </div>
           <button type="button" data-toggle="more-box" class="<?= $link ?>">Add note<?= $taxEnabled ? ' or discount' : '' ?></button>
@@ -66,10 +70,6 @@ $link  = 'w-full inline-flex items-center min-h-[44px] text-base font-medium tex
             <input type="text" name="notes" maxlength="500" placeholder="Note" aria-label="Note" class="<?= $field ?>">
             <?php if ($taxEnabled): ?>
             <input type="number" name="order_discount" id="order-discount" step="0.01" min="0" placeholder="Discount on the whole sale (₦)" aria-label="Discount on the whole sale" class="<?= $field ?>">
-            <?php endif; ?>
-            <?= bz_check('free_items', 'Includes a free item') ?>
-            <?php if (Permission::can('credit.override')): ?>
-            <?= bz_check('credit_override', 'Allow over the credit limit') ?>
             <?php endif; ?>
           </div>
         </div>
