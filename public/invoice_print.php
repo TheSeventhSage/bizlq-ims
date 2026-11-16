@@ -17,7 +17,7 @@ $lines    = $inv['sale_id'] ? SaleModel::items((int)$inv['sale_id']) : [];
 $outstanding = (int)$inv['total'] - (int)$inv['amount_paid'];
 $isReceipt   = $inv['status'] === 'paid';
 
-require_once VIEW_PATH . '/document.php';
+require_once FRONTEND_PATH . '/partials/document.php';
 $brand = Ims\Modules\Settings\Branding::for(Tenant::id());
 $party = array_values(array_filter([$inv['customer_name'], $inv['customer_email'] ?? '', $inv['customer_phone'] ?? '', $inv['customer_address'] ?? '']));
 $invSale = $inv['sale_id'] ? SaleModel::find((int)$inv['sale_id']) : null;

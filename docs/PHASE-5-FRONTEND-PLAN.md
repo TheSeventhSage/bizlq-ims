@@ -73,3 +73,17 @@ then run the two review agents (logic tester and findings recorder).
 2. The Customers app moves after Phase 5, not inside it.
 3. "Powered by BIZLQ" links to `landing.php` until `BIZLQ_SITE_URL` is set.
 4. The sale confirmation pop-up stays (restored, with "Don't ask again").
+
+## 7. Status
+
+**Wave 1, foundation (2026-11-16): done.**
+
+- Components: `core/views/ui/` (prefix `bz_`), loaded by `core/views/ui.php`; core is 2.3.0.
+- Sheet: `core/ui/sheet.js`. Confirm modal: the existing `data-confirm` dialog in `ui.js` (styles already in core).
+- Shell: `frontend/layouts/app.php` (moved from `src/Views/layouts/main.php`). Bottom tabs on phones are not built.
+- Pages in `frontend/`: `pages/dashboard.php`, `pages/sales/new.php`, `partials/document.php`.
+- `FRONTEND_PATH` is defined in `src/load.php`.
+- Rule from the owner: redesigns never change the colour tokens and never drop an existing chart or figure.
+- Design reference the owner chose: dreamscore.dreamstechnologies.com/tailwind.
+
+**Next: wave 2**, starting with the Sales list and detail, then Stock and Products.

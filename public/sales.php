@@ -157,7 +157,7 @@ if ($action === 'new') {
     $skipPreview = !empty($me['hide_sale_summary_modal']);
     $cats = Database::fetchAll('SELECT c.id, c.name FROM categories c WHERE c.tenant_id = ? AND EXISTS (SELECT 1 FROM products p WHERE p.category_id = c.id AND p.tenant_id = c.tenant_id AND p.is_deleted = 0) ORDER BY c.name', [Tenant::id()]);
     ob_start();
-    require VIEW_PATH . '/sale_new.php';
+    require FRONTEND_PATH . '/pages/sales/new.php';
     $content = ob_get_clean();
     renderView('', ['pageTitle' => 'New sale', 'content' => $content]);
     exit;
@@ -316,7 +316,7 @@ if ($action === 'receipt' && isset($_GET['id'])) {
     if (!$sale) { http_response_code(404); require VIEW_PATH . '/errors/404.php'; exit; }
     $items    = SaleModel::items($saleId);
     $business = Database::fetchValue('SELECT business_name FROM tenants WHERE id = ?', [Tenant::id()]) ?: 'BIZLQ';
-    require_once VIEW_PATH . '/document.php';
+    require_once FRONTEND_PATH . '/partials/document.php';
     $brand  = Ims\Modules\Settings\Branding::for(Tenant::id());
     [$docItems, $totals] = doc_sale_figures($sale, $items);
     $party = Tier::feature('customers') && $sale['customer_name'] ? [$sale['customer_name']] : [];

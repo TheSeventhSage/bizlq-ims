@@ -96,11 +96,11 @@
     list.innerHTML = shown.map(function (p, i) {
       var line = inCart(p.id);
       return '<tr class="hover:bg-surface-2">' +
-        '<td class="px-4 py-3"><span class="block font-medium text-ink">' + esc(p.name) + '</span>' +
+        '<td class="px-5 py-3"><span class="block font-medium text-ink">' + esc(p.name) + '</span>' +
         '<span class="sm:hidden mt-1 block">' + stockBadge(p) + '</span></td>' +
-        '<td class="px-4 py-3 hidden sm:table-cell">' + stockBadge(p) + '</td>' +
-        '<td class="px-4 py-3 text-right text-ink tabular-nums whitespace-nowrap">' + K.fmt(p.price) + '</td>' +
-        '<td class="px-4 py-3 text-right"><button type="button" data-pick="' + i + '" class="inline-flex items-center justify-center h-10 min-w-[5.5rem] px-3 rounded-lg text-sm font-semibold ' +
+        '<td class="px-5 py-3 hidden sm:table-cell">' + stockBadge(p) + '</td>' +
+        '<td class="px-5 py-3 text-right text-ink tabular-nums whitespace-nowrap">' + K.fmt(p.price) + '</td>' +
+        '<td class="px-5 py-3 text-right"><button type="button" data-pick="' + i + '" class="inline-flex items-center justify-center h-10 min-w-[5.5rem] px-3 rounded-lg text-sm font-semibold ' +
         (line ? 'bg-primary-soft text-primary-strong border border-primary-border' : 'border border-line text-ink hover:bg-surface-2') + '">' +
         (line ? 'Added · ' + qtyText(line.qty) : 'Add') + '</button></td></tr>';
     }).join('');

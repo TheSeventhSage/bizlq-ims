@@ -12,6 +12,7 @@ if (!extension_loaded('pdo_mysql')) {
     http_response_code(500); exit($msg);
 }
 require_once __DIR__ . '/../config/config.php';
+defined('FRONTEND_PATH') || define('FRONTEND_PATH', dirname(__DIR__) . '/frontend');
 
 if (is_file(__DIR__ . '/../vendor/autoload.php')) require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/Helpers/core_aliases.php';

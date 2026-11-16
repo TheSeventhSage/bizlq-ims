@@ -46,6 +46,7 @@ $notifTones = [
   <link rel="stylesheet" href="<?= BASE_URL ?>/assets/core/bizlq-ui.css?v=<?= (int)@filemtime(PUBLIC_PATH . '/assets/core/bizlq-ui.css') ?>">
   <script src="<?= BASE_URL ?>/assets/core/bizz.js?v=<?= (int)@filemtime(PUBLIC_PATH . '/assets/core/bizz.js') ?>" defer></script>
   <script src="<?= BASE_URL ?>/assets/core/busy.js?v=<?= (int)@filemtime(PUBLIC_PATH . '/assets/core/busy.js') ?>" defer></script>
+  <script src="<?= BASE_URL ?>/assets/core/sheet.js?v=<?= (int)@filemtime(PUBLIC_PATH . '/assets/core/sheet.js') ?>" defer></script>
   <script src="<?= BASE_URL ?>/assets/vendor/chart.umd.min.js"></script>
 </head>
 <body class="h-full flex font-sans text-ink" x-data="{ sidebarOpen: false, notifOpen: false, bannerOpen: true }">

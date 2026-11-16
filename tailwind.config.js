@@ -16,6 +16,7 @@ module.exports = {
     './public/**/*.php',
     './src/**/*.php',
     './frontend/**/*.php',
+    '../core/views/**/*.php',
     './public/assets/js/**/*.js',
   ],
 };

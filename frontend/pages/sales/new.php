@@ -5,7 +5,8 @@ $cfg = [
     'tax' => $taxEnabled, 'uom' => $uomEnabled, 'vatInclusive' => $vatInclusive, 'cust' => $custEnabled,
     'key' => 'ims-sale-' . (int)Tenant::id() . '-' . (int)($_SESSION['user_id'] ?? 0), 'confirm' => !$skipPreview,
 ];
-$field = 'w-full h-11 px-3.5 rounded-lg border border-line bg-surface text-base text-ink placeholder:text-ink-3 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20';
+$field = bz_input_class();
+$selectCls = ['class' => ''];
 $link  = 'w-full inline-flex items-center min-h-[44px] text-base font-medium text-primary-strong hover:underline';
 ?>
 <form method="POST" id="sale-form" action="<?= BASE_URL ?>/sales.php" data-sale='<?= e(json_encode($cfg)) ?>'
@@ -16,44 +17,18 @@ $link  = 'w-full inline-flex items-center min-h-[44px] text-base font-medium tex
   <input type="hidden" name="hide_preview_again" id="hide-preview-again" value="">
   <div id="sale-lines-out" hidden></div>
 
-  <div class="shrink-0 mb-5">
-    <h1 class="text-2xl font-bold tracking-tight text-ink">New sale</h1>
-    <p class="mt-1 text-base text-ink-3">Add products, check the total, then record the sale.</p>
-  </div>
+  <div class="shrink-0"><?= bz_page('New sale', ['subtitle' => 'Add products, check the total, then record the sale.']) ?></div>
 
   <div class="flex-1 min-h-0 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6">
     <section aria-label="Products" class="flex flex-col min-h-0 bg-surface border border-line rounded-lg shadow-sm">
       <div class="shrink-0 p-4 flex flex-wrap gap-3 border-b border-line">
-        <div class="relative flex-1 min-w-[12rem]">
-          <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3"><?= ui_icon('search', 'w-5 h-5', 1.8) ?></span>
-          <input id="sale-search" type="search" autocomplete="off" autofocus enterkeyhint="search"
-                 placeholder="<?= $scanEnabled ? 'Search or scan a product' : 'Search products' ?>" aria-label="Search products" class="<?= $field ?> pl-11">
-        </div>
-        <?php if ($cats): ?>
-        <select id="sale-cat" aria-label="Category" class="h-11 px-3 rounded-lg border border-line bg-surface text-base text-ink">
-          <option value="0">All categories</option>
-          <?php foreach ($cats as $c): ?><option value="<?= (int)$c['id'] ?>"><?= e($c['name']) ?></option><?php endforeach; ?>
-        </select>
-        <?php endif; ?>
-        <?php if ($locChoice): ?>
-        <select name="location_id" id="sale-location" aria-label="Sell from" class="h-11 px-3 rounded-lg border border-line bg-surface text-base text-ink">
-          <?php foreach ($saleLocs as $l): ?><option value="<?= (int)$l['id'] ?>" <?= (int)$l['id'] === $mainLocId ? 'selected' : '' ?>><?= e($l['name']) ?></option><?php endforeach; ?>
-        </select>
-        <?php endif; ?>
+        <?= bz_search('sale-search', $scanEnabled ? 'Search or scan a product' : 'Search products', ['autofocus' => true]) ?>
+        <?php if ($cats) echo bz_select('', [0 => 'All categories'] + array_column($cats, 'name', 'id'), 0, ['id' => 'sale-cat', 'aria-label' => 'Category'] + $selectCls); ?>
+        <?php if ($locChoice) echo bz_select('location_id', array_column($saleLocs, 'name', 'id'), $mainLocId, ['id' => 'sale-location', 'aria-label' => 'Sell from'] + $selectCls); ?>
       </div>
       <div class="flex-1 min-h-0 overflow-y-auto">
-        <table class="w-full text-base" data-no-stack>
-          <thead class="sticky top-0 bg-surface-2 text-left text-sm text-ink-3">
-            <tr>
-              <th class="px-4 py-2.5 font-medium">Product</th>
-              <th class="px-4 py-2.5 font-medium hidden sm:table-cell">Stock</th>
-              <th class="px-4 py-2.5 font-medium text-right">Price</th>
-              <th class="px-4 py-2.5 w-28"><span class="sr-only">Add</span></th>
-            </tr>
-          </thead>
-          <tbody id="sale-list" class="divide-y divide-line"></tbody>
-        </table>
-        <p id="sale-status" class="px-4 py-6 text-base text-ink-3" role="status" aria-live="polite"></p>
+        <?= bz_table_open(['Product', ['Stock', 'hide-sm'], ['Price', 'right'], ''], ['id' => 'sale-list', 'sticky' => true, 'noStack' => true]) . bz_table_close() ?>
+        <p id="sale-status" class="px-5 py-6 text-base text-ink-3" role="status" aria-live="polite"></p>
       </div>
     </section>
 
@@ -82,7 +57,7 @@ $link  = 'w-full inline-flex items-center min-h-[44px] text-base font-medium tex
               <option value="">Walk-in customer</option>
               <?php foreach ($customers as $c): ?><option value="<?= (int)$c['id'] ?>"><?= e($c['name']) ?></option><?php endforeach; ?>
             </select>
-            <label class="flex items-center gap-3 min-h-[44px] text-base text-ink"><input type="checkbox" id="pay-credit" name="payment_type" value="credit" class="h-5 w-5 rounded border-line"> Sell on credit</label>
+            <?= bz_check('payment_type', 'Sell on credit', ['id' => 'pay-credit', 'value' => 'credit']) ?>
             <input type="date" name="due_date" id="credit-due" min="<?= date('Y-m-d') ?>" aria-label="Due date" class="<?= $field ?>" hidden>
             <?php endif; ?>
           </div>
@@ -92,9 +67,9 @@ $link  = 'w-full inline-flex items-center min-h-[44px] text-base font-medium tex
             <?php if ($taxEnabled): ?>
             <input type="number" name="order_discount" id="order-discount" step="0.01" min="0" placeholder="Discount on the whole sale (₦)" aria-label="Discount on the whole sale" class="<?= $field ?>">
             <?php endif; ?>
-            <label class="flex items-center gap-3 min-h-[44px] text-base text-ink"><input type="checkbox" name="free_items" value="1" class="h-5 w-5 rounded border-line"> Includes a free item</label>
+            <?= bz_check('free_items', 'Includes a free item') ?>
             <?php if (Permission::can('credit.override')): ?>
-            <label class="flex items-center gap-3 min-h-[44px] text-base text-ink"><input type="checkbox" name="credit_override" value="1" class="h-5 w-5 rounded border-line"> Allow over the credit limit</label>
+            <?= bz_check('credit_override', 'Allow over the credit limit') ?>
             <?php endif; ?>
           </div>
         </div>
@@ -102,21 +77,8 @@ $link  = 'w-full inline-flex items-center min-h-[44px] text-base font-medium tex
 
       <div class="shrink-0 px-5 py-4 border-t border-line bg-surface lg:rounded-b-lg">
         <dl id="cart-totals" class="space-y-1 text-base"></dl>
-        <fieldset class="mt-4">
-          <legend class="sr-only">Paid by</legend>
-          <div class="grid grid-cols-4 rounded-lg border border-line overflow-hidden divide-x divide-line">
-            <?php foreach (['cash' => 'Cash', 'pos' => 'POS', 'transfer' => 'Transfer', 'ussd' => 'USSD'] as $val => $lbl): ?>
-            <label class="relative">
-              <input type="radio" name="payment_method" value="<?= $val ?>" <?= $val === 'cash' ? 'checked' : '' ?> class="peer sr-only">
-              <span class="flex items-center justify-center h-11 text-sm font-medium text-ink-2 cursor-pointer bg-surface hover:bg-surface-2 peer-checked:bg-primary-soft peer-checked:text-primary-strong peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-primary"><?= $lbl ?></span>
-            </label>
-            <?php endforeach; ?>
-          </div>
-        </fieldset>
-        <button type="submit" id="sale-submit" disabled
-                class="mt-3 w-full h-12 rounded-lg bg-primary text-primary-fg text-base font-semibold hover:bg-primary-strong disabled:bg-surface-3 disabled:text-ink-3 disabled:cursor-not-allowed inline-flex items-center justify-center">
-          Record sale
-        </button>
+        <div class="mt-4"><?= bz_segmented('payment_method', ['cash' => 'Cash', 'pos' => 'POS', 'transfer' => 'Transfer', 'ussd' => 'USSD'], 'cash', 'Paid by') ?></div>
+        <?= bz_button('Record sale', ['type' => 'submit', 'size' => 'lg', 'class' => 'mt-3 w-full', 'attrs' => 'id="sale-submit" disabled']) ?>
       </div>
     </aside>
   </div>

@@ -8,12 +8,13 @@
 // ui_table_*, ui_filter_chip, ui_empty, ui_field, ui_icon). Available on every rendered page.
 require_once __DIR__ . '/components.php';
 require_once __DIR__ . '/../../../core/views/components.php';
+require_once __DIR__ . '/../../../core/views/ui.php';
 
 if (!function_exists('renderView')) {
     function renderView(string $view, array $vars = []): void
     {
         extract($vars);
-        require VIEW_PATH . '/layouts/main.php';
+        require FRONTEND_PATH . '/layouts/app.php';
     }
 }
 

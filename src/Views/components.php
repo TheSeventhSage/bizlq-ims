@@ -213,34 +213,3 @@ if (!function_exists('ui_field')) {
         return '<div>' . $label . $control . $hint . '</div>';
     }
 }
-
-if (!function_exists('ui_trend')) {
-    function ui_trend(?float $pct, bool $upIsBad = false): string
-    {
-        if ($pct === null) return '';
-        $up   = $pct >= 0;
-        $good = $upIsBad ? !$up : $up;
-        $cls  = $good ? 'bg-success-bg text-success-fg' : 'bg-danger-bg text-danger-fg';
-        $path = $up ? 'M7 17L17 7M9 7h8v8' : 'M7 7l10 10M17 9v8H9';
-        return '<span class="inline-flex items-center gap-1 h-7 px-2 rounded-md text-sm font-semibold ' . $cls . '" title="Compared with the 30 days before">'
-             . '<svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="' . $path . '"/></svg>'
-             . number_format(abs($pct), 1) . '%</span>';
-    }
-}
-
-if (!function_exists('ui_spark')) {
-    function ui_spark(array $points): string
-    {
-        $n = count($points);
-        if ($n < 2) return '';
-        $max = max(1, max($points));
-        $xy  = [];
-        foreach (array_values($points) as $i => $v) {
-            $xy[] = round($i / ($n - 1) * 100, 2) . ',' . round(30 - max(0, $v) / $max * 26, 2);
-        }
-        $line = implode(' ', $xy);
-        return '<svg class="w-full h-full" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true">'
-             . '<polygon points="0,32 ' . $line . ' 100,32" fill="currentColor" opacity=".1"/>'
-             . '<polyline points="' . $line . '" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
-    }
-}
