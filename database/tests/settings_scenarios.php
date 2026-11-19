@@ -43,8 +43,8 @@ $_SESSION['tenant_id'] = $T;
 $roles = RoleModel::ensureSystemRoles($T);
 $pw = password_hash('pw-123456', PASSWORD_BCRYPT);
 $owner = 'set_own_' . substr(uniqid(), -6); $cashier = 'set_cash_' . substr(uniqid(), -6);
-Database::query("INSERT INTO users (tenant_id, role, role_id, is_active, username, email, email_verified, password_hash) VALUES (?, 'tenant_admin', ?, 1, ?, ?, 1, ?)", [$T, $roles['Owner'], $owner, $owner . '@t.test', $pw]);
-Database::query("INSERT INTO users (tenant_id, role, role_id, is_active, username, email, email_verified, password_hash) VALUES (?, 'member', ?, 1, ?, ?, 1, ?)", [$T, $roles['Cashier'], $cashier, $cashier . '@t.test', $pw]);
+Database::query("INSERT INTO users (tenant_id, role_id, is_active, username, email, email_verified, password_hash) VALUES (?, ?, 1, ?, ?, 1, ?)", [$T, $roles['Owner'], $owner, $owner . '@t.test', $pw]);
+Database::query("INSERT INTO users (tenant_id, role_id, is_active, username, email, email_verified, password_hash) VALUES (?, ?, 1, ?, ?, 1, ?)", [$T, $roles['Cashier'], $cashier, $cashier . '@t.test', $pw]);
 Database::query("DELETE FROM rate_limits");
 
 [$proc, $port] = startTestServer();

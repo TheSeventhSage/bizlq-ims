@@ -44,7 +44,12 @@ check('every inline <script> block has a nonce', !$bare, implode('; ', $bare));
 
 echo "\n=== B: the policy and the assets ===\n";
 $boot = file_get_contents("$root/src/bootstrap.php");
-check("bootstrap sends a script-src with a nonce", (bool)preg_match("/script-src 'self' 'nonce-/", $boot));
+$helpers = file_get_contents("$root/src/Helpers/helpers.php");
+check("bootstrap sends a script-src with a nonce", str_contains($boot, 'csp_send();') && (bool)preg_match("/script-src 'self' 'nonce-/", $helpers));
+$loose = array_filter(array_merge(glob("$root/frontend/*/*.php"), glob("$root/frontend/*/*/*.php"), glob("$root/public/*.php"), glob("$root/src/*/*.php")), fn($f) => str_contains(file_get_contents($f), 'csp_send(true)'));
+check("old pages forbid inline styles; only the printable document allows them",
+    str_contains($helpers, "(\$inlineStyles ? \" 'unsafe-inline'\" : '')") && !str_contains($boot, 'unsafe-inline')
+    && array_map('basename', array_values($loose)) === ['document.php'], implode(', ', array_map('basename', $loose)));
 check("script-src never allows unsafe-inline or unsafe-eval", !preg_match("/script-src[^\"']*'unsafe-(inline|eval)'/", $boot));
 check('the CSP is sent in every environment, not only production', !preg_match('/APP_ENV\s*===\s*.production.\)\s*\{[^}]*Content-Security-Policy/s', $boot));
 $stdAlpine = [];

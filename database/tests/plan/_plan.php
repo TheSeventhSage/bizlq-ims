@@ -27,8 +27,8 @@ function planTenant(string $suffix, string $tier = 'smb', string $plan = 'pro'):
 
 function planUser(int $t, string $name, string $role = 'tenant_admin', ?int $roleId = null): int
 {
-    Database::query("INSERT INTO users (tenant_id, role, role_id, is_active, username, email, email_verified, password_hash) VALUES (?,?,?,1,?,?,1,?)",
-        [$t, $role, $roleId, $name, $name . '@plan.test', password_hash('pw-123456', PASSWORD_BCRYPT)]);
+    Database::query("INSERT INTO users (tenant_id, role_id, is_active, username, email, email_verified, password_hash) VALUES (?,?,1,?,?,1,?)",
+        [$t, $role === 'tenant_admin' && $roleId === null ? ownerRole($t) : $roleId, $name, $name . '@plan.test', password_hash('pw-123456', PASSWORD_BCRYPT)]);
     return (int)Database::lastInsertId();
 }
 

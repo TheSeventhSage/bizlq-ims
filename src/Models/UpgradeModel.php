@@ -194,16 +194,8 @@ class UpgradeModel
             $assigned = (int)Database::fetchValue('SELECT COUNT(*) FROM inventory WHERE tenant_id = ?', [$tenantId]);
             \Ims\Modules\Stock\Stock::clearLocation($tenantId, $locationId);
 
-            // 4) Owner mapping (FR-UPG-10 / FR-RBAC): seed the built-in roles and make the
-            //    founding tenant_admin the Owner. The admin keeps role='tenant_admin' (still
-            //    treated as Owner by Permission), and also gets the Owner role_id for clarity.
-            $roleIds = RoleModel::ensureSystemRoles($tenantId);
-            if (!empty($roleIds['Owner'])) {
-                Database::query(
-                    "UPDATE users SET role_id = ? WHERE tenant_id = ? AND role = 'tenant_admin' AND role_id IS NULL",
-                    [$roleIds['Owner'], $tenantId]
-                );
-            }
+            // 4) Refresh the built-in roles; the founder already holds Owner.
+            RoleModel::ensureSystemRoles($tenantId);
 
             // The wizard's tax, batch and supplier choices are applied (F-054).
             $classes = array_column(Database::fetchAll('SELECT id, name FROM tax_classes WHERE tenant_id = ? AND is_active = 1', [$tenantId]), 'id', 'name');

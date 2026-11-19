@@ -31,7 +31,7 @@ function makeTenant(string $suffix, string $tier, int $crm = 1): int {
     $id = (int)Database::lastInsertId(); $made[] = $id; return $id;
 }
 function makeUser(int $t, string $name): int {
-    Database::query("INSERT INTO users (tenant_id, role, username, email, email_verified, password_hash) VALUES (?, 'tenant_admin', ?, ?, 1, ?)", [$t, $name, "{$name}@lk.test", password_hash('pw-123456', PASSWORD_BCRYPT)]);
+    Database::query("INSERT INTO users (tenant_id, role_id, username, email, email_verified, password_hash) VALUES (?, ?, ?, ?, 1, ?)", [$t, ownerRole($t), $name, "{$name}@lk.test", password_hash('pw-123456', PASSWORD_BCRYPT)]);
     return (int)Database::lastInsertId();
 }
 function makeProduct(int $t): int {
@@ -128,7 +128,7 @@ check('a business that is not switched on is a 404 too', get($port, $q('0803 123
 $jarBB = tempnam(sys_get_temp_dir(), 'lkjar'); login($port, 'lk_b', $jarBB);
 check('over HTTP another business does not see this one customer either', get($port, $q('0803 123 0001'), $jarBB)['json']['found'] === false);
 $acRoles = RoleModel::ensureSystemRoles($T);
-Database::query("INSERT INTO users (tenant_id, role, role_id, username, email, email_verified, password_hash) VALUES (?, 'member', ?, 'lk_acct', 'lk_acct@lk.test', 1, ?)", [$T, $acRoles['Accountant'], password_hash('pw-123456', PASSWORD_BCRYPT)]);
+Database::query("INSERT INTO users (tenant_id, role_id, username, email, email_verified, password_hash) VALUES (?, ?, 'lk_acct', 'lk_acct@lk.test', 1, ?)", [$T, $acRoles['Accountant'], password_hash('pw-123456', PASSWORD_BCRYPT)]);
 $jarAc = tempnam(sys_get_temp_dir(), 'lkjar'); login($port, 'lk_acct', $jarAc);
 $ac = get($port, $q('0803 123 0001'), $jarAc);
 check('an Accountant (no sales.record, no crm.view) is refused the lookup (F-045)', $ac['status'] === 403 && !isset($ac['json']['name']), "status {$ac['status']}");

@@ -1,5 +1,6 @@
 <?php
 // Shared receipt and invoice design; inline styles survive email.
+csp_send(true);
 
 // Lines as quantity times price, then the totals that explain them.
 function doc_sale_figures(array $sale, array $items): array

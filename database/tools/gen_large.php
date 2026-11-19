@@ -49,7 +49,7 @@ function business(PDO $db, string $name, int $products, int $sales, int $returns
     $db->prepare("INSERT INTO tenants (business_name, email, plan, plan_source, tier, enterprise_eligible, tier_activated_at, operating_mode) VALUES (?, ?, 'enterprise', 'override', 'enterprise', 1, NOW(), 'daily')")
        ->execute([$name, strtolower(preg_replace('/\W/', '', $name)) . '@perf.test']);
     $T = (int)$db->lastInsertId();
-    $db->prepare("INSERT INTO users (tenant_id, role, is_active, username, email, email_verified, password_hash) VALUES (?, 'tenant_admin', 1, ?, ?, 1, ?)")
+    $db->prepare("INSERT INTO users (tenant_id, role_id, is_active, username, email, email_verified, password_hash) VALUES (?, ?, 1, ?, ?, 1, ?)")
        ->execute([$T, 'perf' . $T, "perf{$T}@perf.test", password_hash('perfpass123', PASSWORD_BCRYPT)]);
     $U = (int)$db->lastInsertId();
     $db->prepare("INSERT INTO tax_classes (tenant_id, name, rate, is_default) VALUES (?, 'VAT', 7.50, 0)")->execute([$T]);

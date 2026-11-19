@@ -15,10 +15,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $date   = date('Y-m-d');
     $counts = [];
     $notes  = [];
+    $suggested = array_column(OpeningStockModel::getForDate($date), 'suggested_quantity', 'product_id');
+    $field = fn(string $k, $pid, int $max = 500) => is_array($_POST[$k] ?? null) && is_string($_POST[$k][$pid] ?? null) ? Sanitize::string($_POST[$k][$pid], $max) : '';
     foreach ($_POST['qty'] ?? [] as $pid => $qty) {
-        $counts[(int)$pid] = is_string($qty) ? $qty : '';
-        $reason = Sanitize::string($_POST['reason'][$pid] ?? '', 100);
-        $notes[(int)$pid] = trim(($reason !== '' ? "[{$reason}] " : '') . Sanitize::string($_POST['custom_note'][$pid] ?? ''));
+        $pid = (int)$pid;
+        $counts[$pid] = is_string($qty) ? $qty : '';
+        $counted = is_numeric($counts[$pid]);
+        // A reason applies only when the count differs from suggested.
+        $differs = $counted && abs((float)$counts[$pid] - (float)($suggested[$pid] ?? 0)) > 0.00005;
+        $reason = $differs ? $field('reason', $pid, 100) : '';
+        $text = implode(' ', array_filter([$field('notes', $pid), $differs ? $field('custom_note', $pid) : '']));
+        $notes[$pid] = trim(($reason !== '' ? "[{$reason}] " : '') . $text);
     }
     try {
         Ims\Modules\Day\Day::open(Tenant::id(), $date, $counts, $notes);

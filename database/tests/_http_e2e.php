@@ -14,9 +14,9 @@ if ($mode === 'setup') {
     );
     $t = (int)Database::lastInsertId();
     Database::query(
-        "INSERT INTO users (tenant_id, username, email, email_verified, password_hash, role)
-         VALUES (?, 'e2e_admin', 'e2e@bizlq.local', 1, ?, 'tenant_admin')",
-        [$t, password_hash('e2e_pass123', PASSWORD_BCRYPT)]
+        "INSERT INTO users (tenant_id, username, email, email_verified, password_hash, role_id)
+         VALUES (?, 'e2e_admin', 'e2e@bizlq.local', 1, ?, ?)",
+        [$t, password_hash('e2e_pass123', PASSWORD_BCRYPT), RoleModel::ensureSystemRoles($t)['Owner']]
     );
     Database::query("INSERT INTO categories (tenant_id, name) VALUES (?, ?)", [$t, 'E2ECat_' . $t]);
     $c = (int)Database::lastInsertId();

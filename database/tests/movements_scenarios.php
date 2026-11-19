@@ -27,7 +27,7 @@ function makeTenant(string $s): int {
     $id = (int)Database::lastInsertId(); $made[] = $id; return $id;
 }
 function makeUser(int $t, string $name): int {
-    Database::query("INSERT INTO users (tenant_id, role, username, email, email_verified, password_hash) VALUES (?, 'tenant_admin', ?, ?, 1, ?)", [$t, $name, "{$name}@mv.test", password_hash('pw-123456', PASSWORD_BCRYPT)]);
+    Database::query("INSERT INTO users (tenant_id, role_id, username, email, email_verified, password_hash) VALUES (?, ?, ?, ?, 1, ?)", [$t, ownerRole($t), $name, "{$name}@mv.test", password_hash('pw-123456', PASSWORD_BCRYPT)]);
     return (int)Database::lastInsertId();
 }
 function makeProduct(int $t, string $name): int {

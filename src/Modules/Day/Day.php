@@ -105,8 +105,9 @@ final class Day
             $mine = array_map('intval', array_column(Database::fetchAll('SELECT id FROM products WHERE tenant_id = ?', [$tid]), 'id'));
             foreach (self::counted($counts) as $pid => $q) {
                 if (!in_array($pid, $mine, true)) throw new RuntimeException('A count names a product that is not yours.');
-                Database::query('INSERT INTO opening_stock_records (tenant_id, product_id, record_date, quantity_recorded, notes) VALUES (?,?,?,?,NULL)
-                                 ON DUPLICATE KEY UPDATE quantity_recorded = VALUES(quantity_recorded)', [$tid, $pid, $today, Qty::str($q)]);
+                $note = ($notes[$pid] ?? '') !== '' ? mb_substr($notes[$pid], 0, 1000) : null;
+                Database::query('INSERT INTO opening_stock_records (tenant_id, product_id, record_date, quantity_recorded, notes) VALUES (?,?,?,?,?)
+                                 ON DUPLICATE KEY UPDATE quantity_recorded = VALUES(quantity_recorded), notes = VALUES(notes)', [$tid, $pid, $today, Qty::str($q), $note]);
                 Stock::count($tid, $pid, Qty::str($q), 'opening_count', null, ($notes[$pid] ?? '') !== '' ? $notes[$pid] : "Opening count for {$today}");
             }
             Database::query("INSERT INTO business_days (tenant_id, `date`, status, opened_at) VALUES (?, ?, 'open', NOW())", [$tid, $today]);

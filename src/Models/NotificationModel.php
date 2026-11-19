@@ -26,7 +26,8 @@ class NotificationModel
     private static function ownerEmail(int $tenantId): ?string
     {
         return Database::fetchValue(
-            "SELECT email FROM users WHERE tenant_id = ? ORDER BY (role='tenant_admin') DESC, id ASC LIMIT 1",
+            "SELECT u.email FROM users u LEFT JOIN roles r ON r.id = u.role_id AND r.tenant_id = u.tenant_id
+             WHERE u.tenant_id = ? ORDER BY (r.name = 'Owner' AND r.is_system = 1) DESC, u.id ASC LIMIT 1",
             [$tenantId]
         );
     }

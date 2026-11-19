@@ -24,7 +24,7 @@ register_shutdown_function(function () use ($T) {
         try { Database::query("DELETE FROM `{$tbl}` WHERE " . ($tbl === 'tenants' ? 'id' : 'tenant_id') . ' = ?', [$T]); } catch (Throwable) {}
     }
 });
-Database::query("INSERT INTO users (tenant_id, role, is_active, username, email, email_verified, password_hash) VALUES (?, 'tenant_admin', 1, ?, ?, 1, 'x')", [$T, 'golden_' . uniqid(), uniqid() . '@golden.test']);
+Database::query("INSERT INTO users (tenant_id, role_id, is_active, username, email, email_verified, password_hash) VALUES (?, ?, 1, ?, ?, 1, 'x')", [$T, ownerRole($T), 'golden_' . uniqid(), uniqid() . '@golden.test']);
 $U = (int)Database::lastInsertId();
 $_SESSION['tenant_id'] = $T; $_SESSION['user_id'] = $U;
 if (method_exists('LocationModel', 'ensureMain')) LocationModel::ensureMain($T);

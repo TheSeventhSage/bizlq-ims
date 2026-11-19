@@ -1,4 +1,6 @@
 <?php
+// The business's Owner role id, creating built-in roles first.
+function ownerRole(int $t): int { static $c = []; return $c[$t] ??= RoleModel::ensureSystemRoles($t)['Owner']; }
 // Boots the app for a test script, on the test database only.
 require_once __DIR__ . '/_test_env.php';
 require_once __DIR__ . '/../../src/bootstrap.php';

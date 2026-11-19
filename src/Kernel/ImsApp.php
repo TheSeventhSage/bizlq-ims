@@ -59,7 +59,7 @@ final class ImsApp extends App
         $uid = (int)$s->get('user_id', 0);
         $tid = (int)$s->get('tenant_id', 0);
         if ($uid <= 0 || $tid <= 0) return null;
-        $u = \Database::fetchOne('SELECT id, tenant_id, username, role, role_id, is_active, email_verified FROM users WHERE id = ? AND tenant_id = ?', [$uid, $tid]);
+        $u = \Database::fetchOne('SELECT id, tenant_id, username, role_id, is_active, email_verified FROM users WHERE id = ? AND tenant_id = ?', [$uid, $tid]);
         // Like Auth::require: a user no longer allowed is signed out.
         if (!$u || !(int)$u['is_active'] || !(int)$u['email_verified']) { $s->destroy(); return null; }
         return $u;

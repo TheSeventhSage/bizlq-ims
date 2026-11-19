@@ -364,6 +364,14 @@ function jsonResponse(array $data, int $code = 200): never
     exit;
 }
 
+// Old pages' policy; only printable documents may use inline styles.
+function csp_send(bool $inlineStyles = false): void
+{
+    if (PHP_SAPI === 'cli' || headers_sent()) return;
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-" . csp_nonce() . "'; "
+         . "style-src 'self'" . ($inlineStyles ? " 'unsafe-inline'" : '') . "; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'self'");
+}
+
 /**
  * The Content-Security-Policy nonce for this request. Put it on every inline <script>:
  * <script nonce="<?= csp_nonce() ?>">. A fresh value per request, generated on first use.

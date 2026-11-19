@@ -1,6 +1,6 @@
 <?php
 // Open the business day: count each product, explain any change.
-$reasonOptions = array_combine($reasons, $reasons);
+$reasonOptions = ['' => 'Choose a reason'] + array_combine($reasons, $reasons);
 ?>
 <?= bz_page('Open business day', ['subtitle' => 'Opening the day for ' . date('D, j M Y', strtotime($date)) . '.']) ?>
 <?= bz_card_open(['pad' => false, 'class' => 'overflow-hidden']) ?>
@@ -53,6 +53,7 @@ document.querySelectorAll('.opening-qty').forEach(input => {
     const changed = !isNaN(current) && Math.abs(current - original) > 0.0001;
     reasonRow.classList.toggle('hidden', !changed);
     note.required = changed;
+    reasonRow.querySelector("select").required = changed;
   };
   input.addEventListener('input', toggle);
   input.addEventListener('change', toggle);

@@ -34,9 +34,9 @@ register_shutdown_function(function () use ($TENANT) {
 
 function makeUser(int $tenant, string $u, string $role, ?int $roleId, string $pw = 'password123'): int {
     Database::query(
-        "INSERT INTO users (tenant_id, role, role_id, is_active, username, email, email_verified, password_hash)
-         VALUES (?,?,?,1,?,?,1,?)",
-        [$tenant, $role, $roleId, $u, $u . '@rbac.local', password_hash($pw, PASSWORD_BCRYPT)]
+        "INSERT INTO users (tenant_id, role_id, is_active, username, email, email_verified, password_hash)
+         VALUES (?,?,1,?,?,1,?)",
+        [$tenant, $role === 'tenant_admin' && $roleId === null ? ownerRole($tenant) : $roleId, $u, $u . '@rbac.local', password_hash($pw, PASSWORD_BCRYPT)]
     );
     return (int)Database::lastInsertId();
 }

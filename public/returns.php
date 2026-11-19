@@ -49,7 +49,7 @@ if ($action === 'new') {
 
     if (!$sale) {
         // Step 1 - choose the sale being returned against.
-        $recent = SaleModel::all(['status' => 'completed'], 1);
+        $recent = SaleModel::all(['status' => 'completed'], max(1, (int)(is_string($_GET['page'] ?? null) ? $_GET['page'] : 1)));
         ob_start();
         require FRONTEND_PATH . '/pages/returns/pick_sale.php';
         renderView('', ['pageTitle' => 'New Return', 'content' => ob_get_clean()]);
@@ -67,7 +67,7 @@ if ($action === 'new') {
 }
 
 // ── List ──────────────────────────────────────────────────────────────────────
-$result = ReturnModel::all(max(1, (int)($_GET['page'] ?? 1)));
+$result = ReturnModel::all(max(1, (int)(is_string($_GET['page'] ?? null) ? $_GET['page'] : 1)));
 ob_start();
 require FRONTEND_PATH . '/pages/returns/list.php';
 renderView('', ['pageTitle' => 'Returns', 'content' => ob_get_clean()]);

@@ -78,7 +78,7 @@ Database::query("DELETE FROM rate_limits WHERE bucket LIKE 'internal%'");
 // ── fixtures ──────────────────────────────────────────────────────────────────
 $T = makeTenant('smb', 'smb');
 useTenant($T);
-Database::query("INSERT INTO users (tenant_id, role, username, email, email_verified, password_hash) VALUES (?, 'tenant_admin', 'integ_ada', 'integ-ada@bizlq.local', 1, 'x')", [$T]);
+Database::query("INSERT INTO users (tenant_id, role_id, username, email, email_verified, password_hash) VALUES (?, ?, 'integ_ada', 'integ-ada@bizlq.local', 1, 'x')", [$T, ownerRole($T)]);
 $_SESSION['user_id'] = (int)Database::lastInsertId();
 $P = makeProduct($T, 'Peak Milk 400g', 100, 10000);
 BusinessDayModel::openDay();

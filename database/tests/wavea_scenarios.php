@@ -85,13 +85,11 @@ echo "\n=== WA-8: migration 043 keeps custom till roles and legacy owners ===\n"
 Database::query("INSERT INTO roles (tenant_id, name, is_system) VALUES (?, 'Till only', 0)", [$T]);
 $tillRole = (int)Database::lastInsertId();
 Database::query("INSERT INTO role_permissions (tenant_id, role_id, permission_id) SELECT ?, ?, id FROM permissions WHERE `key` = 'sales.record'", [$T, $tillRole]);
-Database::query("INSERT INTO users (tenant_id, role, role_id, is_active, username, email, email_verified, password_hash) VALUES (?, 'tenant_admin', NULL, 1, ?, ?, 1, 'x')", [$T, 'legacy_' . uniqid(), uniqid() . '@t.test']);
-$legacy = (int)Database::lastInsertId();
 $pdo = Database::getInstance();
 ob_start(); require __DIR__ . '/../migrations/043_role_gaps.php'; ob_end_clean();
 $keys = array_column(Database::fetchAll('SELECT p.`key` FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id WHERE rp.role_id = ? ORDER BY 1', [$tillRole]), 'key');
 check('a custom till role keeps products, stock and orders', !array_diff(['orders.manage', 'products.view', 'sales.record', 'stock.view'], $keys), implode(',', $keys));
-check('a legacy tenant_admin gets the Owner role', (int)Database::fetchValue('SELECT role_id FROM users WHERE id = ?', [$legacy]) === (int)Database::fetchValue("SELECT id FROM roles WHERE tenant_id = ? AND name = 'Owner'", [$T]));
+check('043 runs again safely once the old role column is gone', !Database::fetchOne("SHOW COLUMNS FROM users LIKE 'role'"));
 
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);
 printf("\n%s  %d/%d checks passed.\n", $passed === $total ? 'ALL GREEN' : 'FAILURES', $passed, $total);

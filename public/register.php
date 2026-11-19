@@ -62,9 +62,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             // 2. Tenant-admin user (unverified)
             Database::query(
-                "INSERT INTO users (tenant_id, username, email, email_verified, password_hash, role)
-                 VALUES (?,?,?,0,?, 'tenant_admin')",
-                [$tenantId, $username, $email, password_hash($password, PASSWORD_BCRYPT)]
+                "INSERT INTO users (tenant_id, username, email, email_verified, password_hash, role_id)
+                 VALUES (?,?,?,0,?,?)",
+                [$tenantId, $username, $email, password_hash($password, PASSWORD_BCRYPT), RoleModel::ensureSystemRoles($tenantId)['Owner']]
             );
             $userId = (int)Database::lastInsertId();
 

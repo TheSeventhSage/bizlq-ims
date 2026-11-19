@@ -3,7 +3,7 @@
  * UserModel - tenant user management for RBAC (FR-RBAC-01/07).
  *
  * A tenant may have multiple users, each with a unique email/username platform-wide. The
- * founding Owner (the original tenant_admin) is protected: it can't be deleted, deactivated,
+ * founding Owner is protected: it can't be deleted, deactivated,
  * or stripped of ownership, and at least one Owner must always remain (FR-RBAC-07).
  */
 class UserModel
@@ -14,15 +14,14 @@ class UserModel
         $tenantId ??= Tenant::id();
         $ownerRoleId = RoleModel::ownerRoleId($tenantId);
         $rows = Database::fetchAll(
-            "SELECT u.id, u.username, u.email, u.role, u.role_id, u.is_active, u.last_login_at,
+            "SELECT u.id, u.username, u.email, u.role_id, u.is_active, u.last_login_at,
                     r.name AS role_name
              FROM users u LEFT JOIN roles r ON r.id = u.role_id AND r.tenant_id = u.tenant_id
              WHERE u.tenant_id = ? ORDER BY u.created_at",
             [$tenantId]
         );
         foreach ($rows as &$r) {
-            $r['is_owner'] = ($r['role'] === 'tenant_admin')
-                || ($ownerRoleId !== null && (int)$r['role_id'] === $ownerRoleId);
+            $r['is_owner'] = $ownerRoleId !== null && (int)$r['role_id'] === $ownerRoleId;
             $r['role_label'] = $r['is_owner'] ? 'Owner' : ($r['role_name'] ?? 'No role');
         }
         return $rows;
@@ -39,17 +38,14 @@ class UserModel
     {
         $tenantId ??= Tenant::id();
         $ownerRoleId = RoleModel::ownerRoleId($tenantId);
-        $sql = "SELECT COUNT(*) FROM users WHERE tenant_id = ? AND is_active = 1 AND (role = 'tenant_admin'";
-        $params = [$tenantId];
-        if ($ownerRoleId !== null) { $sql .= ' OR role_id = ?'; $params[] = $ownerRoleId; }
-        $sql .= ')';
-        return (int)Database::fetchValue($sql, $params);
+        if ($ownerRoleId === null) return 0;
+        return (int)Database::fetchValue('SELECT COUNT(*) FROM users WHERE tenant_id = ? AND is_active = 1 AND role_id = ?', [$tenantId, $ownerRoleId]);
     }
 
     public static function isOwnerRow(array $u, ?int $tenantId = null): bool
     {
         $ownerRoleId = RoleModel::ownerRoleId($tenantId);
-        return ($u['role'] === 'tenant_admin') || ($ownerRoleId !== null && (int)$u['role_id'] === $ownerRoleId);
+        return $ownerRoleId !== null && (int)$u['role_id'] === $ownerRoleId;
     }
 
     /**
@@ -72,8 +68,8 @@ class UserModel
 
         try {
             Database::query(
-                "INSERT INTO users (tenant_id, role, role_id, is_active, username, email, email_verified, password_hash)
-                 VALUES (?, 'member', ?, 1, ?, ?, 1, ?)",
+                "INSERT INTO users (tenant_id, role_id, is_active, username, email, email_verified, password_hash)
+                 VALUES (?, ?, 1, ?, ?, 1, ?)",
                 [$tenantId, $roleId, $username, $email, password_hash($password, PASSWORD_BCRYPT)]
             );
             AuditModel::log('user.create', 'user', (int)Database::lastInsertId(),
@@ -111,7 +107,7 @@ class UserModel
             if (!$active && self::isOwnerRow($user, $tenantId)) {
                 $ownerRoleId = RoleModel::ownerRoleId($tenantId);
                 // Counted from the locked rows, never from a stale snapshot.
-                $owners = Database::fetchAll("SELECT id, is_active FROM users WHERE tenant_id = ? AND (role = 'tenant_admin' OR role_id = ?) ORDER BY id FOR UPDATE", [$tenantId, $ownerRoleId ?? 0]);
+                $owners = Database::fetchAll("SELECT id, is_active FROM users WHERE tenant_id = ? AND role_id = ? ORDER BY id FOR UPDATE", [$tenantId, $ownerRoleId ?? 0]);
                 if (count(array_filter($owners, fn($o) => (int)$o['is_active'] === 1)) <= 1) return false;
             }
             Database::query('UPDATE users SET is_active = ? WHERE id = ? AND tenant_id = ?', [$active ? 1 : 0, $id, $tenantId]);

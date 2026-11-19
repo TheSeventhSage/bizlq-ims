@@ -35,8 +35,8 @@ function makeTenant(string $suffix, string $tier, int $crm = 1, string $plan = '
     $id = (int)Database::lastInsertId(); $made[] = $id; return $id;
 }
 function makeUser(int $t, string $name, string $role = 'tenant_admin', ?int $roleId = null, int $active = 1): int {
-    Database::query("INSERT INTO users (tenant_id, role, role_id, is_active, username, email, email_verified, password_hash) VALUES (?,?,?,?,?,?,1,?)",
-        [$t, $role, $roleId, $active, $name, "{$name}@sso.test", password_hash('pw-123456', PASSWORD_BCRYPT)]);
+    Database::query("INSERT INTO users (tenant_id, role_id, is_active, username, email, email_verified, password_hash) VALUES (?,?,?,?,?,1,?)",
+        [$t, $role === 'tenant_admin' && $roleId === null ? ownerRole($t) : $roleId, $active, $name, "{$name}@sso.test", password_hash('pw-123456', PASSWORD_BCRYPT)]);
     return (int)Database::lastInsertId();
 }
 register_shutdown_function(function () use (&$made) {

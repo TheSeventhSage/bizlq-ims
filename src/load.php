@@ -68,3 +68,6 @@ register_shutdown_function(function (): void {
 
 // A web request stops with a clear page if migrations are pending.
 if (PHP_SAPI !== 'cli') SchemaGuard::check();
+
+// Query values are single strings; a tampered list becomes empty.
+if (PHP_SAPI !== 'cli') $_GET = array_map(fn($v) => is_array($v) ? '' : $v, $_GET);

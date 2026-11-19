@@ -16,11 +16,7 @@ if (APP_ENV === 'production') {
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
-// Old pages still use inline style attributes; routed pages get their own policy.
-if (PHP_SAPI !== 'cli') {
-    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-" . csp_nonce() . "'; "
-         . "style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'self'");
-}
+csp_send();
 
 // Super-admin and webhooks run without the tenant session.
 if (!defined('IMS_NO_TENANT_SESSION')) {

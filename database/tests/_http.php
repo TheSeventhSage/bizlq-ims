@@ -35,8 +35,8 @@ function roleBusiness(string $tier = 'enterprise'): array
     $users = [];
     foreach (['Owner', 'Manager', 'Cashier', 'Accountant'] as $role) {
         $u = strtolower($role) . '_' . substr(uniqid(), -7);
-        Database::query("INSERT INTO users (tenant_id, role, role_id, is_active, username, email, email_verified, password_hash) VALUES (?, ?, ?, 1, ?, ?, 1, ?)",
-            [$t, $role === 'Owner' ? 'tenant_admin' : 'member', $roles[$role], $u, $u . '@t.test', password_hash('pw-123456', PASSWORD_BCRYPT)]);
+        Database::query("INSERT INTO users (tenant_id, role_id, is_active, username, email, email_verified, password_hash) VALUES (?, ?, 1, ?, ?, 1, ?)",
+            [$t, $roles[$role], $u, $u . '@t.test', password_hash('pw-123456', PASSWORD_BCRYPT)]);
         $users[$role] = $u;
     }
     register_shutdown_function(function () use ($t) {

@@ -249,8 +249,8 @@ check('the in-transit count is zero again', TransferModel::inTransitCount($T) ==
 echo "\n=== P: users assigned to locations (FR-RBAC-06) ===\n";
 $roleIds = RoleModel::ensureSystemRoles($T);
 $mkUser = function (string $name, string $role, ?int $roleId) use ($T): int {
-    Database::query("INSERT INTO users (tenant_id, role, role_id, is_active, username, email, email_verified, password_hash) VALUES (?,?,?,1,?,?,1,'x')",
-        [$T, $role, $roleId, $name, $name . '@loc.test']);
+    Database::query("INSERT INTO users (tenant_id, role_id, is_active, username, email, email_verified, password_hash) VALUES (?,?,1,?,?,1,'x')",
+        [$T, $role === 'tenant_admin' && $roleId === null ? ownerRole($T) : $roleId, $name, $name . '@loc.test']);
     return (int)Database::fetchValue('SELECT LAST_INSERT_ID()');
 };
 $ownerU   = $mkUser('loc_owner', 'tenant_admin', null);

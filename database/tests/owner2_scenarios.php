@@ -227,6 +227,26 @@ $r = http($port, 'POST', '/closing_stock.php', $jw, ['csrf_token' => token($home
 check('a close posted by hand is refused and changes nothing', $r['status'] === 302 && day($W, $today)['status'] === 'open' && onHand($PW) === 5.0);
 $jm = login($port, $users = roleBusiness('smb')[1]['Owner']);
 check('a manual business still gets the close screen', http($port, 'GET', '/opening_stock.php?gate=1', $jm)['status'] === 200);
+[$N, $uN] = biz('smb', 'daily'); $_SESSION['tenant_id'] = $N;
+$PN1 = item($N, 'Note kept', 5); $PN2 = item($N, 'Count changed', 5);
+$jn = login($port, $uN['Owner']);
+$og = http($port, 'GET', '/opening_stock.php?gate=1', $jn);
+$r = http($port, 'POST', '/opening_stock.php', $jn, ['csrf_token' => token($og['body']), 'qty' => [$PN1 => '5', $PN2 => '3'],
+    'notes' => [$PN1 => 'shelf A', $PN2 => ''], 'reason' => [$PN1 => 'Unrecorded Sale', $PN2 => 'Counting Error'], 'custom_note' => [$PN1 => 'ignored', $PN2 => 'two missing']]);
+$on = fn($p) => Database::fetchValue('SELECT notes FROM opening_stock_records WHERE tenant_id = ? AND product_id = ? AND record_date = ?', [$N, $p, $today]);
+check('an opening note is saved, with no reason when the count matches', $r['status'] === 302 && $on($PN1) === 'shelf A', var_export($on($PN1), true));
+check('a changed opening count keeps its reason and explanation', $on($PN2) === '[Counting Error] two missing', var_export($on($PN2), true));
+$firstSale = (int)sell($PN1, 0.01)['sale_id'];
+for ($i = 0; $i < ITEMS_PER_PAGE; $i++) sell($PN1, 0.01);
+$ids = fn($p) => preg_match_all('/sale_id=(\d+)/', http($port, 'GET', '/returns.php?action=new&page=' . $p, $jn)['body'], $m) ? array_unique($m[1]) : [];
+[$pg1, $pg2] = [$ids(1), $ids(2)];
+check('the return sale picker moves to page 2', $firstSale > 0 && count($pg1) === ITEMS_PER_PAGE && count($pg2) === 1 && !array_intersect($pg1, $pg2), count($pg1) . ' then ' . count($pg2));
+$bad = [];
+foreach (['/inventory.php', '/movements.php', '/returns.php', '/returns.php?action=new&', '/sales.php', '/reports.php', '/expenses.php', '/settings'] as $u) {
+    $r = http($port, 'GET', $u . (str_contains($u, '?') ? '' : '?') . 'search[]=a&cat[]=b&page[]=2&sort[]=x&dir[]=y&from[]=1&to[]=2&type[]=z&report[]=q&s[]=w', $jn);
+    if ($r['status'] >= 500) $bad[] = $u . ' ' . $r['status'];
+}
+check('list values in a web address never cause an error page', !$bad, implode(', ', $bad));
 $sp = http($port, 'GET', '/settings', $jw);
 check('settings names the modes in plain words', str_contains($sp['body'], 'Automatic: opens and closes at midnight') && str_contains($sp['body'], 'Manual: you open and close each day'));
 $r = http($port, 'POST', '/settings', $jw, ['csrf_token' => token($sp['body']), 'day__mode' => 'daily', 'cash__variance_threshold' => '0']);

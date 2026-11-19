@@ -2,10 +2,9 @@
 /**
  * Permission - Role-Based Access Control checks for the current tenant user (FR-RBAC-05).
  *
- * Backward-compatible & SMB-transparent (INV-1 / FR-RBAC-08): a tenant's original single
- * admin has role='tenant_admin' with role_id NULL and is treated as the OWNER - full access,
- * no role UI, nothing to configure. RBAC only surfaces for Enterprise tenants that create
- * additional users/roles (Tier::feature('rbac')).
+ * SMB-transparent (INV-1 / FR-RBAC-08): a business's founder holds the built-in Owner role,
+ * with full access and nothing to configure. RBAC only surfaces for Enterprise tenants that
+ * create additional users/roles (Tier::feature('rbac')).
  *
  * The Owner role is all-powerful and cannot be constrained here (FR-RBAC-07). Every other
  * user's rights are the union of their role's granted permission keys.
@@ -35,30 +34,28 @@ class Permission
     private static ?array $cacheLimits = null;
     private static ?bool  $cacheOwner = null;
 
-    /** The current user's role context: role, role_id, role_name, is_system. */
+    /** The current user's role context: role_id, role_name, is_system. */
     private static function context(): array
     {
         $uid = $_SESSION['user_id'] ?? null;
-        if (!$uid) return ['role' => null, 'role_id' => null, 'role_name' => null, 'is_system' => 0];
+        if (!$uid) return ['role_id' => null, 'role_name' => null, 'is_system' => 0];
         return Database::fetchOne(
-            "SELECT u.role, u.role_id, r.name AS role_name, r.is_system
+            "SELECT u.role_id, r.name AS role_name, r.is_system
              FROM users u
              LEFT JOIN roles r ON r.id = u.role_id AND r.tenant_id = u.tenant_id
              WHERE u.id = ?",
             [$uid]
-        ) ?? ['role' => null, 'role_id' => null, 'role_name' => null, 'is_system' => 0];
+        ) ?? ['role_id' => null, 'role_name' => null, 'is_system' => 0];
     }
 
     /**
-     * Is the current user an Owner? True for the legacy/SMB single admin (role='tenant_admin')
-     * and for a user assigned the system 'Owner' role. Owners bypass all permission checks.
+     * Is the current user an Owner (the system 'Owner' role)? Owners bypass all permission checks.
      */
     public static function isOwner(): bool
     {
         if (self::$cacheOwner !== null) return self::$cacheOwner;
         $c = self::context();
-        $owner = ($c['role'] === 'tenant_admin')
-              || ((int)($c['is_system'] ?? 0) === 1 && ($c['role_name'] ?? '') === 'Owner');
+        $owner = (int)($c['is_system'] ?? 0) === 1 && ($c['role_name'] ?? '') === 'Owner';
         return self::$cacheOwner = $owner;
     }
 

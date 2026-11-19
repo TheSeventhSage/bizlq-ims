@@ -115,14 +115,13 @@ class SsoModel
     }
 
     /**
-     * Role name and the CRM permission keys of a user. The original single admin (role tenant_admin, no role row) is
-     * the Owner and holds both keys; everyone else holds what their role grants.
+     * Role name and the CRM permission keys of a user. The Owner holds both keys;
+     * everyone else holds what their role grants.
      *
      * @return array{0:string, 1:string[]}
      */
     public static function roleAndPermissions(array $u): array
     {
-        if (($u['role'] ?? '') === 'tenant_admin') return ['Owner', self::PERMISSIONS];
         if (!empty($u['role_id'])) {
             $r = Database::fetchOne('SELECT name, is_system FROM roles WHERE id = ? AND tenant_id = ?', [(int)$u['role_id'], (int)$u['tenant_id']]);
             if ($r) {

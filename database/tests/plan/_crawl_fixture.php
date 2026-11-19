@@ -14,7 +14,7 @@ if (($argv[1] ?? '') === 'remove') {
 }
 Database::query("INSERT INTO tenants (business_name, email, plan, plan_source, tier, operating_mode) VALUES ('__PLAN__ crawl', ?, 'enterprise', 'override', 'enterprise', 'daily')", ['crawl' . uniqid() . '@bizlq.local']);
 $t = (int)Database::lastInsertId();
-Database::query("INSERT INTO users (tenant_id, role, is_active, username, email, email_verified, password_hash) VALUES (?, 'tenant_admin', 1, 'plan_crawl', 'plan_crawl@plan.test', 1, ?)", [$t, password_hash('pw-123456', PASSWORD_BCRYPT)]);
+Database::query("INSERT INTO users (tenant_id, role_id, is_active, username, email, email_verified, password_hash) VALUES (?, ?, 1, 'plan_crawl', 'plan_crawl@plan.test', 1, ?)", [$t, ownerRole($t), password_hash('pw-123456', PASSWORD_BCRYPT)]);
 $u = (int)Database::lastInsertId();
 $_SESSION['tenant_id'] = $t; $_SESSION['user_id'] = $u;
 $roles = RoleModel::ensureSystemRoles($t);

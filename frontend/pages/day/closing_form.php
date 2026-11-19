@@ -1,6 +1,6 @@
 <?php
 // Close the business day: count, see the variance, explain differences.
-$reasonOptions = array_combine($reasons, $reasons);
+$reasonOptions = ['' => 'Choose a reason'] + array_combine($reasons, $reasons);
 ?>
 <?= bz_page('Close business day', ['subtitle' => 'Closing the day for ' . date('D, j M Y', strtotime($date)) . '. Counting is optional.']) ?>
 <?= bz_card_open(['pad' => false, 'class' => 'overflow-hidden']) ?>
@@ -63,6 +63,7 @@ document.querySelectorAll('.variance-input').forEach(input => {
     const differs = counted && Math.abs(variance) > 0.0001;
     reasonRow.classList.toggle('hidden', !differs);
     note.required = differs;
+    reasonRow.querySelector("select").required = differs;
   };
   input.addEventListener('input', handle);
   input.addEventListener('change', handle);

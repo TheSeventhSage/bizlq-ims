@@ -46,9 +46,9 @@ if ($mode === 'create') {
     $tid = (int)Database::lastInsertId();
 
     Database::query(
-        "INSERT INTO users (tenant_id, role, is_active, username, email, email_verified, password_hash)
-         VALUES (?, 'tenant_admin', 1, 'demo', 'demo@bizlq.local', 1, ?)",
-        [$tid, password_hash('demopass123', PASSWORD_BCRYPT)]
+        "INSERT INTO users (tenant_id, role_id, is_active, username, email, email_verified, password_hash)
+         VALUES (?, ?, 1, 'demo', 'demo@bizlq.local', 1, ?)",
+        [$tid, RoleModel::ensureSystemRoles($tid)['Owner'], password_hash('demopass123', PASSWORD_BCRYPT)]
     );
 
     // Two categories + products (some low / out of stock so notifications show).

@@ -31,7 +31,7 @@ $file  = $dir . '/' . DB_NAME . '_backup_' . $stamp . '.sql';
 
 // Password is passed via the MYSQL_PWD env var, NOT the command line (which is visible in process
 // listings). Host/user/db come from config.
-$env = ['MYSQL_PWD' => DB_PASS] + $_SERVER;
+$env = ['MYSQL_PWD' => DB_PASS] + array_filter($_SERVER, 'is_scalar');
 $cmd = escapeshellarg($dump)
      . ' --host=' . escapeshellarg(DB_HOST)
      . ' --user=' . escapeshellarg(DB_USER)

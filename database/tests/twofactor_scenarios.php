@@ -54,8 +54,8 @@ register_shutdown_function(function () use ($T) {
     fwrite(STDOUT, "\nCleaned up test tenant #{$T}.\n");
 });
 $secret = Totp::generateSecret();
-Database::query("INSERT INTO users (tenant_id, role, is_active, username, email, email_verified, password_hash, totp_secret, totp_enabled) VALUES (?, 'tenant_admin', 1, 'tfa_user', 'tfa@2fa.test', 1, ?, ?, 1)",
-    [$T, password_hash('pw-123456', PASSWORD_BCRYPT), Totp::encrypt($secret)]);
+Database::query("INSERT INTO users (tenant_id, role_id, is_active, username, email, email_verified, password_hash, totp_secret, totp_enabled) VALUES (?, ?, 1, 'tfa_user', 'tfa@2fa.test', 1, ?, ?, 1)",
+    [$T, ownerRole($T), password_hash('pw-123456', PASSWORD_BCRYPT), Totp::encrypt($secret)]);
 $uid = (int)Database::fetchValue('SELECT LAST_INSERT_ID()');
 $plainCodes = Totp::newRecoveryCodes();
 foreach ($plainCodes as $c) Database::query('INSERT INTO user_recovery_codes (user_id, code_hash) VALUES (?,?)', [$uid, Totp::hashRecovery($c)]);
@@ -81,7 +81,7 @@ check('a recovery code signs in', Auth::completeTwoFactor($plainCodes[0]) === tr
 $_SESSION = [];
 Auth::attempt('tfa_user', 'pw-123456');
 check('and works only once', is_string(Auth::completeTwoFactor($plainCodes[0])) && !Auth::check());
-Database::query("INSERT INTO users (tenant_id, role, is_active, username, email, email_verified, password_hash) VALUES (?, 'member', 1, 'plain_user', 'plain@2fa.test', 1, ?)", [$T, password_hash('pw-123456', PASSWORD_BCRYPT)]);
+Database::query("INSERT INTO users (tenant_id, is_active, username, email, email_verified, password_hash) VALUES (?, 1, 'plain_user', 'plain@2fa.test', 1, ?)", [$T, password_hash('pw-123456', PASSWORD_BCRYPT)]);
 $_SESSION = [];
 check('a user with no 2FA is unaffected (signs straight in)', Auth::attempt('plain_user', 'pw-123456') === true && Auth::check());
 

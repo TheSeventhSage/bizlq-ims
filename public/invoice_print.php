@@ -52,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'email
 
 $actions = '';
 if (!empty($inv['customer_email'])) {
-    $actions = '<form method="POST" style="margin:0" data-confirm="Email this invoice to ' . e($inv['customer_email']) . '?">' . CSRF::field()
+    $actions = '<form method="POST" class="m-0" data-confirm="Email this invoice to ' . e($inv['customer_email']) . '?">' . CSRF::field()
              . '<input type="hidden" name="action" value="email"><button type="submit" class="btn btn-quiet">Email to customer</button></form>';
 }
 doc_page($inv['invoice_number'] . ' - ' . $business, $body, BASE_URL . '/invoices.php?action=view&id=' . (int)$inv['id'], $actions, Flash::get());
