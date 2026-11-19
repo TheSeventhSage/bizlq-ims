@@ -97,13 +97,16 @@
       var line = inCart(p.id);
       return '<tr class="hover:bg-surface-2">' +
         '<td class="px-4 sm:px-5 py-3"><span class="block font-medium text-ink [overflow-wrap:anywhere]">' + esc(p.name) + '</span>' +
-        '<span class="sm:hidden mt-0.5 block text-base font-semibold text-ink tabular-nums">' + K.fmt(p.price) + '</span>' +
-        '<span class="sm:hidden mt-1.5 block">' + stockBadge(p) + '</span></td>' +
+        '<span class="sm:hidden mt-1 flex flex-wrap items-center gap-2"><span class="text-sm text-ink-2 tabular-nums">' + K.fmt(p.price) + '</span>' + stockBadge(p) + '</span></td>' +
         '<td class="px-5 py-3 hidden sm:table-cell">' + stockBadge(p) + '</td>' +
         '<td class="px-5 py-3 hidden sm:table-cell text-right text-ink tabular-nums whitespace-nowrap">' + K.fmt(p.price) + '</td>' +
-        '<td class="pl-2 pr-4 sm:px-5 py-3 text-right align-middle w-px"><button type="button" data-pick="' + i + '" class="inline-flex items-center justify-center h-11 min-w-[5.5rem] px-3 rounded-lg text-sm font-semibold whitespace-nowrap ' +
-        (line ? 'bg-primary-soft text-primary-strong border border-primary-border' : 'border border-line text-ink hover:bg-surface-2') + '">' +
-        (line ? 'Added · ' + qtyText(line.qty) : 'Add') + '</button></td></tr>';
+        '<td class="pl-2 pr-4 sm:px-5 py-3 text-right align-middle w-px">' + (line
+          ? '<div class="inline-flex items-center h-11 rounded-lg border border-primary-border bg-primary-soft text-primary-strong">' +
+            '<button type="button" data-less="' + i + '" class="w-11 h-11 text-lg" aria-label="One less">−</button>' +
+            '<span class="min-w-[1.75rem] text-center text-base font-semibold tabular-nums">' + qtyText(line.qty) + '</span>' +
+            '<button type="button" data-pick="' + i + '" class="w-11 h-11 text-lg" aria-label="One more">+</button></div>'
+          : '<button type="button" data-pick="' + i + '" class="inline-flex items-center justify-center h-11 min-w-[5.5rem] px-3 rounded-lg text-sm font-semibold whitespace-nowrap border border-line text-ink hover:bg-surface-2">Add</button>') +
+        '</td></tr>';
     }).join('');
   }
 
@@ -117,17 +120,18 @@
 
   function lineHtml(l, i) {
     var edit = i === open, uoms = cfg.uom && l.p.uoms && l.p.uoms.length, inp = 'w-full h-11 px-3 rounded-lg border border-line bg-surface text-base';
-    var head = '<button type="button" data-open="' + i + '" aria-expanded="' + edit + '" class="w-full flex items-start gap-3 py-3 text-left">' +
-      '<span class="flex-1 min-w-0"><span class="block text-base text-ink truncate">' + esc(l.p.name) + '</span>' +
-      '<span class="block text-sm text-ink-3 tabular-nums">' + qtyText(l.qty) + ' × ' + K.fmt(l.price) + '</span></span>' +
-      '<span class="text-base text-ink tabular-nums" data-total="' + i + '"></span></button>';
+    var bin = '<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+    var head = '<div class="flex items-start gap-3 pt-3"><span class="flex-1 min-w-0 text-base font-semibold text-ink [overflow-wrap:anywhere]">' + esc(l.p.name) + '</span>' +
+      '<span class="text-base font-semibold text-ink tabular-nums" data-total="' + i + '"></span></div>' +
+      '<div class="flex items-center gap-2 pt-2 pb-3"><div class="inline-flex items-center rounded-lg border border-line">' +
+      '<button type="button" data-step="-1" data-i="' + i + '" class="w-11 h-11 text-lg text-ink-2 hover:bg-surface-2 rounded-l-lg" aria-label="One less">−</button>' +
+      '<input type="number" inputmode="decimal" step="0.0001" min="0.0001" value="' + qtyText(l.qty) + '" data-qty="' + i + '" aria-label="Quantity" class="w-12 h-11 text-center text-base font-semibold border-0 bg-transparent">' +
+      '<button type="button" data-step="1" data-i="' + i + '" class="w-11 h-11 text-lg text-ink-2 hover:bg-surface-2 rounded-r-lg" aria-label="One more">+</button></div>' +
+      '<span class="text-sm text-ink-3 tabular-nums" data-unit="' + i + '">× ' + K.fmt(l.price) + '</span>' +
+      '<button type="button" data-open="' + i + '" aria-expanded="' + edit + '" class="ml-auto min-h-[44px] px-2 text-sm font-semibold text-primary-strong hover:underline">' + (edit ? 'Done' : 'Edit') + '</button>' +
+      '<button type="button" data-rm="' + i + '" class="inline-flex items-center justify-center w-11 h-11 rounded-lg text-ink-2 hover:bg-danger-bg hover:text-danger-fg" aria-label="Remove">' + bin + '</button></div>';
     if (!edit) return '<li>' + head + '</li>';
     return '<li>' + head + '<div class="pb-4 space-y-3">' +
-      '<div class="flex items-center gap-3"><div class="inline-flex items-center rounded-lg border border-line">' +
-      '<button type="button" data-step="-1" data-i="' + i + '" class="w-12 h-11 text-lg text-ink-2 hover:bg-surface-2" aria-label="One less">−</button>' +
-      '<input type="number" inputmode="decimal" step="0.0001" min="0.0001" value="' + qtyText(l.qty) + '" data-qty="' + i + '" aria-label="Quantity" class="w-16 h-11 text-center text-base border-x border-line bg-surface">' +
-      '<button type="button" data-step="1" data-i="' + i + '" class="w-12 h-11 text-lg text-ink-2 hover:bg-surface-2" aria-label="One more">+</button></div>' +
-      '<button type="button" data-rm="' + i + '" class="ml-auto min-h-[44px] px-2 text-sm font-medium text-danger-fg hover:underline">Remove</button></div>' +
       '<label class="block text-sm text-ink-3">Price (₦)<input type="number" step="0.01" min="0" value="' + K.input(l.price) + '" data-price="' + i + '" class="mt-1 ' + inp + '"></label>' +
       (cfg.tax ? '<label class="block text-sm text-ink-3">Discount (₦)<input type="number" step="0.01" min="0" value="' + K.input(l.disc) + '" data-disc="' + i + '" class="mt-1 ' + inp + '"></label>' : '') +
       (uoms ? '<label class="block text-sm text-ink-3">Unit<select data-uom="' + i + '" class="mt-1 ' + inp + '"><option value="">' + esc(l.p.unit) + '</option>' +
@@ -226,7 +230,12 @@
   if (catSel) catSel.addEventListener('change', function () { cat = parseInt(catSel.value, 10) || 0; load(); });
 
   list.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-pick]'); if (b) add(shown[+b.getAttribute('data-pick')]);
+    var b = e.target.closest('[data-pick]'); if (b) { add(shown[+b.getAttribute('data-pick')]); return; }
+    var less = e.target.closest('[data-less]'), l = less && inCart(shown[+less.getAttribute('data-less')].id);
+    if (!l) return;
+    var q = Math.round((l.qty - 1) * 10000) / 10000;
+    if (q <= 0) { cart.splice(cart.indexOf(l), 1); open = -1; } else l.qty = q;
+    renderCart(); renderList();
   });
 
   linesEl.addEventListener('click', function (e) {
@@ -246,8 +255,8 @@
     else if (t.hasAttribute('data-price')) { i = +t.getAttribute('data-price'); cart[i].price = Math.max(0, K.parse(t.value)); }
     else if (t.hasAttribute('data-disc')) { i = +t.getAttribute('data-disc'); cart[i].disc = Math.max(0, K.parse(t.value)); }
     else return;
-    var head = linesEl.querySelector('[data-open="' + i + '"] .text-sm');
-    if (head) head.textContent = qtyText(cart[i].qty) + ' × ' + K.fmt(cart[i].price);
+    var head = linesEl.querySelector('[data-unit="' + i + '"]');
+    if (head) head.textContent = '× ' + K.fmt(cart[i].price);
     totals(); save();
   });
   linesEl.addEventListener('change', function (e) {

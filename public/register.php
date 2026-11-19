@@ -102,79 +102,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
-?>
-<!DOCTYPE html>
-<html lang="en" class="h-full bg-slate-900" data-theme="dark">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Create your BIZLQ account</title>
-  <link rel="stylesheet" href="<?= BASE_URL ?>/assets/vendor/app.css">
-</head>
-<body class="h-full flex items-center justify-center py-10">
-  <div class="w-full max-w-md">
-    <div class="text-center mb-6">
-      <div class="w-14 h-14 bg-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-3 text-white text-2xl font-bold">B</div>
-      <h1 class="text-2xl font-bold text-white">Create your account</h1>
-      <p class="text-slate-400 mt-1"><?= (int)TRIAL_DAYS ?>-day free trial · no card required</p>
-    </div>
 
-    <?php if ($pending): ?>
-    <div class="bg-slate-800 rounded-2xl p-8 text-center">
-      <div class="text-4xl mb-3">📧</div>
-      <h2 class="text-lg font-bold text-white mb-2">Check your email</h2>
-      <p class="text-slate-300 text-sm">We've sent a verification link to your inbox. Click it to activate your account and start your free trial.</p>
-      <a href="<?= BASE_URL ?>/login.php" class="inline-block mt-6 text-blue-400 hover:underline text-sm">← Back to sign in</a>
-    </div>
-    <?php elseif ($warn): ?>
-    <div class="bg-slate-800 rounded-2xl p-8 text-center">
-      <div class="text-4xl mb-3">⚠️</div>
-      <h2 class="text-lg font-bold text-white mb-2">Account created</h2>
-      <p class="text-slate-300 text-sm">Your account was created, but the verification email failed to send. Please contact support to verify your account.</p>
-      <a href="<?= BASE_URL ?>/login.php" class="inline-block mt-6 text-blue-400 hover:underline text-sm">← Back to sign in</a>
-    </div>
-    <?php else: ?>
-    <?php if ($errors): ?>
-    <div class="mb-4 px-4 py-3 bg-red-900/50 border border-red-700 rounded-lg text-red-300 text-sm">
-      <?php foreach ($errors as $err): ?><div><?= e($err) ?></div><?php endforeach; ?>
-    </div>
-    <?php endif; ?>
-
-    <form method="POST" class="bg-slate-800 rounded-2xl p-8 space-y-4">
-      <?= CSRF::field() ?>
-      <div>
-        <label class="block text-sm font-medium text-slate-300 mb-1.5">Business Name</label>
-        <input type="text" name="business_name" required maxlength="200" value="<?= e($old['business_name']) ?>"
-               class="w-full px-4 py-2.5 bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
-      </div>
-      <div>
-        <label class="block text-sm font-medium text-slate-300 mb-1.5">Your Name</label>
-        <input type="text" name="username" required maxlength="100" value="<?= e($old['username']) ?>"
-               class="w-full px-4 py-2.5 bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
-      </div>
-      <div>
-        <label class="block text-sm font-medium text-slate-300 mb-1.5">Email Address</label>
-        <input type="email" name="email" required maxlength="200" value="<?= e($old['email']) ?>"
-               class="w-full px-4 py-2.5 bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
-      </div>
-      <div>
-        <label class="block text-sm font-medium text-slate-300 mb-1.5">Password</label>
-        <input type="password" name="password" required minlength="8" autocomplete="new-password"
-               class="w-full px-4 py-2.5 bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
-               placeholder="At least 8 characters">
-      </div>
-      <div>
-        <label class="block text-sm font-medium text-slate-300 mb-1.5">Confirm Password</label>
-        <input type="password" name="confirm_password" required minlength="8" autocomplete="new-password"
-               class="w-full px-4 py-2.5 bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
-      </div>
-      <button type="submit" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg">Create Account</button>
-    </form>
-    <p class="text-center text-slate-400 text-sm mt-6">
-      Already have an account? <a href="<?= BASE_URL ?>/login.php" class="text-blue-400 hover:underline">Sign in</a>
-    </p>
-    <p class="text-center mt-3"><a href="<?= BASE_URL ?>/landing.php" class="text-slate-500 hover:text-slate-300 text-xs">← Back to home</a></p>
-    <?php endif; ?>
-  </div>
-</body>
-</html>
+require_once VIEW_PATH . '/view_helper.php';
+ob_start();
+require FRONTEND_PATH . '/pages/auth/register.php';
+$content = ob_get_clean();
+$authTitle = 'Create your account';
+require FRONTEND_PATH . '/layouts/auth.php';

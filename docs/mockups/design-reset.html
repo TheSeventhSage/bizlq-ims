@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BIZLQ design reset mockups</title>
+<style>
+@font-face{font-family:"Hanken Grotesk";font-weight:400;src:url("../../public/assets/fonts/hanken-grotesk-400.woff2") format("woff2")}
+@font-face{font-family:"Hanken Grotesk";font-weight:500;src:url("../../public/assets/fonts/hanken-grotesk-500.woff2") format("woff2")}
+@font-face{font-family:"Hanken Grotesk";font-weight:600;src:url("../../public/assets/fonts/hanken-grotesk-600.woff2") format("woff2")}
+@font-face{font-family:"Hanken Grotesk";font-weight:700;src:url("../../public/assets/fonts/hanken-grotesk-700.woff2") format("woff2")}
+:root{
+  --canvas:#F6F7FA;--surface:#FFFFFF;--surface-2:#EEF0F5;--surface-3:#E4E7EF;
+  --text:#14161F;--text-2:#4B4F5E;--text-3:#7A7F91;--border:#E4E7EF;--border-2:#D3D8E2;
+  --primary:#0E9F6E;--primary-strong:#0A6E4C;--primary-soft:#E4F5EE;--primary-border:#C6E9D9;
+  --shell:#08281F;--shell-2:#0F3A2B;--shell-line:#1E5040;--on-shell-muted:#9FBCB0;
+  --success-fg:#15803D;--success-bg:#E7F6EC;--warning-fg:#92600A;--warning-bg:#FBEED9;
+  --danger:#DC2626;--danger-fg:#B91C1C;--danger-bg:#FBE7E4;
+  --shadow-sm:0 1px 2px rgba(20,22,31,.06),0 1px 1px rgba(20,22,31,.04);
+  --shadow-lg:0 30px 70px -24px rgba(15,17,30,.4);
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:400 16px/1.5 "Hanken Grotesk",system-ui,sans-serif;color:var(--text);background:var(--canvas);display:flex;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sm{font-size:14px}.muted{color:var(--text-3)}.b{font-weight:600}.num{text-align:right;font-variant-numeric:tabular-nums}
+
+aside{width:256px;background:var(--shell);color:#fff;display:flex;flex-direction:column;flex:none}
+.brand{display:flex;gap:12px;align-items:center;padding:20px;border-bottom:1px solid var(--shell-line)}
+.logo{width:36px;height:36px;border-radius:10px;background:var(--primary);display:grid;place-items:center}
+.brand b{display:block;line-height:1.2}.brand span{font-size:12px;color:var(--on-shell-muted)}
+nav{flex:1;padding:16px 12px;overflow:hidden}
+nav a{display:flex;gap:12px;align-items:center;height:40px;padding:0 16px;border-radius:8px;color:#DCE8E2;font-size:14px;font-weight:500;margin-bottom:4px}
+nav a.on{background:var(--primary);color:#fff;font-weight:600}
+nav h6{font-size:12px;font-weight:600;color:var(--on-shell-muted);padding:12px 16px 6px}
+.who{display:flex;gap:12px;align-items:center;padding:14px 16px;border-top:1px solid var(--shell-line);font-size:14px}
+.av{width:32px;height:32px;border-radius:50%;background:var(--primary);display:grid;place-items:center;font-weight:700}
+
+.col{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+header{height:72px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;padding:0 24px;flex:none}
+header .t{font-weight:700;font-size:24px;line-height:1.2}header .t small{display:block;font-size:14px;font-weight:400;color:var(--text-3)}
+header .sp{flex:1}
+.bell{position:relative;width:44px;height:44px;display:grid;place-items:center;border-radius:8px}
+.bell i{position:absolute;top:4px;right:2px;min-width:18px;height:18px;border-radius:9px;background:var(--danger);color:#fff;font:700 11px/18px inherit;text-align:center}
+.menu{display:none;width:44px;height:44px;place-items:center;margin-left:-10px}
+main{flex:1;overflow:auto;padding:24px}
+.head{display:flex;align-items:flex-end;gap:12px;margin-bottom:20px}
+.head h1{font-size:24px;line-height:1.25;font-weight:700}
+.head .sp{flex:1}
+
+.btn{height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--border-2);background:var(--surface);font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:8px;justify-content:center;cursor:pointer;white-space:nowrap}
+.btn.p{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.q{border-color:transparent;background:none}
+.btn.d{color:var(--danger-fg)}
+.btn.big{height:52px;font-size:16px;width:100%}
+.ib{width:44px;height:44px;border:0;background:none;border-radius:8px;display:inline-grid;place-items:center;color:var(--text-2);cursor:pointer}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow-sm);overflow:hidden}
+.in{height:44px;border:1px solid var(--border-2);border-radius:8px;background:var(--surface);padding:0 12px;width:100%}
+.search{position:relative;flex:1;max-width:360px}.search svg{position:absolute;left:12px;top:12px;color:var(--text-3)}.search .in{padding-left:40px}
+.tools{display:flex;gap:12px;padding:16px;border-bottom:1px solid var(--border)}.tools .sp{flex:1}
+.tools select{width:auto}
+.badge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:14px;font-weight:500;white-space:nowrap}
+.ok{background:var(--success-bg);color:var(--success-fg)}.low{background:var(--warning-bg);color:var(--warning-fg)}.out{background:var(--danger-bg);color:var(--danger-fg)}
+
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-weight:600;color:var(--text-3);text-align:left;background:#FAFBFC;white-space:nowrap}
+th,td{padding:0 16px;height:52px;border-bottom:1px solid var(--border);white-space:nowrap}
+td.n{font-size:16px;font-weight:600}
+td.n small{display:block;font-size:14px;font-weight:400;color:var(--text-3);line-height:1.2}
+td.act{width:60px;padding:0 8px;text-align:right}
+tbody tr:hover{background:#FAFBFC}
+.pager{display:flex;align-items:center;gap:6px;padding:12px 16px;font-size:14px}
+.pager .sp{flex:1}
+.pg{min-width:40px;height:40px;border-radius:8px;border:1px solid transparent;background:none;display:grid;place-items:center;font-weight:600;font-size:14px}
+.pg.on{background:var(--primary-soft);color:var(--primary-strong);border-color:var(--primary-border)}
+
+.tabs{display:none}
+.sheet{position:absolute;inset:0;background:rgba(8,20,15,.42);display:flex;align-items:flex-end;z-index:5}
+.sheet>div{background:var(--surface);width:100%;border-radius:16px 16px 0 0;padding:8px 20px 20px;box-shadow:var(--shadow-lg)}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--border-2);margin:4px auto 14px}
+.sheet h2{font-size:24px;font-weight:700;line-height:1.25}
+.kv{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border)}
+.kv span:first-child{color:var(--text-2)}
+.row2{display:flex;gap:12px;margin-top:16px}.row2>*{flex:1}
+
+.set{display:flex;max-width:920px}
+.set .side{width:220px;border-right:1px solid var(--border);padding:12px;flex:none}
+.set .side a{display:flex;align-items:center;height:44px;padding:0 12px;border-radius:8px;font-size:14px;font-weight:500;color:var(--text-2)}
+.set .side a.on{background:var(--primary-soft);color:var(--primary-strong);font-weight:600}
+.pane{flex:1;padding:24px;min-width:0}
+.pane h2{font-size:16px;font-weight:700}
+.f{margin-top:24px;max-width:420px}
+.f label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+.f .hint{font-size:14px;color:var(--text-3);margin-top:6px}
+.up{display:flex;gap:16px;align-items:center}
+.thumb{width:64px;height:64px;border-radius:12px;background:var(--surface-2);display:grid;place-items:center;color:var(--text-3)}
+.sw{display:flex;gap:10px}.sw i{width:44px;height:44px;border-radius:8px;display:grid;place-items:center;color:#fff}
+.tg{display:flex;align-items:center;gap:16px;max-width:520px;margin-top:24px}
+.tg>div{flex:1}.tg b{display:block;font-weight:600}
+.sw2{width:48px;height:28px;border-radius:14px;background:var(--border-2);position:relative;flex:none}
+.sw2::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:var(--shadow-sm)}
+.sw2.on{background:var(--primary)}.sw2.on::after{left:23px}
+.foot{display:flex;justify-content:flex-end;gap:12px;padding:16px 24px;border-top:1px solid var(--border);background:#FAFBFC}
+.list a{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 16px;border-bottom:1px solid var(--border)}
+.list a>div{flex:1}.list a span{display:block;font-size:14px;color:var(--text-3)}
+
+.sale{display:grid;grid-template-columns:1fr 380px;gap:24px;height:calc(100vh - 72px - 48px)}
+.sale .card{display:flex;flex-direction:column}
+.scroll{flex:1;overflow:auto}
+.step{display:inline-flex;align-items:center;border:1px solid var(--border-2);border-radius:8px;height:44px;background:var(--surface)}
+.step button{width:44px;height:42px;border:0;background:none;display:grid;place-items:center;cursor:pointer}
+.step b{min-width:28px;text-align:center}
+.step.on{border-color:var(--primary-border);background:var(--primary-soft);color:var(--primary-strong)}
+.cart h2{font-size:16px;font-weight:700;padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.line{padding:14px 12px 14px 20px;border-bottom:1px solid var(--border)}
+.line .top{display:flex;justify-content:space-between;font-weight:600;padding-right:8px}
+.line .bot{display:flex;align-items:center;gap:8px;margin-top:8px}
+.line .bot .sp{flex:1}
+.links{display:flex;gap:8px;padding:8px 12px}
+.pay{border-top:1px solid var(--border);padding:16px 20px 20px}
+.tot{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+.tot b{font-size:24px;font-weight:700}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--border-2);border-radius:8px;overflow:hidden;margin-bottom:12px}
+.seg span{height:44px;display:grid;place-items:center;font-size:14px;font-weight:500;border-left:1px solid var(--border)}
+.seg span:first-child{border:0}.seg .on{background:var(--primary-soft);color:var(--primary-strong);font-weight:600}
+.prow{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--border);min-height:68px}
+.prow>div:first-child{flex:1;min-width:0}.prow .nm{font-weight:600}
+.prow .pr{font-weight:600;width:90px;text-align:right}
+.bar{display:none}
+.only-phone,.ph{display:none!important}
+
+@media(max-width:700px){
+  aside,.only-desk,header .date{display:none}
+  .only-phone{display:block!important}.ph{display:inline!important}.only-desk{display:none!important}
+  header{height:56px;padding:0 16px}header .t{font-size:16px}header .t small{display:none}.menu{display:grid}
+  main{padding:16px 16px 24px}
+  
+  .tabs{display:grid;grid-template-columns:repeat(5,1fr);height:64px;background:var(--surface);border-top:1px solid var(--border);flex:none}
+  .tabs a{display:grid;place-items:center;align-content:center;gap:2px;font-size:12px;font-weight:500;color:var(--text-3)}
+  .tabs a.on{color:var(--primary-strong);font-weight:600}
+  .tabs .sell span{width:48px;height:48px;border-radius:12px;background:var(--primary);color:#fff;display:grid;place-items:center}
+  .tools{padding:12px;gap:8px}.search{max-width:none}
+  .swipe{overflow-x:auto}.swipe table{min-width:620px}
+  .swipe th,.swipe td{height:48px;padding:0 12px}
+  .swipe td.n{font-size:14px}.swipe td.n small{display:none}
+  .swipe th:first-child,.swipe td:first-child{position:sticky;left:0;background:var(--surface);box-shadow:1px 0 0 var(--border);max-width:150px;overflow:hidden;text-overflow:ellipsis}
+  .swipe th:first-child{background:#FAFBFC}
+  .pager{flex-wrap:wrap;justify-content:center}.pager .cnt{width:100%;text-align:center}.pager .sp{display:none}
+  .set{display:block}.set .side{display:none}.pane{padding:16px}.foot{padding:12px 16px}.foot .btn{flex:1;height:52px;font-size:16px}
+  .sale{display:block;height:auto}.sale .cart{display:none}
+  .prow .pr{width:auto}
+  .bar{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--surface);border-top:1px solid var(--border);flex:none}
+  .bar>div{flex:1}.bar b{display:block}
+}
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand"><div class="logo"><svg><use href="#i-box"/></svg></div><div><b>Inventory</b><span>BIZLQ ecosystem</span></div></div>
+  <nav id="nav"></nav>
+  <div class="who"><div class="av">D</div><div><b>demo</b><div class="muted" style="color:var(--on-shell-muted);font-size:12px">Owner</div></div></div>
+</aside>
+<div class="col">
+  <header><span class="menu"><svg><use href="#i-menu"/></svg></span><span class="t" id="ttl"></span><span class="sp"></span>
+    <span class="bell"><svg><use href="#i-bell"/></svg><i>3</i></span><span class="date sm muted">Mon, 16 Nov 2026</span></header>
+  <main id="main"></main>
+  <div id="extra"></div>
+  <div class="tabs" id="tabs"></div>
+</div>
+
+<svg hidden>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9z"/></symbol>
+<symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h2l2.5 11h10L20 7H6.5M9 20h.01M17 20h.01"/></symbol>
+<symbol id="i-stock" viewBox="0 0 24 24"><path d="M5 4v16M12 4v16M19 4v16M3 9h4M10 15h4M17 8h4"/></symbol>
+<symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8L3 12zM7.5 8h.01"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4l2-2zM10 21h4"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/></symbol>
+<symbol id="i-dots" viewBox="0 0 24 24"><path d="M12 6h.01M12 12h.01M12 18h.01" stroke-width="3"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V5M7 10l5-5 5 5M5 20h14"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
+</svg>
+
+<script>
+const q = new URLSearchParams(location.search), S = q.get('s') || 'products', V = q.get('v') || '';
+const ic = n => `<svg><use href="#i-${n}"/></svg>`;
+const N = n => '₦' + n.toLocaleString('en-NG', {minimumFractionDigits: 2});
+const P = [['Bottled Water 75cl','Beverages',150,100,3],['Coca-Cola 50cl','Beverages',350,260,40],['Digestive Biscuits','Snacks',900,700,8],
+ ['Orange Juice 1L','Beverages',1800,1350,0],['Potato Chips','Snacks',500,360,25],['Indomie Chicken 70g','Food',250,205,120],
+ ['Peak Milk Tin','Food',700,590,36],['Golden Penny Rice 5kg','Food',9500,8300,14],['Dettol Soap','Household',650,480,4],['Milo 400g','Beverages',3200,2750,22]];
+const stock = n => n === 0 ? '<span class="badge out">Out of stock</span>' : `<span class="badge ${n < 10 ? 'low' : 'ok'}">${n} in stock</span>`;
+const titles = {products: 'Products<small>48 products</small>', settings: 'Settings<small>Rules for this business</small>', sale: 'New sale'};
+const active = {products: 'Products', settings: 'Settings', sale: 'Sales'};
+
+document.getElementById('ttl').innerHTML = titles[S];
+document.getElementById('nav').innerHTML = [['home','Home'],['cart','Sales'],['stock','Stock'],['box','Products'],['tag','Categories'],
+ 0,['chart','Profit & loss'],['chart','Reports'],0,['gear','Settings']]
+ .map(n => n ? `<a class="${n[1] === active[S] ? 'on' : ''}">${ic(n[0])}${n[1]}</a>` : '<h6>&nbsp;</h6>').join('');
+document.getElementById('tabs').innerHTML = [['home','Home'],['stock','Stock'],['plus','Sell'],['box','Products'],['more','More']]
+ .map(t => t[1] === 'Sell' ? `<a class="sell"><span>${ic('plus')}</span></a>` : `<a class="${t[1] === active[S] ? 'on' : ''}">${ic(t[0])}${t[1]}</a>`).join('');
+
+const pager = `<div class="pager"><span class="cnt muted">1 to 10 of 48</span><span class="sp"></span>
+ <button class="pg muted">${ic('left')}</button><button class="pg on">1</button><button class="pg">2</button><button class="pg">3</button>
+ <span class="muted">…</span><button class="pg">5</button><button class="pg">${ic('right')}</button></div>`;
+const tools = (extra = '') => `<div class="tools"><div class="search">${ic('search')}<input class="in" placeholder="Search products"></div>
+ <select class="in only-desk"><option>All categories</option></select>${extra}</div>`;
+
+const screens = {
+products() {
+  const head = '', acts = `<span class="sp only-desk"></span><button class="btn only-desk">${ic('up')}Export</button><button class="btn p">${ic('plus')}Add<span class="only-desk" style="display:contents">&nbsp;product</span></button>`;
+  const tbl = `<div class="swipe"><table><thead><tr><th>Product</th><th>Category</th><th class="num">Price</th><th class="num">Cost</th><th class="num">Margin</th><th>Stock</th><th></th></tr></thead><tbody>
+   ${P.map(p => `<tr><td class="n">${p[0]}</td><td>${p[1]}</td><td class="num b">${N(p[2])}</td><td class="num muted">${N(p[3])}</td>
+   <td class="num">${Math.round((p[2] - p[3]) / p[2] * 100)}%</td><td>${stock(p[4])}</td><td class="act"><button class="ib">${ic('dots')}</button></td></tr>`).join('')}</tbody></table></div>`;
+  const rows = `<div>${P.map(p => `<div class="prow"><div><div class="nm">${p[0]}</div><span class="sm muted">${p[1]}</span></div>
+   <div style="text-align:right"><div class="b">${N(p[2])}</div>${stock(p[4])}</div></div>`).join('')}</div>`;
+  const body = (V === 'rows' || V === 'sheet') ? rows : tbl;
+  if (V === 'sheet') { const p = P[2]; document.getElementById('extra').innerHTML = `<div class="sheet"><div><div class="grab"></div>
+   <h2>${p[0]}</h2><span class="muted sm">${p[1]}</span>
+   <div style="margin-top:8px"><div class="kv"><span>Price</span><b>${N(p[2])}</b></div><div class="kv"><span>Cost</span><span>${N(p[3])}</span></div>
+   <div class="kv"><span>Margin</span><span>22%</span></div><div class="kv"><span>Stock</span>${stock(p[4])}</div></div>
+   <div class="row2"><button class="btn q d big">Remove</button><button class="btn p big">Edit product</button></div></div></div>`; }
+  return `<div class="card">${tools(acts)}${body}${pager}</div>`;
+},
+settings() {
+  const secs = [['Branding','Logo and colour on receipts'],['Business day','How each day opens and closes'],['Sales','VAT, refunds and credit'],
+   ['Cash-up','Float and differences'],['Stock','How cost is worked out'],['Security','Two-step sign-in']];
+  if (V === 'list') return `<div class="card list">${secs.map(s => `<a><div><b>${s[0]}</b><span>${s[1]}</span></div>${ic('right')}</a>`).join('')}</div>`;
+  const branding = `<h2 class="only-desk">Branding</h2><span class="muted sm">Shown on your order page, receipts and invoices.</span>
+   <div class="f"><label>Logo</label><div class="up"><div class="thumb">${ic('box')}</div><div><button class="btn">${ic('up')}Upload logo</button><div class="hint">PNG or JPG, up to 1 MB</div></div></div></div>
+   <div class="f"><label>Brand colour</label><div class="sw"><i style="background:#0E9F6E">${ic('check')}</i><i style="background:#2563EB"></i><i style="background:#4B45E0"></i><i style="background:#D9820A"></i><i style="background:#DC2626"></i><i style="background:#14161F"></i></div></div>
+   <div class="tg"><div><b>Show "Powered by BIZLQ"</b><span class="sm muted">Enterprise can turn this off.</span></div><span class="sw2 on" style="opacity:.5"></span></div>`;
+  const cash = `<span class="muted sm">Rules for counting the drawer at day end.</span>
+   <div class="f"><label>Opening float in each drawer</label><input class="in" value="₦5,000.00"><div class="hint">Cash left in the drawer each morning.</div></div>
+   <div class="f"><label>Difference that needs approval</label><input class="in" value="₦500.00"><div class="hint">Bigger gaps go to the owner.</div></div>
+   <div class="tg"><div><b>Refunds on a later day</b><span class="sm muted">Refund a sale from an earlier day.</span></div><span class="sw2 on"></span></div>`;
+  const phone = V === 'section';
+  if (phone) document.getElementById('ttl').innerHTML = 'Cash-up';
+  return `<div class="card" style="max-width:920px"><div class="set"><div class="side">${secs.map((s, i) => `<a class="${i ? '' : 'on'}">${s[0]}</a>`).join('')}</div>
+   <div class="pane">${phone ? cash : branding}</div></div><div class="foot"><button class="btn only-desk">Cancel</button><button class="btn p">Save changes</button></div></div>`;
+},
+sale() {
+  const cart = [[P[0], 2], [P[1], 1]];
+  const inCart = p => (cart.find(c => c[0] === p) || [0, 0])[1];
+  const step = (n, on) => `<span class="step ${on ? 'on' : ''}"><button>${ic('minus')}</button><b>${n}</b><button>${ic('plus')}</button></span>`;
+  const total = cart.reduce((t, c) => t + c[0][2] * c[1], 0);
+  const list = `<div class="card">${tools()}<div class="scroll">${P.slice(0, 7).map(p => `<div class="prow"><div><div class="nm">${p[0]}</div>
+   <span class="sm muted ph" >${N(p[2])} &nbsp;</span>${stock(p[4])}</div><div class="pr only-desk">${N(p[2])}</div>
+   ${inCart(p) ? step(inCart(p), 1) : `<button class="btn" ${p[4] ? '' : 'disabled style="opacity:.45"'}>${ic('plus')}Add</button>`}</div>`).join('')}</div></div>`;
+  const lines = cart.map(c => `<div class="line"><div class="top"><span>${c[0][0]}</span><span>${N(c[0][2] * c[1])}</span></div>
+   <div class="bot">${step(c[1])}<span class="sm muted">× ${N(c[0][2])}</span><span class="sp"></span><button class="ib" aria-label="Remove">${ic('trash')}</button></div></div>`).join('');
+  const pay = `<div class="pay"><div class="tot"><span>Total</span><b>${N(total)}</b></div>
+   <div class="seg"><span class="on">Cash</span><span>POS</span><span>Transfer</span><span>USSD</span></div>
+   <button class="btn p big">Record sale · ${N(total)}</button></div>`;
+  const cartHtml = `<h2>Current sale<span class="sm muted" style="font-weight:400">3 items</span></h2><div class="scroll">${lines}
+   <div class="links"><button class="btn q" style="color:var(--primary-strong)">${ic('plus')}Customer</button><button class="btn q" style="color:var(--primary-strong)">${ic('plus')}Note</button></div></div>${pay}`;
+  if (V === 'cart') document.getElementById('extra').innerHTML = `<div class="sheet"><div class="cart" style="padding:0;max-height:92%;display:flex;flex-direction:column"><div class="grab" style="margin-top:12px;margin-bottom:0"></div>${cartHtml}</div></div>`;
+  else document.getElementById('extra').innerHTML = `<div class="bar"><div><b>${N(total)}</b><span class="sm muted">3 items</span></div><button class="btn p" style="height:52px;font-size:16px;padding:0 24px">View sale</button></div>`;
+  return `<div class="sale">${list}<div class="card cart">${cartHtml}</div></div>`;
+}};
+document.getElementById('main').innerHTML = screens[S]();
+if (S === 'sale') document.getElementById('tabs').remove();
+</script>
+</body>
+</html>

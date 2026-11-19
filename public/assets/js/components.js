@@ -39,12 +39,4 @@ document.addEventListener('alpine:init', function () {
     };
   });
 
-  // Closing stock: validate the count form, then ask before closing the day.
-  Alpine.data('closeConfirm', function () {
-    return {
-      confirmClose: false,
-      askClose: function () { if (this.$refs.closeForm.reportValidity()) this.confirmClose = true; },
-      submitClose: function () { this.$refs.closeForm.submit(); },
-    };
-  });
 });

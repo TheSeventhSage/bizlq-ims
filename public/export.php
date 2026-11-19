@@ -12,23 +12,8 @@ $tid  = Tenant::id();
 
 // If no (valid) type requested, show the little export console.
 if (!in_array($type, ['pl', 'vat', 'ledger'], true)) {
-    ob_start(); ?>
-    <div class="max-w-2xl mx-auto">
-      <h1 class="text-lg font-semibold text-slate-900 mb-1">Accounting exports</h1>
-      <p class="text-sm text-slate-500 mb-5">Download standard reports as CSV for your accountant.</p>
-      <form method="GET" class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
-        <div class="grid sm:grid-cols-2 gap-3">
-          <div><label class="block text-xs font-medium text-slate-600 mb-1">From</label><input type="date" name="from" value="<?= e($from) ?>" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
-          <div><label class="block text-xs font-medium text-slate-600 mb-1">To</label><input type="date" name="to" value="<?= e($to) ?>" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <button type="submit" name="type" value="pl" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">Profit &amp; Loss</button>
-          <button type="submit" name="type" value="vat" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-semibold">VAT return</button>
-          <button type="submit" name="type" value="ledger" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-semibold">Ledger (raw)</button>
-        </div>
-      </form>
-    </div>
-    <?php
+    ob_start();
+    require FRONTEND_PATH . '/pages/money/export.php';
     renderView('', ['pageTitle' => 'Exports', 'content' => ob_get_clean()]);
     exit;
 }

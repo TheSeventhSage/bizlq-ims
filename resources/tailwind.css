@@ -110,20 +110,6 @@
 
 /* In-app confirmation and notice dialog (assets/js/ui.js). Replaces the browser confirm and alert. */
 
-/* On phones, table rows become labelled, stacked items */
-@media (max-width:639px){
-  table.rt{min-width:0!important}
-  table.rt thead{display:none}
-  table.rt,table.rt tbody,table.rt tfoot,table.rt tr,table.rt td{display:block;width:100%}
-  table.rt tr{padding:.75rem 1rem;border-bottom:1px solid var(--border)}
-  table.rt td{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.3rem 0!important;border:0!important;text-align:right!important;white-space:normal!important;font-size:.95rem}
-  table.rt td::before{content:attr(data-label);flex:none;color:var(--text-3);font-size:.875rem;text-align:left;font-weight:500}
-  table.rt td:first-child{justify-content:flex-start;text-align:left!important;font-weight:600;font-size:1rem}
-  table.rt td:first-child::before,table.rt td[data-label=""]::before,table.rt td[colspan]::before{display:none}
-  table.rt td[colspan]{display:block;text-align:left!important}
-  table.rt td:empty,table.rt td.rt-skip{display:none!important}
-}
-
 .dash-hero{background:radial-gradient(60rem 22rem at 100% 0%,rgba(255,255,255,.07),transparent 60%),linear-gradient(135deg,var(--primary-strong),var(--shell) 70%);box-shadow:var(--shadow-md)}
 @media (prefers-reduced-motion:no-preference){
   .dash>*{animation:dash-rise .45s cubic-bezier(.2,.7,.2,1) both}

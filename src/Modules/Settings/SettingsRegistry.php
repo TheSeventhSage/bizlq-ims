@@ -22,21 +22,21 @@ final class SettingsRegistry
     {
         return self::$schema ??= (new SettingsSchema())
             ->define('security.require_2fa', 'bool', false, 'Security', 'Require two-step sign-in for everyone',
-                'settings.manage', null, 'Every user must set up an authenticator app before using the system.')
+                'settings.manage', null, 'Every user sets up an authenticator app first.')
             ->define('cash.variance_threshold', 'money', 0, 'Cash-up', 'Cash difference that needs approval',
-                'settings.manage', null, 'A counted drawer that differs from expected by more than this needs a manager to approve it. 0 means every difference needs approval.', 0, 100_000_000_00)
+                'settings.manage', null, 'Bigger gaps need a manager. 0 means every gap does.', 0, 100_000_000_00)
             ->define('day.mode', 'enum', 'auto', 'Business day', 'Day mode',
-                'settings.manage', ['auto', 'daily', 'continuous'], 'auto closes each day at midnight and opens the next by itself; daily means you open and close each day; continuous never blocks sales and uses a period lock instead (Enterprise only).')
+                'settings.manage', ['auto', 'daily', 'continuous'], 'How each business day opens and closes.')
             ->define('returns.later_day', 'bool', true, 'Returns', 'Refunds on a later day',
-                'settings.manage', null, 'Lets a small shop refund a sale from an earlier day. Enterprise businesses always can.')
+                'settings.manage', null, 'Refund a sale from an earlier day.')
             ->define('tax.vat_inclusive', 'bool', false, 'Tax', 'Prices include VAT',
-                'settings.manage', null, 'On: the shelf price is what the customer pays and VAT is worked out inside it. Off: VAT is added on top.')
+                'settings.manage', null, 'On: VAT is inside the shelf price. Off: added on top.')
             ->define('customers.enforce_credit_limit', 'bool', true, 'Customers', 'Enforce credit limits',
-                'settings.manage', null, 'A credit sale that takes a customer over their limit is refused unless the seller may override.')
+                'settings.manage', null, 'Refuse credit sales over a customer\'s limit.')
             ->define('cash.opening_float', 'money', 0, 'Cash-up', 'Opening float in each drawer',
-                'settings.manage', null, 'Cash left in the drawer at the start of the day; it is part of the expected cash.', 0, 100_000_000_00)
+                'settings.manage', null, 'Cash left in the drawer each morning.', 0, 100_000_000_00)
             ->define('stock.costing', 'enum', 'simple', 'Stock', 'Costing method',
-                'settings.manage', ['simple', 'fifo', 'average'], 'simple uses the cost price on each product; fifo costs the oldest stock first; average uses the weighted average. Change it only with no business day open.');
+                'settings.manage', ['simple', 'fifo', 'average'], 'Change it only when no day is open.');
     }
 
     /** @return array<string,mixed> current value of each legacy column */

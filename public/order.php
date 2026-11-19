@@ -1,12 +1,5 @@
 <?php
-/**
- * The public order page of one business: /o/<slug> (served here as order.php?b=<slug>). A customer picks items, gives
- * a name and phone, and sends an ORDER REQUEST. Nothing is paid and no stock is held; the business confirms it into a
- * sale from its Orders screen. Needs no sign-in. Off (a plain 404) unless the owner switched it on.
- *
- * Safe for strangers: prices and availability come from the database, only name/price/availability are shown (never cost or
- * exact stock), CSRF-protected, rate limited per network and per phone, honeypot field, open-order caps (OrderModel).
- */
+// Public order page of one business, no sign-in needed.
 require_once __DIR__ . '/../src/bootstrap.php';
 
 $slug = strtolower((string)($_GET['b'] ?? ''));
@@ -22,14 +15,14 @@ $base     = rtrim((string)parse_url(BASE_URL, PHP_URL_PATH), '/');
 $errors   = [];
 $old      = ['name' => '', 'phone' => '', 'note' => '', 'qty' => []];
 
-// The customer's own confirmation page, found by an unguessable token and only for this business.
+// Confirmation page, found by token for this business only.
 $done = null;
 if (!empty($_GET['done'])) {
     $done = OrderModel::byToken((string)$_GET['done']);
     if (!$done || (int)$done['tenant_id'] !== $tenantId) $done = null;
 }
 
-// "Order the same again" fills the basket from an earlier order of this business.
+// Order the same again refills the basket from an earlier order.
 if (!$done && !empty($_GET['again']) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     $prev = OrderModel::byToken((string)$_GET['again']);
     if ($prev && (int)$prev['tenant_id'] === $tenantId) {
@@ -42,7 +35,7 @@ if (!$done && !empty($_GET['again']) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
 if (!$done && $_SERVER['REQUEST_METHOD'] === 'POST' && $biz['open']) {
     CSRF::require();
     if (trim((string)($_POST['website'] ?? '')) !== '') {
-        // A robot filled the hidden field. Look like a success and store nothing.
+        // Honeypot filled: look successful, store nothing.
         header('Location: order.php?b=' . rawurlencode($slug) . '&sent=1'); exit;
     }
     $phoneKey = Phone::normalize((string)($_POST['phone'] ?? '')) ?? 'x';
@@ -64,14 +57,14 @@ foreach ($catalogue as $p) $byCat[$p['category']][] = $p;
 $title = $biz['business_name'] . ': order';
 $statusText = ['new' => 'Waiting for the shop to confirm', 'confirming' => 'Being confirmed', 'confirmed' => 'Confirmed by the shop', 'cancelled' => 'Cancelled'];
 
-// Naira from kobo, without ".00" on whole amounts. CURRENCY_SYMBOL is an HTML entity, so the result is echoed as it is.
+// Naira from kobo; the symbol is an HTML entity.
 $fmt   = static fn(int $k): string => CURRENCY_SYMBOL . number_format($k / 100, $k % 100 ? 2 : 0);
 $qtyTx = static fn($v): string => rtrim(rtrim(number_format((float)$v, 4, '.', ''), '0'), '.');
 $initial = mb_strtoupper(mb_substr(trim($biz['business_name']), 0, 1)) ?: 'B';
-// Assets carry their file time as a version, so a browser never keeps showing an old script after an update.
+// Asset file time is the cache version.
 $assetV = static fn(string $file): int => (int)@filemtime(__DIR__ . '/assets/' . $file);
 $hasQty = array_filter($old['qty'], fn($v) => is_numeric($v) && (float)$v > 0) !== [];
 $reopen = $errors && $hasQty;
 
 $brand = Ims\Modules\Settings\Branding::for($tenantId);
-require VIEW_PATH . '/order_page.php';
+require FRONTEND_PATH . '/pages/public/order.php';

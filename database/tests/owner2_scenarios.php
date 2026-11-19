@@ -218,7 +218,7 @@ openDay($W, $D);
 $jw = login($port, $uW['Owner']);
 $home = http($port, 'GET', '/index.php', $jw);
 check('the first page view closes the stale day and opens today', $home['status'] === 200 && day($W, $D)['status'] === 'closed' && day($W, $today)['status'] === 'open');
-check('the header has no Open Day or Close Day button in automatic mode', !str_contains($home['body'], '>Close Day<') && !str_contains($home['body'], '>Open Day<'));
+check('the header has no Open Day or Close Day button in automatic mode', !str_contains($home['body'], 'aria-label="Close day"') && !str_contains($home['body'], 'aria-label="Open day"'));
 foreach (['/closing_stock.php?gate=1&date=' . $today, '/opening_stock.php?gate=1'] as $u) {
     $r = http($port, 'GET', $u, $jw);
     check("{$u} sends an automatic business to Count stock", $r['status'] === 302 && str_contains($r['location'], 'cycle_count.php'), $r['status'] . ' ' . $r['location']);

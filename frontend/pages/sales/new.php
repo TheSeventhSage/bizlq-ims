@@ -20,7 +20,7 @@ $link  = 'w-full inline-flex items-center min-h-[44px] text-base font-medium tex
   <div class="shrink-0"><?= bz_page('New sale', ['subtitle' => 'Add products, check the total, then record the sale.']) ?></div>
 
   <div class="flex-1 min-h-0 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6">
-    <section aria-label="Products" class="flex flex-col min-h-0 bg-surface border border-line rounded-lg shadow-sm">
+    <section aria-label="Products" class="flex flex-col min-h-0 bg-surface border border-line rounded-2xl shadow-sm overflow-hidden">
       <div class="shrink-0 p-4 flex flex-wrap gap-3 border-b border-line [&>div]:basis-full sm:[&>div]:basis-0">
         <?= bz_search('sale-search', $scanEnabled ? 'Search or scan a product' : 'Search products', ['autofocus' => true]) ?>
         <?php if ($cats) echo bz_select('', [0 => 'All categories'] + array_column($cats, 'name', 'id'), 0, ['id' => 'sale-cat', 'aria-label' => 'Category'] + $selectCls); ?>
@@ -33,7 +33,7 @@ $link  = 'w-full inline-flex items-center min-h-[44px] text-base font-medium tex
     </section>
 
     <aside id="sale-cart" aria-label="Current sale"
-           class="hidden lg:flex fixed lg:static inset-0 z-40 lg:z-auto flex-col min-h-0 bg-surface lg:border lg:border-line lg:rounded-lg lg:shadow-sm">
+           class="hidden lg:flex fixed lg:static inset-0 z-40 lg:z-auto flex-col min-h-0 bg-surface lg:border lg:border-line lg:rounded-2xl lg:shadow-sm lg:overflow-hidden">
       <div class="shrink-0 flex items-center gap-3 px-5 h-14 border-b border-line">
         <h2 class="text-base font-semibold text-ink">Current sale</h2>
         <span id="cart-count" class="text-sm text-ink-3"></span>
@@ -75,7 +75,7 @@ $link  = 'w-full inline-flex items-center min-h-[44px] text-base font-medium tex
         </div>
       </div>
 
-      <div class="shrink-0 px-5 py-4 border-t border-line bg-surface lg:rounded-b-lg">
+      <div class="shrink-0 px-5 py-4 border-t border-line bg-surface">
         <dl id="cart-totals" class="space-y-1 text-base"></dl>
         <div class="mt-4"><?= bz_segmented('payment_method', ['cash' => 'Cash', 'pos' => 'POS', 'transfer' => 'Transfer', 'ussd' => 'USSD'], 'cash', 'Paid by') ?></div>
         <?= bz_button('Record sale', ['type' => 'submit', 'size' => 'lg', 'class' => 'mt-3 w-full', 'attrs' => 'id="sale-submit" disabled']) ?>

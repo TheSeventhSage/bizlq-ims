@@ -7,19 +7,16 @@ $headers  = ['Sale', 'Date', 'Customer', 'Sold by', ['Total', 'right']];
 if ($canMoney) { $headers[] = ['Cost', 'right']; $headers[] = ['Profit', 'right']; }
 $headers[] = 'Status';
 ?>
-<?= bz_page('Sales', ['subtitle' => 'Every sale, newest first.', 'actions' => $newSale]) ?>
-
-<form method="GET" class="mb-5 grid grid-cols-2 sm:flex sm:flex-wrap sm:items-end gap-3">
-  <?= bz_field('From', bz_input('from', ['type' => 'date', 'id' => 'f-from', 'value' => $filters['from'], 'class' => 'sm:w-44']), ['for' => 'f-from']) ?>
-  <?= bz_field('To', bz_input('to', ['type' => 'date', 'id' => 'f-to', 'value' => $filters['to'], 'class' => 'sm:w-44']), ['for' => 'f-to']) ?>
-  <?= bz_field('Status', bz_select('status', ['' => 'All', 'completed' => 'Completed', 'cancelled' => 'Voided'], $filters['status'], ['id' => 'f-status', 'class' => 'w-full sm:w-44']), ['for' => 'f-status']) ?>
-  <div class="flex items-end gap-3">
-    <?= bz_button('Filter', ['type' => 'submit', 'variant' => 'secondary', 'class' => 'flex-1 sm:flex-none']) ?>
-    <?php if ($filtered) echo bz_link('Clear', BASE_URL . '/sales.php'); ?>
-  </div>
-</form>
+<?php
+$dateIn = fn(string $n, string $label) => bz_input($n, ['type' => 'date', 'value' => $filters[$n], 'aria-label' => $label, 'data-autosubmit' => true, 'class' => 'w-[calc(50%-0.375rem)] sm:w-44']);
+$filterForm = '<form method="GET" class="flex flex-1 flex-wrap items-center gap-3 min-w-0">' . $dateIn('from', 'From date') . $dateIn('to', 'To date')
+    . bz_select('status', ['' => 'All sales', 'completed' => 'Completed', 'cancelled' => 'Voided'], $filters['status'], ['aria-label' => 'Status', 'data-autosubmit' => true, 'class' => 'w-full sm:w-40'])
+    . ($filtered ? bz_link('Clear', BASE_URL . '/sales.php') : '') . '</form>';
+?>
+<?= bz_page('Sales', ['subtitle' => 'Every sale, newest first.']) ?>
 
 <?= bz_card_open(['pad' => false, 'class' => 'overflow-hidden']) ?>
+  <?= bz_toolbar($filterForm, $newSale) ?>
   <?php if (!$sales): ?>
   <?= $filtered
       ? bz_empty('No sales match these filters.', bz_button('Clear filters', ['href' => BASE_URL . '/sales.php', 'variant' => 'secondary']))
@@ -27,17 +24,17 @@ $headers[] = 'Status';
   <?php else: ?>
   <?= bz_table_open($headers) ?>
     <?php foreach ($sales as $s): $done = $s['status'] === 'completed'; ?>
-    <tr class="<?= bz_tr_class() ?>">
-      <td class="<?= bz_td_class() ?>"><a href="<?= BASE_URL ?>/sales.php?action=view&amp;id=<?= (int)$s['id'] ?>" class="inline-flex items-center min-h-[44px] font-semibold text-primary-strong hover:underline">#<?= (int)$s['id'] ?></a></td>
-      <td class="<?= bz_td_class('muted') ?> whitespace-nowrap"><?= date('j M Y', strtotime($s['sale_date'])) ?></td>
+    <tr class="<?= bz_tr_class() ?> cursor-pointer" data-href="<?= BASE_URL ?>/sales.php?action=view&amp;id=<?= (int)$s['id'] ?>">
+      <td class="<?= bz_td_class('', 'title') ?>"><a href="<?= BASE_URL ?>/sales.php?action=view&amp;id=<?= (int)$s['id'] ?>" class="font-semibold text-primary-strong hover:underline">#<?= (int)$s['id'] ?></a></td>
+      <td class="<?= bz_td_class('muted', 'sub') ?> whitespace-nowrap"><?= date('j M Y', strtotime($s['sale_date'])) ?></td>
       <td class="<?= bz_td_class('muted') ?>"><?= e($s['customer_name'] ?: 'Walk-in') ?></td>
-      <td class="<?= bz_td_class('muted') ?> rt-skip"><?= e($s['created_by_username'] ?: '-') ?></td>
-      <td class="<?= bz_td_class('right') ?> font-semibold text-ink"><?= money($s['revenue']) ?></td>
+      <td class="<?= bz_td_class('muted') ?>"><?= e($s['created_by_username'] ?: '-') ?></td>
+      <td class="<?= bz_td_class('right', 'value') ?> font-semibold text-ink"><?= money($s['revenue']) ?></td>
       <?php if ($canMoney): ?>
-      <td class="<?= bz_td_class('right') ?> text-ink-2 rt-skip"><?= money($s['cogs']) ?></td>
-      <td class="<?= bz_td_class('right') ?> text-ink rt-skip"><?= money($s['gross_profit']) ?></td>
+      <td class="<?= bz_td_class('right') ?> text-ink-2"><?= money($s['cogs']) ?></td>
+      <td class="<?= bz_td_class('right') ?> text-ink"><?= money($s['gross_profit']) ?></td>
       <?php endif; ?>
-      <td class="<?= bz_td_class() ?>"><?= bz_badge($done ? 'Completed' : 'Voided', $done ? 'success' : 'danger') ?></td>
+      <td class="<?= bz_td_class('', 'state') ?>"><?= bz_badge($done ? 'Completed' : 'Voided', $done ? 'success' : 'danger') ?></td>
     </tr>
     <?php endforeach; ?>
   <?= bz_table_close() ?>

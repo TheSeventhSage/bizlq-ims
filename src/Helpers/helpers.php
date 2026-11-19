@@ -382,7 +382,7 @@ function csp_nonce(): string
  */
 function money(int $kobo): string
 {
-    return CURRENCY_SYMBOL . Money::format($kobo);
+    return ($kobo < 0 ? '-' : '') . CURRENCY_SYMBOL . Money::format(abs($kobo));
 }
 
 /**

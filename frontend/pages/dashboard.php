@@ -6,7 +6,7 @@ $summary = $todayCount > 0
     ? 'You have recorded ' . $todayCount . ' sale' . ($todayCount === 1 ? '' : 's') . ' today.'
     : 'No sales recorded yet today.';
 $stockTotal = max(1, $okCount + $lowCount + $outCount);
-$share = fn(int $n): string => 'width:' . round($n / $stockTotal * 100, 1) . '%';
+$share = fn(int $n): float => round($n / $stockTotal * 100, 2);
 $heroBtn = 'inline-flex items-center justify-center gap-2 flex-1 sm:flex-none h-11 px-4 rounded-lg text-base font-semibold transition-colors';
 ?>
 <div class="dash space-y-5">
@@ -15,7 +15,7 @@ $heroBtn = 'inline-flex items-center justify-center gap-2 flex-1 sm:flex-none h-
     <div class="flex flex-wrap items-start gap-x-6 gap-y-4">
       <div class="min-w-0 flex-1 basis-full sm:basis-0">
         <p class="text-sm text-white/70"><?= date('l, j F Y') ?></p>
-        <h1 class="mt-1 text-2xl lg:text-[28px] font-extrabold tracking-tight leading-tight"><?= e($greet . ($uname !== '' ? ', ' . $uname : '')) ?></h1>
+        <h2 class="mt-1 text-2xl font-bold tracking-tight leading-tight"><?= e($greet . ($uname !== '' ? ', ' . $uname : '')) ?></h2>
         <p class="mt-1 text-base text-white/80"><?= e($summary) ?></p>
       </div>
       <div class="flex flex-wrap gap-3 order-last sm:order-none w-full sm:w-auto">
@@ -37,7 +37,7 @@ $heroBtn = 'inline-flex items-center justify-center gap-2 flex-1 sm:flex-none h-
     </div>
   </section>
 
-  <section class="grid grid-cols-1 sm:grid-cols-2 <?= count($month) === 3 ? 'xl:grid-cols-4' : 'xl:grid-cols-3' ?> gap-5" aria-label="Last 30 days">
+  <section class="grid grid-cols-2 <?= count($month) === 3 ? 'xl:grid-cols-4' : 'xl:grid-cols-3' ?> gap-5" aria-label="Last 30 days">
     <?php foreach ($month as $key => $m) {
         echo bz_stat([
             'title' => $titles[$key], 'value' => money($m['total']), 'note' => 'Last 30 days',
@@ -46,11 +46,12 @@ $heroBtn = 'inline-flex items-center justify-center gap-2 flex-1 sm:flex-none h-
         ]);
     }
     ob_start(); ?>
-    <div class="flex h-2 rounded-full overflow-hidden bg-surface-3" role="img" aria-label="<?= $okCount ?> in stock, <?= $lowCount ?> low, <?= $outCount ?> out">
-      <span class="bg-success" style="<?= $share($okCount) ?>"></span>
-      <span class="bg-warning" style="<?= $share($lowCount) ?>"></span>
-      <span class="bg-danger" style="<?= $share($outCount) ?>"></span>
-    </div>
+    <svg class="block w-full h-2 rounded-full overflow-hidden" viewBox="0 0 100 2" preserveAspectRatio="none" role="img" aria-label="<?= $okCount ?> in stock, <?= $lowCount ?> low, <?= $outCount ?> out">
+      <rect width="100" height="2" class="fill-surface-3"/>
+      <rect width="<?= $share($okCount) ?>" height="2" class="fill-success"/>
+      <rect x="<?= $share($okCount) ?>" width="<?= $share($lowCount) ?>" height="2" class="fill-warning"/>
+      <rect x="<?= $share($okCount) + $share($lowCount) ?>" width="<?= $share($outCount) ?>" height="2" class="fill-danger"/>
+    </svg>
     <p class="mt-2 text-sm text-ink-2"><?= $okCount ?> in stock · <?= $lowCount ?> low · <?= $outCount ?> out</p>
     <?php
     echo bz_stat([

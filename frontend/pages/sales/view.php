@@ -25,34 +25,33 @@ $actions = ob_get_clean();
 ?>
 <?= bz_page('Sale #' . (int)$sale['id'], ['subtitle' => $when, 'back' => $back, 'actions' => $actions]) ?>
 
-<div class="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
-  <?= bz_card_open(['title' => 'Items', 'pad' => false, 'class' => 'xl:col-span-2 overflow-hidden']) ?>
+<div class="grid grid-cols-1 2xl:grid-cols-3 gap-5 items-start">
+  <?= bz_card_open(['title' => 'Items', 'pad' => false, 'class' => '2xl:col-span-2 overflow-hidden']) ?>
     <?= bz_table_open($headers) ?>
       <?php foreach ($items as $item): ?>
       <tr>
-        <td class="<?= bz_td_class() ?> font-medium text-ink"><?= e($item['product_name']) ?></td>
-        <td class="<?= bz_td_class('right') ?> text-ink-2">
+        <td class="<?= bz_td_class('', 'title') ?>"><?= e($item['product_name']) ?></td>
+        <td class="<?= bz_td_class('right', 'sub') ?> text-ink-2">
           <?php if (!empty($item['uom_id']) && $item['uom_quantity'] !== null): ?>
             <?= fmt_qty($item['uom_quantity']) ?> × <?= rtrim(rtrim(number_format((float)$item['uom_factor'], 2), '0'), '.') ?> = <?= fmt_qty($item['quantity']) ?>
           <?php else: ?><?= fmt_qty($item['quantity']) ?><?php endif; ?>
           <?= e($item['unit']) ?>
         </td>
         <td class="<?= bz_td_class('right') ?> text-ink-2"><?= money($item['unit_price']) ?></td>
-        <td class="<?= bz_td_class('right') ?> text-ink"><?= money($item['line_revenue']) ?></td>
+        <td class="<?= bz_td_class('right', 'value') ?> text-ink"><?= money($item['line_revenue']) ?></td>
         <?php if ($canMoney): ?>
         <td class="<?= bz_td_class('right') ?> text-ink-2"><?= money($item['line_cogs']) ?></td>
-        <td class="<?= bz_td_class('right') ?> text-ink"><?= money($item['line_gross_profit']) ?></td>
+        <td class="<?= bz_td_class('right') ?> <?= bz_sign_class((float)$item['line_gross_profit']) ?>"><?= money($item['line_gross_profit']) ?></td>
         <?php endif; ?>
       </tr>
       <?php endforeach; ?>
-    </tbody>
-    <tfoot class="border-t border-line text-base">
+    <?php ob_start(); ?>
       <tr class="font-semibold text-ink">
         <td colspan="3" class="<?= $row ?>"><?= $hasTax || $hasDisc ? 'Net of tax' : 'Total' ?></td>
         <td class="<?= $row ?> text-right tabular-nums"><?= money($sale['revenue']) ?></td>
         <?php if ($canMoney): ?>
         <td class="<?= $row ?> text-right tabular-nums"><?= money($sale['cogs']) ?></td>
-        <td class="<?= $row ?> text-right tabular-nums"><?= money($sale['gross_profit']) ?></td>
+        <td class="<?= $row ?> text-right tabular-nums <?= bz_sign_class((float)$sale['gross_profit']) ?>"><?= money($sale['gross_profit']) ?></td>
         <?php endif; ?>
       </tr>
       <?php if ($hasDisc): ?>
@@ -62,7 +61,7 @@ $actions = ob_get_clean();
       <tr class="text-ink-2"><td colspan="3" class="<?= $row ?>">Tax</td><td class="<?= $row ?> text-right tabular-nums"><?= money($sale['tax_total']) ?></td><?= $span ?></tr>
       <tr class="font-semibold text-ink border-t border-line"><td colspan="3" class="<?= $row ?>">Total charged</td><td class="<?= $row ?> text-right tabular-nums"><?= money($sale['gross_total']) ?></td><?= $span ?></tr>
       <?php endif; ?>
-    </tfoot></table>
+    <?= bz_table_close(ob_get_clean()) ?>
   <?= bz_card_close() ?>
 
   <div class="space-y-5">

@@ -43,6 +43,7 @@ final class SettingsHandler
         }
         if (!$errors) [$ok, $errors] = $this->service->save($ctx, $input, $req->ip);
         if ($errors) return $this->show($req, $ctx, $errors, $input);
-        return Response::redirect(\Ims\Kernel\Urls::to('/settings'), 303)->withFlash('success', 'Settings saved.');
+        $s = preg_replace('/[^a-z0-9-]/', '', (is_string($_GET['s'] ?? null) ? $_GET['s'] : ''));
+        return Response::redirect(\Ims\Kernel\Urls::to('/settings') . ($s !== '' ? '?s=' . $s : ''), 303)->withFlash('success', 'Settings saved.');
     }
 }

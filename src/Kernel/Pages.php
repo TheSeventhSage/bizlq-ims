@@ -11,7 +11,7 @@ final class Pages
     public static function view(string $module): View
     {
         require_once dirname(__DIR__) . '/Views/view_helper.php';
-        return new View([dirname(__DIR__) . "/Modules/{$module}/views"]);
+        return new View([FRONTEND_PATH . '/pages/' . strtolower($module)]);
     }
 
     public static function shell(string $title, string $content, string $activeNav = '', int $status = 200): Response

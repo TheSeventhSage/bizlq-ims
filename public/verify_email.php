@@ -37,24 +37,10 @@ if ($row) {
 
 // Invalid or expired token.
 http_response_code(400);
-?>
-<!DOCTYPE html>
-<html lang="en" class="h-full bg-slate-900">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Verification failed - BIZLQ</title>
-  <link rel="stylesheet" href="<?= BASE_URL ?>/assets/vendor/app.css">
-</head>
-<body class="h-full flex items-center justify-center">
-  <div class="w-full max-w-sm text-center">
-    <div class="text-5xl mb-4">⚠️</div>
-    <h1 class="text-xl font-bold text-white mb-2">Verification link invalid</h1>
-    <p class="text-slate-400 text-sm mb-6">This verification link is invalid or has expired. Verification links are valid for 24 hours.</p>
-    <div class="flex gap-3 justify-center">
-      <a href="<?= BASE_URL ?>/register.php" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm">Register again</a>
-      <a href="mailto:support@bizlq.com" class="px-4 py-2 border border-slate-600 text-slate-300 rounded-lg text-sm hover:bg-slate-800">Contact support</a>
-    </div>
-  </div>
-</body>
-</html>
+
+require_once VIEW_PATH . '/view_helper.php';
+ob_start();
+require FRONTEND_PATH . '/pages/auth/verify_email.php';
+$content = ob_get_clean();
+$authTitle = 'Verification failed';
+require FRONTEND_PATH . '/layouts/auth.php';

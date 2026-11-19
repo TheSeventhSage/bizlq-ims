@@ -173,21 +173,3 @@
     try { sessionStorage.removeItem(nodes[i].getAttribute('data-clear-storage')); } catch (e) {}
   }
 })();
-
-(function () {
-  'use strict';
-  var tables = document.querySelectorAll('main table');
-  for (var i = 0; i < tables.length; i++) {
-    var t = tables[i];
-    if (t.hasAttribute('data-no-stack') || !t.tHead) continue;
-    var heads = [].map.call(t.tHead.rows[0].cells, function (c) { return c.textContent.trim(); });
-    t.classList.add('rt');
-    [].forEach.call(t.querySelectorAll('tbody tr, tfoot tr'), function (r) {
-      var col = 0;
-      [].forEach.call(r.cells, function (c) {
-        if (!c.hasAttribute('data-label')) c.setAttribute('data-label', heads[col] || '');
-        col += c.colSpan || 1;
-      });
-    });
-  }
-})();

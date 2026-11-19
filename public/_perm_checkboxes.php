@@ -1,29 +1,19 @@
 <?php
-/**
- * Shared renderer for the permission checkbox grid used by the role editor (roles.php).
- * $catalogue is Permission::catalogue() (group => rows); $selected is an array of granted keys.
- */
+// Permission groups for the role editor; each group folds open.
 if (!function_exists('renderPermCheckboxes')) {
     function renderPermCheckboxes(array $catalogue, array $selected): void
     {
-        ?>
-        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <?php foreach ($catalogue as $group => $perms): ?>
-          <div>
-            <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2"><?= e($group) ?></p>
-            <div class="space-y-1.5">
-              <?php foreach ($perms as $p): ?>
-              <label class="flex items-start gap-2 text-sm text-slate-700">
-                <input type="checkbox" name="perms[]" value="<?= e($p['key']) ?>"
-                       <?= in_array($p['key'], $selected, true) ? 'checked' : '' ?>
-                       class="mt-0.5 rounded border-slate-300 text-indigo-600">
-                <span><?= e($p['label']) ?></span>
-              </label>
-              <?php endforeach; ?>
-            </div>
-          </div>
-          <?php endforeach; ?>
-        </div>
-        <?php
+        echo '<div class="divide-y divide-line border-y border-line">';
+        foreach ($catalogue as $group => $perms) {
+            $boxes = '';
+            $on = 0;
+            foreach ($perms as $p) {
+                $has = in_array($p['key'], $selected, true);
+                $on += $has ? 1 : 0;
+                $boxes .= bz_check('perms[]', $p['label'], ['value' => $p['key'], 'checked' => $has]);
+            }
+            echo bz_disclosure($group . ' (' . $on . ' of ' . count($perms) . ')', '<div class="space-y-1">' . $boxes . '</div>');
+        }
+        echo '</div>';
     }
 }

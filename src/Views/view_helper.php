@@ -4,9 +4,7 @@
  * $vars must include 'content' (pre-rendered HTML string) and 'pageTitle'.
  */
 
-// Shared BIZLQ UI components (ui_btn, ui_badge, ui_page_header, ui_panel_*, ui_stat,
-// ui_table_*, ui_filter_chip, ui_empty, ui_field, ui_icon). Available on every rendered page.
-require_once __DIR__ . '/components.php';
+// Shared icons, toast and the bz_ components, on every rendered page.
 require_once __DIR__ . '/../../../core/views/components.php';
 require_once __DIR__ . '/../../../core/views/ui.php';
 
@@ -26,37 +24,7 @@ if (!function_exists('renderSuperAdmin')) {
     function renderSuperAdmin(string $view, array $vars = []): void
     {
         extract($vars);
-        require VIEW_PATH . '/layouts/superadmin.php';
-    }
-}
-
-/**
- * Render pagination HTML.
- */
-if (!function_exists('paginationHtml')) {
-    function paginationHtml(array $pg, string $baseUrl): string
-    {
-        if ($pg['totalPages'] <= 1) return '';
-        $html = '<div class="flex items-center gap-2 mt-4 text-sm">';
-        $html .= '<span class="text-ink-3">Page ' . $pg['page'] . ' of ' . $pg['totalPages']
-               . ' (' . number_format($pg['total']) . ' records)</span>';
-        $html .= '<div class="flex gap-1 ml-auto">';
-        if ($pg['page'] > 1) {
-            $prev = $pg['page'] - 1;
-            $html .= "<a href=\"{$baseUrl}&page={$prev}\" class=\"px-3 py-1.5 rounded border border-line text-ink-2 hover:bg-surface-2\">← Prev</a>";
-        }
-        $start = max(1, $pg['page'] - 2);
-        $end   = min($pg['totalPages'], $pg['page'] + 2);
-        for ($i = $start; $i <= $end; $i++) {
-            $active = $i === $pg['page'] ? 'bg-primary text-primary-fg border-primary' : 'border-line text-ink-2 hover:bg-surface-2';
-            $html .= "<a href=\"{$baseUrl}&page={$i}\" class=\"px-3 py-1.5 rounded border {$active}\">{$i}</a>";
-        }
-        if ($pg['page'] < $pg['totalPages']) {
-            $next = $pg['page'] + 1;
-            $html .= "<a href=\"{$baseUrl}&page={$next}\" class=\"px-3 py-1.5 rounded border border-line text-ink-2 hover:bg-surface-2\">Next →</a>";
-        }
-        $html .= '</div></div>';
-        return $html;
+        require FRONTEND_PATH . '/layouts/superadmin.php';
     }
 }
 
@@ -127,7 +95,7 @@ if (!function_exists('buildNotifications')) {
                 'tone' => 'red', 'icon' => 'calendar', 'important' => true,
                 'title' => "{$n} earlier business day" . ($n === 1 ? '' : 's') . ' left open',
                 'body'  => "Close them to keep stock reconciliation accurate - {$days}.",
-                'action'=> ['href' => BASE_URL . '/closing_stock.php?gate=1&date=' . $oldest, 'label' => 'Close Oldest'],
+                'action'=> ['href' => BASE_URL . '/closing_stock.php?gate=1&date=' . $oldest, 'label' => 'Close oldest day'],
             ];
         }
 
@@ -140,14 +108,14 @@ if (!function_exists('buildNotifications')) {
                     'tone' => 'amber', 'icon' => 'warning', 'important' => true,
                     'title' => 'No business day is open',
                     'body'  => "Open today's day before recording sales or stock movements.",
-                    'action'=> ['href' => BASE_URL . '/opening_stock.php?gate=1', 'label' => 'Open New Day'],
+                    'action'=> ['href' => BASE_URL . '/opening_stock.php?gate=1', 'label' => 'Open new day'],
                 ];
             } elseif ($dayState === 'open') {
                 $notices[] = [
                     'tone' => 'green', 'icon' => 'check', 'important' => false,
                     'title' => 'Business day is open',
                     'body'  => date('l, d M Y') . ' - sales are being recorded.',
-                    'action'=> ['href' => BASE_URL . '/closing_stock.php?gate=1', 'label' => 'Close Day'],
+                    'action'=> ['href' => BASE_URL . '/closing_stock.php?gate=1', 'label' => 'Close day'],
                 ];
             } else { // closed
                 $notices[] = [
@@ -199,7 +167,7 @@ if (!function_exists('buildNotifications')) {
             $notices[] = [
                 'tone' => 'indigo', 'icon' => 'building', 'important' => false,
                 'title' => 'Your account is eligible for Enterprise',
-                'body'  => 'Unlock multi-location, purchasing, RBAC and more - set up in a few guided steps.',
+                'body'  => 'Unlock multi-location, purchasing, staff roles and more - set up in a few guided steps.',
                 'action'=> ['href' => BASE_URL . '/upgrade_enterprise.php', 'label' => 'Start upgrade'],
             ];
         }
@@ -208,48 +176,3 @@ if (!function_exists('buildNotifications')) {
     }
 }
 
-/**
- * Sortable column header link.
- */
-if (!function_exists('sortLink')) {
-    function sortLink(string $label, string $column, string $currentSort, string $currentDir, string $baseUrl): string
-    {
-        $newDir = ($currentSort === $column && $currentDir === 'asc') ? 'desc' : 'asc';
-        $arrow  = $currentSort === $column ? ($currentDir === 'asc' ? ' ↑' : ' ↓') : '';
-        return "<a href=\"{$baseUrl}&sort={$column}&dir={$newDir}\" class=\"hover:text-primary-strong\">{$label}{$arrow}</a>";
-    }
-}
-
-/**
- * Coloured status pill for a cash-up (FR-CASH). Enterprise-only UI helper.
- */
-if (!function_exists('cashUpBadge')) {
-    function cashUpBadge(string $status): string
-    {
-        $map = [
-            'open'     => ['Open',     'bg-slate-100 text-slate-600'],
-            'counted'  => ['Counted',  'bg-amber-100 text-amber-700'],
-            'approved' => ['Finalized','bg-green-100 text-green-700'],
-            'rejected' => ['Rejected', 'bg-red-100 text-red-700'],
-        ];
-        [$label, $cls] = $map[$status] ?? [ucfirst($status), 'bg-slate-100 text-slate-600'];
-        return '<span class="inline-flex px-2 py-0.5 rounded text-xs font-medium ' . $cls . '">' . $label . '</span>';
-    }
-}
-
-/**
- * Coloured status pill for an invoice/receivable (FR-CUST). Enterprise-only UI helper.
- */
-if (!function_exists('invoiceBadge')) {
-    function invoiceBadge(string $status): string
-    {
-        $map = [
-            'unpaid'  => ['Unpaid',  'bg-amber-100 text-amber-700'],
-            'partial' => ['Partial', 'bg-blue-100 text-blue-700'],
-            'paid'    => ['Paid',    'bg-green-100 text-green-700'],
-            'void'    => ['Void',    'bg-slate-200 text-slate-500'],
-        ];
-        [$label, $cls] = $map[$status] ?? [ucfirst($status), 'bg-slate-100 text-slate-600'];
-        return '<span class="inline-flex px-2 py-0.5 rounded text-xs font-medium ' . $cls . '">' . $label . '</span>';
-    }
-}
