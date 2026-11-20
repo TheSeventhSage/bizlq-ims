@@ -1,5 +1,24 @@
 <?php
 // Audit log: search, filters, entries table with before and after changes.
+// Compact human diff of before and after JSON.
+if (!function_exists('auditDiff')) {
+function auditDiff(?string $before, ?string $after): string {
+    $b = $before ? json_decode($before, true) : [];
+    $a = $after ? json_decode($after, true) : [];
+    if (!is_array($b)) $b = []; if (!is_array($a)) $a = [];
+    $keys = array_unique(array_merge(array_keys($b), array_keys($a)));
+    $parts = [];
+    foreach ($keys as $k) {
+        $bv = $b[$k] ?? null; $av = $a[$k] ?? null;
+        if ($bv === $av) continue;
+        $fmt = fn($v) => $v === null ? '∅' : e(is_scalar($v) ? (string)$v : json_encode($v));
+        if ($before === null) $parts[] = e($k) . ': ' . $fmt($av);
+        elseif ($after === null) $parts[] = e($k) . ': ' . $fmt($bv);
+        else $parts[] = e($k) . ': ' . $fmt($bv) . ' → ' . $fmt($av);
+    }
+    return $parts ? implode('<span class="text-ink-3"> · </span>', $parts) : '<span class="text-ink-3">-</span>';
+}
+}
 $total = (int)$result['pagination']['total'];
 $sel   = fn(string $name, array $opts, $val, string $label) => bz_select($name, $opts, $val, ['aria-label' => $label, 'data-autosubmit' => true, 'class' => 'w-full sm:w-44']);
 

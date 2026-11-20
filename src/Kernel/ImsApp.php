@@ -38,6 +38,26 @@ final class ImsApp extends App
         $r->post('/categories', [$cat, 'store'])->ability('products.manage');
         $r->post('/categories/{id}', [$cat, 'update'])->ability('products.manage');
         $r->post('/categories/{id}/delete', [$cat, 'delete'])->ability('products.manage');
+
+        $rep = \Ims\Modules\Reports\Http\ReportPages::class;
+        $r->get('/vat_report.php', [$rep, 'vat'])->ability('financials.view');
+        $r->get('/financial.php', [$rep, 'financial'])->ability('financials.view');
+        $r->get('/analytics.php', [$rep, 'analytics'])->ability('financials.view');
+        $r->get('/product_lifecycle.php', [$rep, 'lifecycle'])->ability('financials.view');
+        $r->get('/audit_log.php', [$rep, 'audit'])->ability('audit.view');
+        $r->get('/export.php', [$rep, 'export'])->ability('financials.view');
+
+        $buy = \Ims\Modules\Stock\Http\BuyingPages::class;
+        $r->get('/reorder.php', [$buy, 'reorder'])->ability('purchasing.manage');
+        $r->post('/reorder.php', [$buy, 'autodraft'])->ability('purchasing.manage');
+        $r->get('/suppliers.php', [$buy, 'suppliers'], 'user');
+        $r->post('/suppliers.php', [$buy, 'saveSupplier'])->ability('suppliers.manage');
+        $r->get('/transfers.php', [$buy, 'transfers'])->ability('transfers.manage');
+        $r->post('/transfers.php', [$buy, 'moveStock'])->ability('transfers.manage');
+        $r->get('/batches.php', [$buy, 'batches'])->ability('stock.view');
+        $r->post('/batches.php', [$buy, 'addBatch'])->ability('stock.receive');
+        $r->get('/product_units.php', [$buy, 'units'])->ability('products.manage');
+        $r->post('/product_units.php', [$buy, 'saveUnits'])->ability('products.manage');
     }
 
     public function basePath(): string { return rtrim((string)parse_url(BASE_URL, PHP_URL_PATH), '/'); }
@@ -107,6 +127,27 @@ final class ImsApp extends App
     {
         return $route->csp ?? "default-src 'self'; script-src 'self' 'nonce-{$nonce}'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
             . "form-action 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
+    }
+
+    // Signed-in people get a branded refusal or not-found page.
+    public function error(int $status, Request $req, ?Context $ctx, string $message = ''): Response
+    {
+        if ($ctx === null || $ctx->userId === null || !in_array($status, [403, 404], true) || str_contains($req->header('accept'), 'application/json')) {
+            return parent::error($status, $req, $ctx, $message);
+        }
+        require_once dirname(__DIR__) . '/Views/view_helper.php';
+        $refused = $status === 403 && !str_contains($message, 'token');
+        [$title, $line, $note] = match (true) {
+            $status === 404 => ['Not found', "We can't find that record.", 'It may have been removed, or it belongs to a different account.'],
+            $refused => ['Not allowed', 'You do not have permission for this', 'Ask the business owner if you need it. The attempt has been recorded.'],
+            default => ['Not allowed', $message, ''],
+        };
+        $html = bz_page($title) . bz_card_open(['class' => 'max-w-lg'])
+            . '<p class="text-base font-semibold text-ink">' . e($line) . '</p>'
+            . ($note !== '' ? '<p class="mt-1 text-base text-ink-3">' . e($note) . '</p>' : '')
+            . '<div class="mt-6">' . bz_button('Back to dashboard', ['href' => rtrim(BASE_URL, '/') . '/index.php', 'size' => 'lg', 'class' => 'w-full sm:w-auto']) . '</div>'
+            . bz_card_close();
+        return Pages::shell($title, $html, '', $status);
     }
 
     // Refusals are audited for every plan, outside any transaction.

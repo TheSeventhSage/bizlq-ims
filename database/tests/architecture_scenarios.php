@@ -34,7 +34,7 @@ $banned = [];
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../../src/Modules', FilesystemIterator::SKIP_DOTS)) as $f) {
     if ($f->getExtension() !== 'php') continue;
     $code = (string)file_get_contents($f->getPathname());
-    foreach (['/(?<![\w>:])redirect\(/', '/jsonResponse\(/', '/CSRF::require\(/', '/Permission::require\(/', '/\bexit\b/', '/\bdie\(/', '/\$_SESSION/', '/Tenant::id\(/', '/\bdate\(/', '/\btime\(\)/'] as $re) {
+    foreach (['/(?<![\w>:])redirect\(/', '/jsonResponse\(/', '/CSRF::require\(/', '/Permission::require\(/', '/\bexit\b/', '/\bdie\(/', '/\$_SESSION/', '/Tenant::id\(/', '/(?<![\w>:])date\(/', '/\btime\(\)/'] as $re) {
         if (preg_match($re, $code)) $banned[] = basename($f->getPathname()) . ' ' . trim($re, '/');
     }
 }

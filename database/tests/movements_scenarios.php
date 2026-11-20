@@ -103,7 +103,7 @@ check('another business movements never show up', count(array_filter(InventoryMo
 echo "\n=== D: expected at day close is the ledger ===\n";
 $P4 = makeProduct($T, 'Day-close item');
 Database::beginTransaction(); InventoryModel::postMovement($P4, 20, 'adjustment', null, 'Initial stock', $T); Database::commit();
-Database::query('UPDATE stock_movements SET created_at = NOW() - INTERVAL 5 MINUTE WHERE product_id = ?', [$P4]);
+Database::query('UPDATE stock_movements SET created_at = GREATEST(NOW() - INTERVAL 5 MINUTE, CURDATE()) WHERE product_id = ?', [$P4]);
 OpeningStockModel::saveBulk(date('Y-m-d'), [['product_id' => $P4, 'quantity' => 20, 'suggested_qty' => 20, 'reason' => '', 'custom_note' => '', 'notes' => '']]);
 SaleModel::create(date('Y-m-d'), [['product_id' => $P4, 'quantity' => 13, 'unit_price' => 10000]]);
 $exp = fn() => (function () use ($P4, $T) { foreach (ClosingStockModel::getForDate(date('Y-m-d'), $T) as $r) if ((int)$r['product_id'] === $P4) return (float)$r['expected_qty']; return null; })();

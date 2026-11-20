@@ -1,4 +1,6 @@
 <?php
+// The requested page name, the same for old and routed pages.
+if (!function_exists('bz_self')) { function bz_self(): string { return basename((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH)); } }
 // ── Site-wide notifications ──────────────────────────────────────────────────
 // Shown behind the header bell; data comes from buildNotifications().
 $notifications = (class_exists('Auth') && Auth::check() && function_exists('buildNotifications'))
@@ -172,7 +174,7 @@ $notifTones = [
         }
         $navSections = array_values($navSections);
     }
-    $currentFile = $activeNav ?? basename($_SERVER['PHP_SELF']);   // routed pages pass their menu entry; old pages use filename
+    $currentFile = $activeNav ?? bz_self();   // routed pages pass their menu entry; old pages use filename
     $icons = [
       'home'     => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>',
       'package'  => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10"/>',
@@ -355,10 +357,10 @@ $notifTones = [
     <?= $content ?? '' ?>
   </main>
 <?php
-  $onSale  = basename($_SERVER['PHP_SELF'] ?? '') === 'sales.php' && ($_GET['action'] ?? '') === 'new';
+  $onSale  = bz_self() === 'sales.php' && ($_GET['action'] ?? '') === 'new';
   $bzTabs  = [];
   if (class_exists('Auth') && Auth::check() && !$onSale) {
-      $self = basename($_SERVER['PHP_SELF'] ?? '');
+      $self = bz_self();
       foreach ([['index.php', 'Home', 'M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9z'],
                 ['inventory.php', 'Stock', 'M5 4v16M12 4v16M19 4v16M3 9h4M10 15h4M17 8h4'],
                 ['sales.php?action=new', 'Sell', 'M12 5v14M5 12h14'],
