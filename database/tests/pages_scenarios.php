@@ -18,7 +18,7 @@ function cspOf(array $r): string { return preg_match('/^Content-Security-Policy:
 [$T, $users] = roleBusiness('enterprise');
 $_SESSION['tenant_id'] = $T;
 register_shutdown_function(function () use ($T) {
-    foreach (['expense_categories', 'expenses', 'cash_movements', 'cash_up_approvals', 'cash_ups', 'suppliers', 'api_tokens', 'orders', 'invoice_payments', 'invoices', 'sale_items', 'sales', 'customers', 'financial_ledger'] as $t) {
+    foreach (['grn_lines', 'goods_receipts', 'po_lines', 'purchase_orders', 'expense_categories', 'expenses', 'cash_movements', 'cash_up_approvals', 'cash_ups', 'suppliers', 'api_tokens', 'orders', 'invoice_payments', 'invoices', 'sale_items', 'sales', 'customers', 'financial_ledger'] as $t) {
         try { Database::query("DELETE FROM `{$t}` WHERE tenant_id = ?", [$T]); } catch (Throwable) {}
     }
 });
@@ -195,6 +195,25 @@ $csv = http($port, 'GET', "/reports.php?report=expenses&from={$today}&to={$today
 check('the expense CSV lists the expenses', str_contains($csv, 'router') && str_contains($csv, 'fuel no claim'));
 check('an unknown report shows inventory', str_contains(http($port, 'GET', '/reports.php?report=nope', $jo)['body'], 'Inventory'));
 check('a cashier cannot open reports', http($port, 'GET', '/reports.php', $jc)['status'] === 403);
+echo "\n=== I: purchase orders ===\n";
+$po = http($port, 'GET', '/purchase_orders.php?new=1', $jo);
+check('the owner opens a new purchase order', $po['status'] === 200 && str_contains($po['body'], 'Pages item'));
+$tp = token($po['body']);
+$r = http($port, 'POST', '/purchase_orders.php', $jo, ['csrf_token' => $tp, 'action' => 'create', 'supplier_id' => $sup, 'note' => '']);
+check('an order with no lines is refused', $r['status'] === 302 && str_contains($r['location'], 'new=1'));
+$r = http($port, 'POST', '/purchase_orders.php', $jo, ['csrf_token' => $tp, 'action' => 'create', 'supplier_id' => $sup, 'note' => 'pages po',
+    'product_id' => [$P], 'quantity' => ['5'], 'unit_cost' => ['100']]);
+$poId = (int)Database::fetchValue("SELECT id FROM purchase_orders WHERE tenant_id = ? AND note = 'pages po'", [$T]);
+check('an order is created and opens', $poId > 0 && str_contains($r['location'], 'id=' . $poId) && http($port, 'GET', "/purchase_orders.php?id={$poId}", $jo)['status'] === 200);
+http($port, 'POST', '/purchase_orders.php', $jo, ['csrf_token' => $tp, 'action' => 'send', 'id' => $poId]);
+check('it is sent', Database::fetchValue('SELECT status FROM purchase_orders WHERE id = ?', [$poId]) === 'sent');
+$line = (int)Database::fetchValue('SELECT id FROM po_lines WHERE po_id = ?', [$poId]);
+$q0 = (float)Database::fetchValue('SELECT SUM(quantity) FROM inventory WHERE product_id = ?', [$P]);
+http($port, 'POST', '/purchase_orders.php', $jo, ['csrf_token' => $tp, 'action' => 'receive', 'id' => $poId, 'recv' => [$line => '2']]);
+check('receiving 2 adds them to stock and leaves it part received', (float)Database::fetchValue('SELECT SUM(quantity) FROM inventory WHERE product_id = ?', [$P]) === $q0 + 2
+    && Database::fetchValue('SELECT status FROM purchase_orders WHERE id = ?', [$poId]) === 'partial');
+check('an unknown order is not found', http($port, 'GET', '/purchase_orders.php?id=99999999', $jo)['status'] === 404);
+check('a cashier cannot open purchase orders', http($port, 'GET', '/purchase_orders.php', $jc)['status'] === 403);
 stopTestServer($proc);
 
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);

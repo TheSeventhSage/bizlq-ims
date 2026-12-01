@@ -6,10 +6,81 @@ namespace Ims\Modules\Stock\Http;
 use Bizlq\Core\Kernel\{Context, Request, Response};
 use Ims\Kernel\Page;
 
-// Enterprise stock pages: reorder, suppliers, transfers, batches, units.
+// Enterprise stock pages: orders, reorder, suppliers, transfers, batches, units.
 final class BuyingPages
 {
     use Page;
+
+    public function orders(Request $req, Context $ctx): Response
+    {
+        if (!$this->enterprise($ctx)) return $this->to('index.php', 'error', 'Purchasing is an Enterprise feature.');
+        $tid = $ctx->requireBusiness();
+        $statusTone = ['draft' => 'neutral', 'sent' => 'info', 'partial' => 'warning', 'received' => 'success', 'cancelled' => 'danger'];
+        if (($id = (int)$this->q($req, 'id', '0')) > 0) {
+            $po = \PurchaseOrderModel::find($id, $tid) ?? $this->notFound();
+            $lines = \PurchaseOrderModel::lines($id, $tid);
+            $grns = \PurchaseOrderModel::receipts($id, $tid);
+            $canReceive = !in_array($po['status'], ['cancelled', 'received'], true);
+            return $this->page('buying/po_detail', compact('po', 'lines', 'grns', 'canReceive', 'statusTone'), 'PO #' . $po['id']);
+        }
+        if (isset($req->query['new'])) {
+            $suppliers = \SupplierModel::all($tid, true);
+            $products = \ProductModel::allActive();
+            // Products with other units can be ordered in them.
+            $poUomEnabled = $ctx->feature('uom');
+            $poUomMap = [];
+            if ($poUomEnabled) {
+                $uomRows = \UomModel::allByProduct();
+                foreach ($products as $p) {
+                    if ($rows = $uomRows[(int)$p['id']] ?? []) $poUomMap[$p['id']] = array_map(fn($u) => ['id' => (int)$u['id'], 'name' => $u['name']], $rows);
+                }
+            }
+            return $this->page('buying/po_new', compact('suppliers', 'products', 'poUomEnabled', 'poUomMap'), 'New purchase order');
+        }
+        $result = \PurchaseOrderModel::all([], max(1, (int)$this->q($req, 'page', '1')), $tid);
+        $pg = $result['pagination'];
+        return $this->page('buying/po_list', compact('result', 'pg', 'statusTone'), 'Purchase Orders');
+    }
+
+    public function saveOrder(Request $req, Context $ctx): Response
+    {
+        if (!$this->enterprise($ctx)) return $this->to('index.php', 'error', 'Purchasing is an Enterprise feature.');
+        $tid = $ctx->requireBusiness();
+        $action = $this->p($req, 'action');
+        $id = (int)$this->p($req, 'id', '0');
+        $list = fn(string $k): array => is_array($req->post[$k] ?? null) ? $req->post[$k] : [];
+        if ($action === 'create') {
+            $qty = $list('quantity'); $cost = $list('unit_cost'); $uom = $list('uom_id');
+            $lines = [];
+            foreach ($list('product_id') as $i => $pid) {
+                if (!is_scalar($pid)) continue;
+                $lines[] = ['product_id' => (int)$pid, 'quantity' => (float)(is_scalar($qty[$i] ?? null) ? $qty[$i] : 0),
+                            'unit_cost' => \Sanitize::money(is_scalar($cost[$i] ?? null) ? (string)$cost[$i] : '0'), 'uom_id' => (int)(is_scalar($uom[$i] ?? null) ? $uom[$i] : 0) ?: null];
+            }
+            [$ok, $res] = \PurchaseOrderModel::create((int)$this->p($req, 'supplier_id', '0'), \Sanitize::string($this->p($req, 'note'), 255),
+                \Sanitize::date($this->p($req, 'expected_date')) ?: null, $lines, $tid);
+            return $ok ? $this->to('purchase_orders.php?id=' . $res, 'success', 'Purchase order created.') : $this->to('purchase_orders.php?new=1', 'error', (string)$res);
+        }
+        if ($action === 'send' || $action === 'cancel') {
+            [$ok, $e] = \PurchaseOrderModel::setStatus($id, $action === 'send' ? 'sent' : 'cancelled', $tid);
+            return $this->result((bool)$ok, 'purchase_orders.php?id=' . $id, 'Updated.', (string)$e);
+        }
+        if ($action === 'receive') {
+            $recv = [];
+            foreach ($list('recv') as $lineId => $q) if (is_scalar($q) && (float)$q > 0) $recv[(int)$lineId] = (float)$q;
+            $batchInfo = [];
+            foreach ($list('batch') as $lineId => $b) {
+                if (!is_array($b)) continue;
+                $batchInfo[(int)$lineId] = ['code' => \Sanitize::string(is_scalar($b['code'] ?? null) ? (string)$b['code'] : '', 80),
+                                            'expiry' => \Sanitize::date(is_scalar($b['expiry'] ?? null) ? (string)$b['expiry'] : '') ?: null];
+            }
+            $loc = $ctx->feature('locations') && (int)$this->p($req, 'location_id', '0') > 0 ? (int)$this->p($req, 'location_id') : null;
+            if ($loc !== null && !\Permission::canUseLocation($loc, $tid)) return $this->to('purchase_orders.php?id=' . $id, 'error', 'You do not have access to that location.');
+            [$ok, $e] = \PurchaseOrderModel::receive($id, $recv, \Sanitize::string($this->p($req, 'note'), 255), $tid, $batchInfo, $loc);
+            return $this->result((bool)$ok, 'purchase_orders.php?id=' . $id, 'Goods received - stock updated.', (string)$e);
+        }
+        return $this->to('purchase_orders.php');
+    }
 
     public function reorder(Request $req, Context $ctx): Response
     {
