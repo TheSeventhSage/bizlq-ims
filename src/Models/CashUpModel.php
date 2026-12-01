@@ -39,8 +39,10 @@ class CashUpModel
               WHERE r.tenant_id = ? AND r.refund_method = 'cash' AND r.return_date = ?{$locSql}",
             array_merge([$tenantId, $date], $locParams)
         );
-        $expected = $float + $sales + $receipts - $refunds - $drawerExpenses;
-        return ['float' => $float, 'sales' => $sales, 'receipts' => $receipts, 'refunds' => $refunds, 'drawer_expenses' => $drawerExpenses, 'expected' => $expected];
+        $moves = \Ims\Modules\Finance\CashMovements::totals($tenantId, $date, $locationId);
+        $expected = $float + $sales + $receipts + $moves['pay_in'] - $refunds - $drawerExpenses - $moves['out'];
+        return ['float' => $float, 'sales' => $sales, 'receipts' => $receipts, 'pay_ins' => $moves['pay_in'], 'refunds' => $refunds,
+                'drawer_expenses' => $drawerExpenses, 'cash_out' => $moves['out'], 'expected' => $expected];
     }
 
     /** SQL fragment + params restricting a `sales` alias to one location (Main also owns NULL). */
@@ -64,6 +66,14 @@ class CashUpModel
     public static function requiresApproval(array $cashUp, ?int $tenantId = null): bool
     {
         return abs((int)$cashUp['variance']) > self::threshold($tenantId);
+    }
+
+    // The last decision sent it back for a fresh count.
+    public static function needsRecount(array $cashUp, ?int $tenantId = null): bool
+    {
+        $tenantId ??= Tenant::id();
+        return $cashUp['status'] === 'counted' && Database::fetchValue(
+            'SELECT action FROM cash_up_approvals WHERE cash_up_id = ? AND tenant_id = ? ORDER BY id DESC LIMIT 1', [(int)$cashUp['id'], $tenantId]) === 'rejected';
     }
 
     public static function find(int $id, ?int $tenantId = null): ?array

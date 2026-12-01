@@ -18,6 +18,7 @@ require_once __DIR__ . '/../../src/bootstrap.php';
 /** Every money column (stored value is naira DECIMAL before the migration, kobo BIGINT after). */
 const MONEY_COLUMNS = [
     'batches' => ['unit_cost'],
+    'cash_movements' => ['amount'],
     'cash_ups' => ['expected_cash', 'counted_cash', 'variance'],
     'cost_lots' => ['unit_cost'],
     'credit_notes' => ['amount', 'applied_amount'],

@@ -106,6 +106,10 @@ final class ImsApp extends App
         $r->post('/opening_stock.php', [$stk, 'openDay'])->ability('day.open');
         $r->get('/closing_stock.php', [$stk, 'closing'], 'user');
         $r->post('/closing_stock.php', [$stk, 'closeDay'], 'user');
+
+        $cash = \Ims\Modules\Finance\Http\CashUpPages::class;
+        $r->get('/cash_up.php', [$cash, 'show'], 'user');
+        $r->post('/cash_up.php', [$cash, 'save'], 'user');
     }
 
     public function basePath(): string { return rtrim((string)parse_url(BASE_URL, PHP_URL_PATH), '/'); }

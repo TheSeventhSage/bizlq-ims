@@ -39,6 +39,8 @@ final class SettingsRegistry
                 'settings.manage', null, 'Off: only people who manage the order page can confirm.')
             ->define('cash.opening_float', 'money', 0, 'Cash-up', 'Opening float in each drawer',
                 'settings.manage', null, 'Cash left in the drawer each morning.', 0, 100_000_000_00)
+            ->define('cash.blind_count', 'bool', false, 'Cash-up', 'Blind count',
+                'settings.manage', null, 'Staff count the drawer without seeing the expected amount.')
             ->define('stock.costing', 'enum', 'simple', 'Stock', 'Costing method',
                 'settings.manage', ['simple', 'fifo', 'average'], 'Change it only when no day is open.');
     }

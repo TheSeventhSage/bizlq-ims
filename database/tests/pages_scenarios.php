@@ -18,7 +18,7 @@ function cspOf(array $r): string { return preg_match('/^Content-Security-Policy:
 [$T, $users] = roleBusiness('enterprise');
 $_SESSION['tenant_id'] = $T;
 register_shutdown_function(function () use ($T) {
-    foreach (['api_tokens', 'orders', 'invoice_payments', 'invoices', 'sale_items', 'sales', 'customers', 'financial_ledger'] as $t) {
+    foreach (['cash_movements', 'cash_up_approvals', 'cash_ups', 'suppliers', 'api_tokens', 'orders', 'invoice_payments', 'invoices', 'sale_items', 'sales', 'customers', 'financial_ledger'] as $t) {
         try { Database::query("DELETE FROM `{$t}` WHERE tenant_id = ?", [$T]); } catch (Throwable) {}
     }
 });
@@ -91,6 +91,57 @@ $first = http($port, 'GET', '/api_tokens.php', $jo)['body'];
 $secret = preg_match('/' . preg_quote(ApiTokenModel::PREFIX, '/') . '[0-9a-f]{48}/', $first, $m) ? $m[0] : '';
 check('the next page shows the secret', $secret !== '' && (bool)Database::fetchValue('SELECT 1 FROM api_tokens WHERE tenant_id = ? AND token_hash = ?', [$T, hash('sha256', $secret)]));
 check('...and the page after that does not', $secret !== '' && !str_contains(http($port, 'GET', '/api_tokens.php', $jo)['body'], $secret));
+echo "\n=== F: cash in and out, blind count ===\n";
+$exp = fn() => CashUpModel::expectedCash($today, $T)['expected'];
+$cu = http($port, 'GET', '/cash_up.php', $jc);
+check('the cashier opens the cash-up page', $cu['status'] === 200 && str_contains($cu['body'], 'Cash in and out'), "status {$cu['status']}");
+$tc = token($cu['body']);
+$e0 = $exp();
+$r = http($port, 'POST', '/cash_up.php', $jc, ['csrf_token' => $tc, 'action' => 'move', 'kind' => 'drop', 'amount' => '5000', 'note' => 'to safe']);
+check('a cash drop is recorded and lowers expected cash', $r['status'] === 302 && $exp() === $e0 - 500000, (string)($exp() - $e0));
+http($port, 'POST', '/cash_up.php', $jc, ['csrf_token' => $tc, 'action' => 'move', 'kind' => 'pay_in', 'amount' => '2000']);
+check('cash put in raises it', $exp() === $e0 - 300000);
+$n = fn() => (int)Database::fetchValue('SELECT COUNT(*) FROM cash_movements WHERE tenant_id = ?', [$T]);
+http($port, 'POST', '/cash_up.php', $jc, ['csrf_token' => $tc, 'action' => 'move', 'kind' => 'supplier', 'amount' => '1000']);
+http($port, 'POST', '/cash_up.php', $jc, ['csrf_token' => $tc, 'action' => 'move', 'kind' => 'drop', 'amount' => '0']);
+http($port, 'POST', '/cash_up.php', $jc, ['csrf_token' => $tc, 'action' => 'move', 'kind' => 'refund', 'amount' => '100']);
+check('a supplier payment with no supplier, a zero amount and an unknown kind are refused', $n() === 2, (string)$n());
+Database::query("INSERT INTO suppliers (tenant_id, name) VALUES (?, 'Drawer Supplier')", [$T]);
+$sup = (int)Database::lastInsertId();
+http($port, 'POST', '/cash_up.php', $jc, ['csrf_token' => $tc, 'action' => 'move', 'kind' => 'supplier', 'amount' => '1000', 'supplier_id' => $sup]);
+check('a supplier paid from the drawer is recorded against the supplier', $exp() === $e0 - 400000 && (int)Database::fetchValue("SELECT supplier_id FROM cash_movements WHERE tenant_id = ? AND kind = 'supplier'", [$T]) === $sup);
+check('...and every entry is audited', (int)Database::fetchValue("SELECT COUNT(*) FROM tenant_audit_log WHERE tenant_id = ? AND action LIKE 'cash.%'", [$T]) === 3);
+$mid = (int)Database::fetchValue("SELECT id FROM cash_movements WHERE tenant_id = ? AND kind = 'pay_in'", [$T]);
+$r = http($port, 'POST', '/cash_up.php', $jc, ['csrf_token' => $tc, 'action' => 'unmove', 'id' => $mid]);
+check('a cashier cannot remove an entry', $r['status'] === 403 && $n() === 3);
+$to = token(http($port, 'GET', '/cash_up.php', $jo)['body']);
+http($port, 'POST', '/cash_up.php', $jo, ['csrf_token' => $to, 'action' => 'unmove', 'id' => $mid]);
+check('an owner can, and expected cash follows', $n() === 2 && $exp() === $e0 - 600000);
+
+setSetting($T, 'cash.blind_count', true);
+$cu = http($port, 'GET', '/cash_up.php', $jc)['body'];
+check('with blind count on the cashier does not see expected cash', !str_contains($cu, 'Expected drawer cash') && !str_contains($cu, '>Variance<'));
+check('...the owner still does', str_contains(http($port, 'GET', '/cash_up.php', $jo)['body'], 'Expected drawer cash'));
+http($port, 'POST', '/cash_up.php', $jc, ['csrf_token' => $tc, 'action' => 'open', 'shift' => 'default']);
+$cid = (int)Database::fetchValue('SELECT id FROM cash_ups WHERE tenant_id = ? AND business_date = ?', [$T, $today]);
+http($port, 'POST', '/cash_up.php', $jc, ['csrf_token' => $tc, 'action' => 'count', 'id' => $cid, 'counted_cash' => '100']);
+$counted = fn() => (int)Database::fetchValue('SELECT counted_cash FROM cash_ups WHERE id = ?', [$cid]);
+check('the cashier records a blind count', $counted() === 10000);
+$after = http($port, 'GET', '/cash_up.php', $jc)['body'];
+check('...and sees no expected figure or difference after it', !str_contains($after, 'Variance') && !str_contains($after, 'value="decide"'));
+$r = http($port, 'POST', '/cash_up.php', $jc, ['csrf_token' => $tc, 'action' => 'count', 'id' => $cid, 'counted_cash' => '999']);
+check('a second blind count is refused', $r['status'] === 302 && $counted() === 10000);
+$r = http($port, 'POST', '/cash_up.php', $jc, ['csrf_token' => $tc, 'action' => 'decide', 'id' => $cid, 'decision' => 'approved']);
+check('a cashier cannot finalize a count', $r['status'] === 403 && Database::fetchValue('SELECT status FROM cash_ups WHERE id = ?', [$cid]) === 'counted');
+http($port, 'POST', '/cash_up.php', $jo, ['csrf_token' => $to, 'action' => 'decide', 'id' => $cid, 'decision' => 'rejected', 'reason' => 'recount']);
+check('after the owner rejects it the cashier gets a recount form', str_contains(http($port, 'GET', '/cash_up.php', $jc)['body'], 'Recount drawer cash'));
+http($port, 'POST', '/cash_up.php', $jc, ['csrf_token' => $tc, 'action' => 'count', 'id' => $cid, 'counted_cash' => '200']);
+check('...and the recount is saved', $counted() === 20000);
+http($port, 'POST', '/cash_up.php', $jo, ['csrf_token' => $to, 'action' => 'decide', 'id' => $cid, 'decision' => 'approved', 'reason' => 'ok']);
+check('the owner finalizes it', Database::fetchValue('SELECT status FROM cash_ups WHERE id = ?', [$cid]) === 'approved');
+$before = $n();
+http($port, 'POST', '/cash_up.php', $jc, ['csrf_token' => $tc, 'action' => 'move', 'kind' => 'drop', 'amount' => '10']);
+check('no cash can move on a finalized day', $n() === $before);
 stopTestServer($proc);
 
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);
