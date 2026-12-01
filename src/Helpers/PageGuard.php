@@ -7,7 +7,6 @@ final class PageGuard
         'index.php'             => ['get' => []],
         'sales.php'             => ['get' => ['sales.record', 'sales.view_all'], 'get_action' => ['new' => ['sales.record']],
                                     'post' => ['create_sale' => ['sales.record'], 'save_note' => ['sales.record'], 'void' => ['sales.void'], '*' => ['sales.record']]],
-        'reports.php'           => ['get' => ['financials.view']],
         'purchase_orders.php'   => ['get' => ['purchasing.manage'], 'post' => ['*' => ['purchasing.manage']]],
         'payments/initiate.php' => ['get' => ['billing.manage'], 'post' => ['*' => ['billing.manage']]],
         'payments/callback.php' => ['get' => ['billing.manage']],
@@ -22,7 +21,7 @@ final class PageGuard
                            'users.php' => ['users.manage'], 'roles.php' => ['users.manage'], 'api_tokens.php' => ['api.manage'], 'notifications.php' => ['settings.manage'], 'upgrade.php' => ['billing.manage'], 'upgrade_enterprise.php' => ['billing.manage'], 'security.php' => [],
                            'customers.php' => ['customers.view'], 'invoices.php' => ['customers.view', 'financials.view'], 'invoice_print.php' => ['customers.view', 'financials.view'], 'customer_lookup.php' => ['sales.record', 'crm.view'], 'customer_sync.php' => ['crm.manage'], 'orders.php' => ['orders.manage', 'orders.settings'], 'returns.php' => ['returns.create', 'sales.view_all'],
                            'inventory.php' => ['stock.view'], 'movements.php' => ['stock.view'], 'stock_intake.php' => ['stock.receive'], 'cycle_count.php' => ['stock.count'], 'opening_stock.php' => ['day.open', 'day.close'], 'closing_stock.php' => ['day.open', 'day.close', 'day.reopen'],
-                           'cash_up.php' => ['cash.count', 'financials.view'], 'expenses.php' => ['expenses.record', 'financials.view']];
+                           'cash_up.php' => ['cash.count', 'financials.view'], 'expenses.php' => ['expenses.record', 'financials.view'], 'reports.php' => ['financials.view']];
 
     /** The page key: path under public/, e.g. "payments/initiate.php". */
     public static function page(): string

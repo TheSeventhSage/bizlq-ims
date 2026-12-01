@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Ims\Modules\Reports\Http;
 
+use Bizlq\Core\Database;
 use Bizlq\Core\Kernel\{Context, Request, Response};
 use Ims\Kernel\Page;
 
@@ -101,6 +102,89 @@ final class ReportPages
         $moves = \InventoryModel::movements($productId, [], 1);
         unset($req, $ctx);
         return $this->page('stock/lifecycle', get_defined_vars(), 'Product lifecycle - ' . $product['name']);
+    }
+
+    // Five read-only tables, each with a CSV export.
+    public function reports(Request $req, Context $ctx): Response
+    {
+        $tid = $ctx->requireBusiness();
+        $today = $ctx->today();
+        $report = $this->q($req, 'report', 'inventory');
+        if (!in_array($report, ['inventory', 'sales', 'expenses', 'movements', 'reconciliation'], true)) $report = 'inventory';
+        $from = \Sanitize::date($this->q($req, 'from')) ?? substr($today, 0, 8) . '01';
+        $to = \Sanitize::date($this->q($req, 'to')) ?? $today;
+        $export = isset($req->query['export']);
+        $reconcDate = null;
+        $m = fn($v) => \Money::input((int)$v);
+        switch ($report) {
+            case 'inventory':
+                $title = 'Inventory Report';
+                $data = Database::fetchAll(
+                    "SELECT p.name, c.name AS category, p.unit, p.cost_price, p.selling_price, COALESCE(i.quantity,0) AS quantity,
+                            ROUND(COALESCE(i.quantity,0) * p.cost_price) AS inventory_value,
+                            CASE WHEN COALESCE(i.quantity,0)=0 THEN 'Out of Stock' WHEN COALESCE(i.quantity,0)<=p.reorder_level THEN 'Low' ELSE 'OK' END AS stock_status
+                       FROM products p LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN inventory i ON i.product_id=p.id
+                      WHERE p.is_deleted=0 AND p.tenant_id=? ORDER BY p.name", [$tid]);
+                if ($export) return Response::csv('inventory_report.csv', ['Product', 'Category', 'Unit', 'Cost Price', 'Selling Price', 'Quantity', 'Inventory Value', 'Status'],
+                    array_map(fn($r) => [$r['name'], $r['category'], $r['unit'], $m($r['cost_price']), $m($r['selling_price']), $r['quantity'], $m($r['inventory_value']), $r['stock_status']], $data), false);
+                break;
+            case 'sales':
+                $title = 'Sales Report';
+                if ($export) return Response::csv("sales_report_{$from}_{$to}.csv", ['Sale #', 'Date', 'Products', 'Revenue', 'COGS', 'Gross Profit', 'Status'], $this->salesRows($tid, $from, $to), false);
+                // The page shows the latest 500; the CSV has them all.
+                $data = Database::fetchAll(self::SALES_SQL . ' ORDER BY s.sale_date DESC, s.id DESC LIMIT 500', [$tid, $from, $to, $tid]);
+                $names = self::productNames(array_column($data, 'id'));
+                foreach ($data as &$row) $row['products'] = $names[(int)$row['id']] ?? '';
+                unset($row);
+                break;
+            case 'expenses':
+                $title = 'Expense Report';
+                $data = Database::fetchAll('SELECT expense_date, category, amount, description FROM expenses WHERE expense_date BETWEEN ? AND ? AND tenant_id=? ORDER BY expense_date DESC', [$from, $to, $tid]);
+                if ($export) return Response::csv("expenses_report_{$from}_{$to}.csv", ['Date', 'Category', 'Amount', 'Description'],
+                    array_map(fn($r) => [$r['expense_date'], \ExpenseModel::label((string)$r['category']), $m($r['amount']), $r['description']], $data), false);
+                break;
+            case 'movements':
+                $title = 'Stock Movement Report';
+                $data = Database::fetchAll(
+                    "SELECT sm.created_at, p.name AS product, sm.movement_type, sm.quantity, sm.notes FROM stock_movements sm JOIN products p ON p.id=sm.product_id
+                      WHERE sm.created_at >= TIMESTAMP(?) AND sm.created_at < DATE_ADD(?, INTERVAL 1 DAY) AND sm.tenant_id=? ORDER BY sm.created_at DESC", [$from, $to, $tid]);
+                if ($export) return Response::csv("movements_report_{$from}_{$to}.csv", ['Date/Time', 'Product', 'Type', 'Quantity', 'Notes'],
+                    array_map(fn($r) => [$r['created_at'], $r['product'], $r['movement_type'], $r['quantity'], $r['notes']], $data), false);
+                break;
+            default:
+                $title = 'Opening/Closing Reconciliation';
+                $reconcDate = \Sanitize::date($this->q($req, 'date')) ?? $today;
+                $data = \ClosingStockModel::reconciliationReport($reconcDate);
+                if ($export) return Response::csv("reconciliation_{$reconcDate}.csv", ['Product', 'Unit', 'Opening Qty', 'Expected Closing', 'Actual Closing', 'Variance', 'Notes'],
+                    array_map(fn($r) => [$r['name'], $r['unit'], $r['opening_qty'], $r['expected_qty'], $r['closing_qty'], $r['variance'], $r['notes']], $data), false);
+        }
+        return $this->page('money/reports_' . $report, compact('report', 'from', 'to', 'reconcDate', 'data', 'title'), $title);
+    }
+
+    private const SALES_SQL = "SELECT s.id, s.sale_date, s.revenue - COALESCE(rt.net, 0) AS revenue, s.cogs - COALESCE(rt.cogs, 0) AS cogs,
+                (s.revenue - COALESCE(rt.net, 0)) - (s.cogs - COALESCE(rt.cogs, 0)) AS gross_profit, s.status
+           FROM sales s
+           LEFT JOIN (SELECT sale_id, SUM(refund_net) AS net, SUM(cogs_restored) AS cogs FROM `returns` WHERE tenant_id = ? GROUP BY sale_id) rt ON rt.sale_id = s.id
+          WHERE s.sale_date BETWEEN ? AND ? AND s.tenant_id = ?";
+
+    // Every sale in the range, a thousand at a time.
+    private function salesRows(int $tid, string $from, string $to): \Generator
+    {
+        $last = PHP_INT_MAX;
+        while ($chunk = Database::fetchAll(self::SALES_SQL . ' AND s.id < ? ORDER BY s.id DESC LIMIT 1000', [$tid, $from, $to, $tid, $last])) {
+            $names = self::productNames(array_column($chunk, 'id'));
+            foreach ($chunk as $r) yield [$r['id'], $r['sale_date'], $names[(int)$r['id']] ?? '', \Money::input((int)$r['revenue']), \Money::input((int)$r['cogs']), \Money::input((int)$r['gross_profit']), $r['status']];
+            $last = (int)end($chunk)['id'];
+            flush();
+        }
+    }
+
+    private static function productNames(array $ids): array
+    {
+        if (!$ids) return [];
+        $out = [];
+        foreach (Database::fetchAll('SELECT si.sale_id, p.name FROM sale_items si JOIN products p ON p.id = si.product_id WHERE si.sale_id IN (' . implode(',', array_map('intval', $ids)) . ') ORDER BY p.name') as $r) $out[(int)$r['sale_id']][] = $r['name'];
+        return array_map(fn($n) => implode(', ', $n), $out);
     }
 
     public function export(Request $req, Context $ctx): Response

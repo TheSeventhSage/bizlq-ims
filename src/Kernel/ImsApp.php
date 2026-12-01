@@ -46,6 +46,7 @@ final class ImsApp extends App
         $r->get('/product_lifecycle.php', [$rep, 'lifecycle'])->ability('financials.view');
         $r->get('/audit_log.php', [$rep, 'audit'])->ability('audit.view');
         $r->get('/export.php', [$rep, 'export'])->ability('financials.view');
+        $r->get('/reports.php', [$rep, 'reports'])->ability('financials.view');
 
         $buy = \Ims\Modules\Stock\Http\BuyingPages::class;
         $r->get('/reorder.php', [$buy, 'reorder'])->ability('purchasing.manage');

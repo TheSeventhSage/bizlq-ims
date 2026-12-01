@@ -183,6 +183,18 @@ $post(['action' => 'update', 'id' => $rent, 'category' => 'Rent', 'amount' => '1
 check('turning the claim off moves the VAT back into the cost', $led($rent) === 1075000 && $vat()['input_tax'] === $v0['input_tax']);
 $post(['action' => 'delete', 'id' => $rent]);
 check('deleting it nets the ledger to zero', $led($rent) === 0);
+echo "\n=== H: the reports page ===\n";
+$bad = [];
+foreach (['inventory', 'sales', 'expenses', 'movements', 'reconciliation'] as $rp) {
+    $pg = http($port, 'GET', "/reports.php?report={$rp}&from={$today}&to={$today}", $jo);
+    $csv = http($port, 'GET', "/reports.php?report={$rp}&from={$today}&to={$today}&export=1", $jo);
+    if ($pg['status'] !== 200 || !str_contains($csv['head'], 'text/csv') || substr_count($csv['body'], "\n") < 1) $bad[] = "{$rp} {$pg['status']}";
+}
+check('each report opens and exports a CSV', !$bad, implode(', ', $bad));
+$csv = http($port, 'GET', "/reports.php?report=expenses&from={$today}&to={$today}&export=1", $jo)['body'];
+check('the expense CSV lists the expenses', str_contains($csv, 'router') && str_contains($csv, 'fuel no claim'));
+check('an unknown report shows inventory', str_contains(http($port, 'GET', '/reports.php?report=nope', $jo)['body'], 'Inventory'));
+check('a cashier cannot open reports', http($port, 'GET', '/reports.php', $jc)['status'] === 403);
 stopTestServer($proc);
 
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);
