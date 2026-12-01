@@ -33,6 +33,10 @@ final class SettingsRegistry
                 'settings.manage', null, 'On: VAT is inside the shelf price. Off: added on top.')
             ->define('customers.enforce_credit_limit', 'bool', true, 'Customers', 'Enforce credit limits',
                 'settings.manage', null, 'Refuse credit sales over a customer\'s limit.')
+            ->define('customers.credit_days', 'int', 30, 'Customers', 'Days to pay on credit',
+                'settings.manage', null, 'Credit sales fall due this many days later. 0 means the same day.', 0, 365)
+            ->define('orders.cashier_confirm', 'bool', true, 'Online orders', 'Cashiers may confirm online orders',
+                'settings.manage', null, 'Off: only people who manage the order page can confirm.')
             ->define('cash.opening_float', 'money', 0, 'Cash-up', 'Opening float in each drawer',
                 'settings.manage', null, 'Cash left in the drawer each morning.', 0, 100_000_000_00)
             ->define('stock.costing', 'enum', 'simple', 'Stock', 'Costing method',

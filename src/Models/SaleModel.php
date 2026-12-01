@@ -425,6 +425,11 @@ class SaleModel
                     [$customerId, $credit ? 'credit' : 'cash', $saleId, $tenantId]
                 );
                 if ($credit) {
+                    // No due date given: the business's credit days apply.
+                    if (empty($dueDate)) {
+                        $days = (int)(new \Ims\Modules\Settings\SettingsService())->forBusiness($tenantId)->get('customers.credit_days');
+                        $dueDate = (new DateTimeImmutable($date))->modify("+{$days} days")->format('Y-m-d');
+                    }
                     // The receivable is the GROSS amount - the customer owes revenue + tax.
                     $invoiceId = InvoiceModel::createForSale($saleId, $customerId, $grossTotal, $date, $dueDate, $tenantId);
                     // FR-RET-03: settle any standing credit (from an earlier credit note) against

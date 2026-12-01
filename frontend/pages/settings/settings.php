@@ -1,7 +1,7 @@
 <?php
 // Settings: one group at a time, each saved by itself.
 /** @var Bizlq\Core\Kernel\View $v */
-$groupOf = ['Business day' => 'day', 'Tax' => 'sales', 'Returns' => 'sales', 'Customers' => 'sales', 'Cash-up' => 'cash', 'Stock' => 'stock', 'Security' => 'security'];
+$groupOf = ['Business day' => 'day', 'Tax' => 'sales', 'Returns' => 'sales', 'Customers' => 'sales', 'Online orders' => 'sales', 'Cash-up' => 'cash', 'Stock' => 'stock', 'Security' => 'security'];
 $meta = [
     'branding' => ['Branding', 'Logo and colour on receipts'], 'day' => ['Business day', 'How each day opens and closes'],
     'sales' => ['Sales', 'VAT, refunds and credit'], 'cash' => ['Cash-up', 'Float and differences'],
@@ -80,6 +80,8 @@ $names = ['auto' => 'Automatic: opens and closes at midnight', 'daily' => 'Manua
       <?php elseif ($s['type'] === 'enum'): ?>
       <?php $opts = []; foreach ($s['allowed'] as $o) $opts[$o] = $names[$o] ?? $o; ?>
       <?= bz_field($s['label'], bz_select($field, $opts, $s['value'], ['id' => $id]), ['for' => $id, 'hint' => $s['help'], 'error' => $bad]) ?>
+      <?php elseif ($s['type'] === 'int'): ?>
+      <?= bz_field($s['label'], bz_input($field, ['id' => $id, 'type' => 'number', 'inputmode' => 'numeric', 'min' => $s['min'] ?? null, 'max' => $s['max'] ?? null, 'value' => (string)$s['value'], 'aria-invalid' => $bad !== '' ? 'true' : null]), ['for' => $id, 'hint' => $s['help'], 'error' => $bad]) ?>
       <?php else: ?>
       <?= bz_field($s['label'], bz_input($field, ['id' => $id, 'value' => (string)$s['value']]), ['for' => $id, 'hint' => $s['help'], 'error' => $bad]) ?>
       <?php endif; ?>

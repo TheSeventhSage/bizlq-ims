@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Ims\Kernel;
 
-use Bizlq\Core\Kernel\{Context, Forbidden, HttpError, Request, Response};
+use Bizlq\Core\Kernel\{Context, Forbidden, HttpError, Request, Response, Session};
 
 // Shared steps for routed pages: render, redirect, guard, not found.
 trait Page
@@ -30,7 +30,7 @@ trait Page
     // Back to a page under BASE_URL, with an optional message.
     protected function to(string $path, string $type = '', string $message = ''): Response
     {
-        $res = Response::redirect(rtrim(BASE_URL, '/') . '/' . ltrim($path, '/'), 302);
+        $res = Response::redirect(Urls::to($path), 302);
         return $type !== '' ? $res->withFlash($type, $message) : $res;
     }
 
@@ -58,6 +58,12 @@ trait Page
     {
         $v = $req->post[$key] ?? $default;
         return is_scalar($v) ? trim((string)$v) : $default;
+    }
+
+    // The signed-in session the kernel already started.
+    protected function session(): Session
+    {
+        return new Session('IMS_SESSION');
     }
 
     protected function enterprise(Context $ctx): bool

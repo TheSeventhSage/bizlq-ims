@@ -37,10 +37,12 @@ $settingsBtn = $canSet
         <div class="mt-2"><?= bz_kv($rows) ?></div>
         <?php if (!empty($o['note'])): ?><p class="mt-3 text-base text-ink-2"><span class="font-semibold">Note:</span> <?= e($o['note']) ?></p><?php endif; ?>
         <div class="mt-4 flex flex-wrap gap-3">
+          <?php if ($canConfirm ?? true): ?>
           <form method="POST" data-confirm="Record this order as a sale now? Stock will be reduced." data-confirm-ok="Confirm as sale" class="w-full sm:w-auto flex">
             <?= CSRF::field() ?><input type="hidden" name="action" value="confirm"><input type="hidden" name="id" value="<?= (int)$o['id'] ?>">
             <?= bz_button('Confirm as sale', ['type' => 'submit', 'size' => 'lg', 'class' => 'flex-1']) ?>
           </form>
+          <?php endif; ?>
           <?= bz_button('Call', ['href' => 'tel:' . $o['customer_phone'], 'variant' => 'secondary', 'class' => 'flex-1 sm:flex-none']) ?>
           <form method="POST" data-confirm="Cancel this order?" data-confirm-ok="Cancel order" data-confirm-tone="danger" class="flex-1 sm:flex-none flex">
             <?= CSRF::field() ?><input type="hidden" name="action" value="cancel"><input type="hidden" name="id" value="<?= (int)$o['id'] ?>">

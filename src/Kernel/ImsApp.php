@@ -58,6 +58,54 @@ final class ImsApp extends App
         $r->post('/batches.php', [$buy, 'addBatch'])->ability('stock.receive');
         $r->get('/product_units.php', [$buy, 'units'])->ability('products.manage');
         $r->post('/product_units.php', [$buy, 'saveUnits'])->ability('products.manage');
+
+        $adm = \Ims\Modules\Admin\Http\AdminPages::class;
+        $r->get('/users.php', [$adm, 'users'])->ability('users.manage');
+        $r->post('/users.php', [$adm, 'saveUser'])->ability('users.manage');
+        $r->get('/roles.php', [$adm, 'roles'])->ability('users.manage');
+        $r->post('/roles.php', [$adm, 'saveRole'])->ability('users.manage');
+        $r->get('/api_tokens.php', [$adm, 'tokens'])->ability('api.manage');
+        $r->post('/api_tokens.php', [$adm, 'saveToken'])->ability('api.manage');
+        $r->get('/notifications.php', [$adm, 'notifications'])->ability('settings.manage');
+        $r->post('/notifications.php', [$adm, 'saveNotifications'])->ability('settings.manage');
+        $r->get('/upgrade.php', [$adm, 'plans'])->ability('billing.manage')->flag('skipPaywall');
+        $r->get('/upgrade_enterprise.php', [$adm, 'enterpriseSetup'])->ability('billing.manage');
+        $r->post('/upgrade_enterprise.php', [$adm, 'saveEnterpriseSetup'])->ability('billing.manage');
+        $r->get('/security.php', [$adm, 'security'], 'user')->flag('skip2fa', 'skipPaywall');
+        $r->post('/security.php', [$adm, 'saveSecurity'], 'user')->flag('skip2fa', 'skipPaywall');
+
+        $cus = \Ims\Modules\Customers\Http\CustomerPages::class;
+        $r->get('/customers.php', [$cus, 'customers'])->ability('customers.view');
+        $r->post('/customers.php', [$cus, 'saveCustomer'], 'user');
+        $r->get('/invoices.php', [$cus, 'invoices'], 'user');
+        $r->post('/invoices.php', [$cus, 'invoicePayment'])->ability('payments.record');
+        $r->get('/invoice_print.php', [$cus, 'printInvoice'], 'user')->flag('inlineStyles');
+        $r->post('/invoice_print.php', [$cus, 'emailInvoice'])->ability('customers.manage');
+        // With the integration off these addresses do not exist.
+        if (\Crm::enabled()) {
+            $r->get('/customer_lookup.php', [$cus, 'lookup'], 'public');
+            $r->get('/customer_sync.php', [$cus, 'sync'])->ability('crm.manage');
+            $r->post('/customer_sync.php', [$cus, 'resend'])->ability('crm.manage');
+        }
+
+        $ctr = \Ims\Modules\Sales\Http\CounterPages::class;
+        $r->get('/orders.php', [$ctr, 'orders'], 'user');
+        $r->post('/orders.php', [$ctr, 'saveOrder'], 'user');
+        $r->get('/returns.php', [$ctr, 'returns'], 'user');
+        $r->post('/returns.php', [$ctr, 'saveReturn'])->ability('returns.create');
+
+        $stk = \Ims\Modules\Stock\Http\StockPages::class;
+        $r->get('/inventory.php', [$stk, 'inventory'])->ability('stock.view');
+        $r->post('/inventory.php', [$stk, 'adjust'])->ability('stock.adjust');
+        $r->get('/movements.php', [$stk, 'movements'])->ability('stock.view');
+        $r->get('/stock_intake.php', [$stk, 'intake'])->ability('stock.receive');
+        $r->post('/stock_intake.php', [$stk, 'receive'])->ability('stock.receive');
+        $r->get('/cycle_count.php', [$stk, 'count'])->ability('stock.count');
+        $r->post('/cycle_count.php', [$stk, 'saveCount'])->ability('stock.count');
+        $r->get('/opening_stock.php', [$stk, 'opening'], 'user');
+        $r->post('/opening_stock.php', [$stk, 'openDay'])->ability('day.open');
+        $r->get('/closing_stock.php', [$stk, 'closing'], 'user');
+        $r->post('/closing_stock.php', [$stk, 'closeDay'], 'user');
     }
 
     public function basePath(): string { return rtrim((string)parse_url(BASE_URL, PHP_URL_PATH), '/'); }
@@ -71,7 +119,7 @@ final class ImsApp extends App
 
     public function forceHttps(): bool { return APP_ENV === 'production'; }
 
-    public function loginUrl(): string { return rtrim(BASE_URL, '/') . '/login.php'; }
+    public function loginUrl(): string { return Urls::to('login.php'); }
 
     // Same rules as Auth::require: active, verified, own business only.
     public function identify(Request $req, Session $s): ?array
@@ -110,22 +158,26 @@ final class ImsApp extends App
     public function gate(Request $req, Context $ctx, Route $route): ?Response
     {
         if (!in_array($route->auth, ['user', 'ability'], true) || $route->has('skip2fa')) return null;
-        if (\Auth::mustEnrollTwoFactor()) return Response::redirect(rtrim(BASE_URL, '/') . '/security.php');
+        if (\Auth::mustEnrollTwoFactor()) return Response::redirect(Urls::to('security.php'))->withFlash('warning', 'Your business requires two-factor sign-in. Set it up to continue.');
         return null;
     }
 
-    // Matches the paywall: expired businesses go to the plan page.
+    // Expired: reads stay open; writes and the dashboard go to plans.
     public function access(Request $req, Context $ctx, Route $route): ?Response
     {
-        // Expired: reads stay open, writes go to the plan page.
-        if ($ctx->access === 'expired' && !$route->has('skipPaywall') && $req->isUnsafe()) return Response::redirect(rtrim(BASE_URL, '/') . '/upgrade.php');
-        if ($ctx->access === 'expired') return null;
-        return parent::access($req, $ctx, $route);
+        if ($ctx->access !== 'expired') return parent::access($req, $ctx, $route);
+        if ($route->has('skipPaywall') || (!$req->isUnsafe() && !$route->has('expiredHome'))) return null;
+        if ($ctx->can('billing.manage')) return Response::redirect(Urls::to('upgrade.php'));
+        $html = '<div class="max-w-lg mx-auto mt-16 text-center"><h2 class="text-xl font-bold text-ink">This business&rsquo;s plan has ended</h2>'
+              . '<p class="mt-2 text-sm text-ink-2">Ask the business owner to renew it. Your work is kept and will be here when they do.</p></div>';
+        return Pages::shell('Plan ended', $html, '', 402);
     }
 
     public function csp(Route $route, string $nonce): string
     {
-        return $route->csp ?? "default-src 'self'; script-src 'self' 'nonce-{$nonce}'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
+        // Printed documents keep inline styles so they survive email.
+        $style = $route->has('inlineStyles') ? "'self' 'unsafe-inline'" : "'self'";
+        return $route->csp ?? "default-src 'self'; script-src 'self' 'nonce-{$nonce}'; style-src {$style}; img-src 'self' data:; font-src 'self'; "
             . "form-action 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
     }
 
@@ -145,7 +197,7 @@ final class ImsApp extends App
         $html = bz_page($title) . bz_card_open(['class' => 'max-w-lg'])
             . '<p class="text-base font-semibold text-ink">' . e($line) . '</p>'
             . ($note !== '' ? '<p class="mt-1 text-base text-ink-3">' . e($note) . '</p>' : '')
-            . '<div class="mt-6">' . bz_button('Back to dashboard', ['href' => rtrim(BASE_URL, '/') . '/index.php', 'size' => 'lg', 'class' => 'w-full sm:w-auto']) . '</div>'
+            . '<div class="mt-6">' . bz_button('Back to dashboard', ['href' => Urls::to('index.php'), 'size' => 'lg', 'class' => 'w-full sm:w-auto']) . '</div>'
             . bz_card_close();
         return Pages::shell($title, $html, '', $status);
     }

@@ -5,32 +5,12 @@ final class PageGuard
     // Each page: GET abilities, action overrides, POST action abilities.
     public const MAP = [
         'index.php'             => ['get' => []],
-        'inventory.php'         => ['get' => ['stock.view'], 'post' => ['*' => ['stock.adjust']]],
-        'movements.php'         => ['get' => ['stock.view']],
-        'stock_intake.php'      => ['get' => ['stock.receive'], 'post' => ['*' => ['stock.receive']]],
-        'cycle_count.php'       => ['get' => ['stock.count'], 'post' => ['*' => ['stock.count']]],
-        'opening_stock.php'     => ['get' => ['day.open', 'day.close'], 'post' => ['*' => ['day.open']]],
-        'closing_stock.php'     => ['get' => ['day.open', 'day.close', 'day.reopen'], 'post' => ['reopen' => ['day.reopen'], '*' => ['day.close']]],
         'sales.php'             => ['get' => ['sales.record', 'sales.view_all'], 'get_action' => ['new' => ['sales.record']],
                                     'post' => ['create_sale' => ['sales.record'], 'save_note' => ['sales.record'], 'void' => ['sales.void'], '*' => ['sales.record']]],
-        'returns.php'           => ['get' => ['returns.create', 'sales.view_all'], 'get_action' => ['new' => ['returns.create']], 'post' => ['*' => ['returns.create']]],
-        'customer_lookup.php'   => ['get' => ['sales.record', 'crm.view']],
-        'customers.php'         => ['get' => ['customers.view'], 'post' => ['payment' => ['payments.record'], 'create' => ['customers.create'], '*' => ['customers.manage']]],
-        'invoices.php'          => ['get' => ['customers.view', 'financials.view'], 'post' => ['*' => ['payments.record']]],
-        'invoice_print.php'     => ['get' => ['customers.view', 'financials.view'], 'post' => ['*' => ['customers.manage']]],
         'expenses.php'          => ['get' => ['expenses.record', 'financials.view'], 'post' => ['create' => ['expenses.record'], '*' => ['expenses.manage']]],
         'reports.php'           => ['get' => ['financials.view']],
         'cash_up.php'           => ['get' => ['cash.count', 'financials.view'], 'post' => ['decide' => ['cash.approve'], 'save_settings' => ['settings.manage'], '*' => ['cash.count']]],
         'purchase_orders.php'   => ['get' => ['purchasing.manage'], 'post' => ['*' => ['purchasing.manage']]],
-        'orders.php'            => ['get' => ['orders.manage', 'orders.settings'], 'post' => ['settings' => ['orders.settings'], '*' => ['orders.manage']]],
-        'customer_sync.php'     => ['get' => ['crm.manage'], 'post' => ['*' => ['crm.manage']]],
-        'users.php'             => ['get' => ['users.manage'], 'post' => ['*' => ['users.manage']]],
-        'roles.php'             => ['get' => ['users.manage'], 'post' => ['*' => ['users.manage']]],
-        'notifications.php'     => ['get' => ['settings.manage'], 'post' => ['*' => ['settings.manage']]],
-        'api_tokens.php'        => ['get' => ['api.manage'], 'post' => ['*' => ['api.manage']]],
-        'security.php'          => ['get' => []],
-        'upgrade.php'           => ['get' => ['billing.manage']],
-        'upgrade_enterprise.php' => ['get' => ['billing.manage'], 'post' => ['*' => ['billing.manage']]],
         'payments/initiate.php' => ['get' => ['billing.manage'], 'post' => ['*' => ['billing.manage']]],
         'payments/callback.php' => ['get' => ['billing.manage']],
     ];
@@ -40,7 +20,10 @@ final class PageGuard
                            'tax-classes' => ['tax.manage'], 'settings' => ['settings.manage'],
                            'financial.php' => ['financials.view'], 'analytics.php' => ['financials.view'], 'product_lifecycle.php' => ['financials.view'],
                            'vat_report.php' => ['financials.view'], 'audit_log.php' => ['audit.view'],
-                           'export.php' => ['financials.view'], 'reorder.php' => ['purchasing.manage'], 'suppliers.php' => ['suppliers.manage', 'purchasing.manage'], 'transfers.php' => ['transfers.manage'], 'batches.php' => ['stock.view'], 'product_units.php' => ['products.manage']];
+                           'export.php' => ['financials.view'], 'reorder.php' => ['purchasing.manage'], 'suppliers.php' => ['suppliers.manage', 'purchasing.manage'], 'transfers.php' => ['transfers.manage'], 'batches.php' => ['stock.view'], 'product_units.php' => ['products.manage'],
+                           'users.php' => ['users.manage'], 'roles.php' => ['users.manage'], 'api_tokens.php' => ['api.manage'], 'notifications.php' => ['settings.manage'], 'upgrade.php' => ['billing.manage'], 'upgrade_enterprise.php' => ['billing.manage'], 'security.php' => [],
+                           'customers.php' => ['customers.view'], 'invoices.php' => ['customers.view', 'financials.view'], 'invoice_print.php' => ['customers.view', 'financials.view'], 'customer_lookup.php' => ['sales.record', 'crm.view'], 'customer_sync.php' => ['crm.manage'], 'orders.php' => ['orders.manage', 'orders.settings'], 'returns.php' => ['returns.create', 'sales.view_all'],
+                           'inventory.php' => ['stock.view'], 'movements.php' => ['stock.view'], 'stock_intake.php' => ['stock.receive'], 'cycle_count.php' => ['stock.count'], 'opening_stock.php' => ['day.open', 'day.close'], 'closing_stock.php' => ['day.open', 'day.close', 'day.reopen']];
 
     /** The page key: path under public/, e.g. "payments/initiate.php". */
     public static function page(): string
