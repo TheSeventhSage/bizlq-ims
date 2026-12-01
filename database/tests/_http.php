@@ -2,11 +2,12 @@
 // Shared helpers for HTTP gates: requests, sign-in, form tokens, fixtures.
 require_once __DIR__ . '/_test_server.php';
 
-function http(int $port, string $method, string $path, string $jar, array $post = []): array
+function http(int $port, string $method, string $path, string $jar, array $post = [], array $headers = []): array
 {
     $ch = curl_init("http://127.0.0.1:{$port}{$path}");
     $o = [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => 30, CURLOPT_COOKIEJAR => $jar, CURLOPT_COOKIEFILE => $jar];
     if ($method === 'POST') { $o[CURLOPT_POST] = true; $o[CURLOPT_POSTFIELDS] = http_build_query($post); }
+    if ($headers) $o[CURLOPT_HTTPHEADER] = $headers;
     curl_setopt_array($ch, $o);
     $raw = (string)curl_exec($ch); $hs = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE); $st = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     unset($ch);
