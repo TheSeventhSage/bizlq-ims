@@ -198,6 +198,11 @@ class TaxModel
             [$tenantId, $from, $to]
         );
 
+        // Input tax also includes VAT claimable on expenses.
+        $expenseTax = $sum("SELECT COALESCE(SUM(input_tax),0) FROM expenses WHERE tenant_id = ? AND tax_recoverable = 1 AND expense_date BETWEEN ? AND ?", [$tenantId, $from, $to]);
+        $goodsTax = $inputTax;
+        $inputTax += $expenseTax;
+
         $netOutput = $outputTax - $returnsTax;
         return [
             'from' => $from, 'to' => $to,
@@ -209,6 +214,7 @@ class TaxModel
             'purchases_net' => $purchaseNet,
             'input_tax'    => $inputTax,
             'net_payable'  => $netOutput - $inputTax,
+            'parts'        => ['goods_tax' => $goodsTax, 'expense_tax' => $expenseTax],
         ];
     }
 }

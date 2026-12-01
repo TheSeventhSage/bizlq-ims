@@ -110,6 +110,9 @@ final class ImsApp extends App
         $cash = \Ims\Modules\Finance\Http\CashUpPages::class;
         $r->get('/cash_up.php', [$cash, 'show'], 'user');
         $r->post('/cash_up.php', [$cash, 'save'], 'user');
+        $exp = \Ims\Modules\Finance\Http\ExpensePages::class;
+        $r->get('/expenses.php', [$exp, 'show'], 'user');
+        $r->post('/expenses.php', [$exp, 'save'], 'user');
     }
 
     public function basePath(): string { return rtrim((string)parse_url(BASE_URL, PHP_URL_PATH), '/'); }

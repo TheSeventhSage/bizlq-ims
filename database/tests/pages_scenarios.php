@@ -18,7 +18,7 @@ function cspOf(array $r): string { return preg_match('/^Content-Security-Policy:
 [$T, $users] = roleBusiness('enterprise');
 $_SESSION['tenant_id'] = $T;
 register_shutdown_function(function () use ($T) {
-    foreach (['cash_movements', 'cash_up_approvals', 'cash_ups', 'suppliers', 'api_tokens', 'orders', 'invoice_payments', 'invoices', 'sale_items', 'sales', 'customers', 'financial_ledger'] as $t) {
+    foreach (['expense_categories', 'expenses', 'cash_movements', 'cash_up_approvals', 'cash_ups', 'suppliers', 'api_tokens', 'orders', 'invoice_payments', 'invoices', 'sale_items', 'sales', 'customers', 'financial_ledger'] as $t) {
         try { Database::query("DELETE FROM `{$t}` WHERE tenant_id = ?", [$T]); } catch (Throwable) {}
     }
 });
@@ -142,6 +142,47 @@ check('the owner finalizes it', Database::fetchValue('SELECT status FROM cash_up
 $before = $n();
 http($port, 'POST', '/cash_up.php', $jc, ['csrf_token' => $tc, 'action' => 'move', 'kind' => 'drop', 'amount' => '10']);
 check('no cash can move on a finalized day', $n() === $before);
+echo "\n=== G: expense categories and VAT on expenses ===\n";
+$ex = http($port, 'GET', '/expenses.php', $jo);
+check('the expenses page opens with the usual categories', $ex['status'] === 200 && count(\Ims\Modules\Finance\ExpenseCategories::active($T)) === 7 && str_contains($ex['body'], 'Expense categories'));
+$te = token($ex['body']);
+$post = fn(array $f, string $jar = '') => http($port, 'POST', '/expenses.php', $jar ?: $jo, ['csrf_token' => $te] + $f);
+$post(['action' => 'category_add', 'name' => 'Internet']);
+check('the owner adds a category', \Ims\Modules\Finance\ExpenseCategories::isActive($T, 'Internet'));
+$post(['action' => 'category_add', 'name' => 'internet']);
+check('...and the same name twice is refused', (int)Database::fetchValue("SELECT COUNT(*) FROM expense_categories WHERE tenant_id = ? AND name = 'Internet'", [$T]) === 1);
+$exId = fn(string $d) => (int)Database::fetchValue('SELECT id FROM expenses WHERE tenant_id = ? AND description = ?', [$T, $d]);
+$post(['action' => 'create', 'category' => 'Internet', 'amount' => '5000', 'expense_date' => $today, 'description' => 'router']);
+check('an expense is recorded in the new category', $exId('router') > 0);
+$post(['action' => 'create', 'category' => 'Made up', 'amount' => '10', 'expense_date' => $today, 'description' => 'nope']);
+check('an unknown category is refused', $exId('nope') === 0);
+$cat = (int)Database::fetchValue("SELECT id FROM expense_categories WHERE tenant_id = ? AND name = 'Internet'", [$T]);
+$post(['action' => 'category_rename', 'id' => $cat, 'name' => 'Data and internet']);
+check('renaming a category renames its past expenses', Database::fetchValue('SELECT category FROM expenses WHERE id = ?', [$exId('router')]) === 'Data and internet');
+$post(['action' => 'category_hide', 'id' => $cat]);
+$post(['action' => 'create', 'category' => 'Data and internet', 'amount' => '10', 'expense_date' => $today, 'description' => 'hidden cat']);
+check('a hidden category cannot take new expenses', $exId('hidden cat') === 0 && !str_contains(http($port, 'GET', '/expenses.php', $jo)['body'], '<option value="Data and internet"'));
+$post(['action' => 'update', 'id' => $exId('router'), 'category' => 'Data and internet', 'amount' => '6000', 'expense_date' => $today, 'description' => 'router']);
+check('...but an expense already in it can still be edited', (int)Database::fetchValue('SELECT amount FROM expenses WHERE id = ?', [$exId('router')]) === 600000);
+$r = $post(['action' => 'category_add', 'name' => 'Cashier cat'], $jc);
+check('a cashier cannot change categories', $r['status'] === 403 && !\Ims\Modules\Finance\ExpenseCategories::isActive($T, 'Cashier cat'));
+
+$pnl = fn() => FinancialModel::pnl($today, $today, $T)['totalExpenses'];
+$vat = fn() => TaxModel::vatReport($today, $today, $T);
+$led = fn(int $id) => (int)Database::fetchValue("SELECT COALESCE(SUM(amount),0) FROM financial_ledger WHERE tenant_id = ? AND reference_type = 'expense' AND reference_id = ?", [$T, $id]);
+$p0 = $pnl(); $v0 = $vat();
+$post(['action' => 'create', 'category' => 'Rent', 'amount' => '10750', 'input_tax' => '750', 'tax_recoverable' => '1', 'expense_date' => $today, 'description' => 'shop rent']);
+$rent = $exId('shop rent');
+check('claimable VAT is left out of the cost', $pnl() - $p0 === 1000000 && $led($rent) === 1000000, (string)($pnl() - $p0));
+check('...and counted as input tax on the VAT report', $vat()['input_tax'] - $v0['input_tax'] === 75000 && $vat()['parts']['expense_tax'] === 75000 && $vat()['net_payable'] === $v0['net_payable'] - 75000);
+$post(['action' => 'create', 'category' => 'Fuel', 'amount' => '1075', 'input_tax' => '75', 'tax_recoverable' => '0', 'expense_date' => $today, 'description' => 'fuel no claim']);
+check('VAT that cannot be claimed stays in the cost and off the report', $led($exId('fuel no claim')) === 107500 && $vat()['input_tax'] - $v0['input_tax'] === 75000);
+$post(['action' => 'create', 'category' => 'Fuel', 'amount' => '100', 'input_tax' => '200', 'tax_recoverable' => '1', 'expense_date' => $today, 'description' => 'vat too big']);
+check('VAT above the amount is refused', $exId('vat too big') === 0);
+$post(['action' => 'update', 'id' => $rent, 'category' => 'Rent', 'amount' => '10750', 'input_tax' => '750', 'tax_recoverable' => '0', 'expense_date' => $today, 'description' => 'shop rent']);
+check('turning the claim off moves the VAT back into the cost', $led($rent) === 1075000 && $vat()['input_tax'] === $v0['input_tax']);
+$post(['action' => 'delete', 'id' => $rent]);
+check('deleting it nets the ledger to zero', $led($rent) === 0);
 stopTestServer($proc);
 
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);

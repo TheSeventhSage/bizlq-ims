@@ -21,8 +21,8 @@ $returnsLabel = 'Less tax on returns' . ($rep['returns_net'] ? ' (' . money($rep
         'side'  => bz_tip('The tax you charged customers, less the tax on anything they returned.'),
     ]) ?>
     <?= bz_stat([
-        'title' => 'Input tax', 'value' => money($rep['input_tax']), 'note' => 'Paid on goods received',
-        'side'  => bz_tip('The tax you paid on goods you received. You can claim it back.'),
+        'title' => 'Input tax', 'value' => money($rep['input_tax']), 'note' => 'Paid on goods and expenses',
+        'side'  => bz_tip('The tax you paid on goods you received and on expenses you can claim. You can claim it back.'),
     ]) ?>
     <?= bz_stat([
         'title' => $payable ? 'Net VAT payable' : 'Net VAT reclaimable', 'value' => money(abs($rep['net_payable'])),
@@ -41,9 +41,11 @@ $returnsLabel = 'Less tax on returns' . ($rep['returns_net'] ? ' (' . money($rep
       ]) ?>
     <?= bz_card_close() ?>
 
-    <?= bz_card_open(['title' => 'Input tax', 'note' => 'On goods received', 'action' => bz_tip('Tax you paid on stock you received in this period.')]) ?>
+    <?= bz_card_open(['title' => 'Input tax', 'note' => 'On goods and expenses', 'action' => bz_tip('Tax you paid on stock you received, and VAT on expenses marked as claimable, in this period.')]) ?>
       <?= bz_kv([
           ['Purchases received (net)', $num(money($rep['purchases_net']))],
+          ['Tax on goods received', $num(money($rep['parts']['goods_tax']))],
+          ['VAT on expenses', $num(money($rep['parts']['expense_tax']))],
           ['Input tax reclaimable', '<span class="font-semibold tabular-nums">' . money($rep['input_tax']) . '</span>'],
       ]) ?>
     <?= bz_card_close() ?>

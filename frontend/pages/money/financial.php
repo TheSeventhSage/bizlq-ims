@@ -92,7 +92,7 @@ $export = bz_button('Export CSV', ['href' => '?from=' . urlencode($from) . '&to=
         <p class="mt-5 text-base font-semibold text-ink">Expenses</p>
         <?php
         $dRows = [];
-        foreach ($daily['expenses'] as $ex) $dRows[] = [ExpenseModel::label((string)$ex['category']), '<span class="tabular-nums">' . money($ex['amount']) . '</span>'];
+        foreach ($daily['expenses'] as $ex) $dRows[] = [ExpenseModel::label((string)$ex['category']), '<span class="tabular-nums">' . money($ex['cost']) . '</span>'];
         echo bz_kv($dRows);
         ?>
         <?php endif; ?>
