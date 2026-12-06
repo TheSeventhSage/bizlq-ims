@@ -91,6 +91,10 @@ final class ImsApp extends App
             $r->post('/customer_sync.php', [$cus, 'resend'])->ability('crm.manage');
         }
 
+        $sal = \Ims\Modules\Sales\Http\SalePages::class;
+        $r->get('/sales.php', [$sal, 'show'], 'user');
+        $r->post('/sales.php', [$sal, 'save'], 'user');
+
         $ctr = \Ims\Modules\Sales\Http\CounterPages::class;
         $r->get('/orders.php', [$ctr, 'orders'], 'user');
         $r->post('/orders.php', [$ctr, 'saveOrder'], 'user');

@@ -1,5 +1,5 @@
 <?php
-// Moved pages: invoice print, customer JSON, credit days, order confirm, API tokens.
+// Moved pages: invoices, customers, orders, tokens, money, reports, buying, sales.
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit('CLI only'); }
 define('IMS_NO_TENANT_SESSION', true);
 require_once __DIR__ . '/_test_bootstrap.php';
@@ -214,6 +214,38 @@ check('receiving 2 adds them to stock and leaves it part received', (float)Datab
     && Database::fetchValue('SELECT status FROM purchase_orders WHERE id = ?', [$poId]) === 'partial');
 check('an unknown order is not found', http($port, 'GET', '/purchase_orders.php?id=99999999', $jo)['status'] === 404);
 check('a cashier cannot open purchase orders', http($port, 'GET', '/purchase_orders.php', $jc)['status'] === 403);
+echo "\n=== J: the till and sales ===\n";
+$till = http($port, 'GET', '/sales.php?action=new', $jc);
+check('the cashier opens the till with New customer', $till['status'] === 200 && str_contains($till['body'], 'data-new-customer='));
+$ts = token($till['body']);
+$r = http($port, 'POST', '/customers.php', $jc, ['csrf_token' => $ts, 'action' => 'create', 'name' => 'Till Walk-in', 'phone' => '08035550000', 'is_active' => 1], $json);
+$d = json_decode($r['body'], true);
+check('the cashier adds a customer from the till', $r['status'] === 200 && ($d['customer']['name'] ?? '') === 'Till Walk-in', "status {$r['status']}");
+$found = json_decode(http($port, 'GET', '/sales.php?ajax=search&q=Pages', $jc)['body'], true);
+check('the till search finds the product', in_array($P, array_map(fn($i) => (int)($i['id'] ?? 0), $found['items'] ?? []), true));
+$pc = json_decode(http($port, 'GET', "/sales.php?ajax=product&pid={$P}", $jc)['body'], true);
+$po2 = json_decode(http($port, 'GET', "/sales.php?ajax=product&pid={$P}", $jo)['body'], true);
+check('the cashier does not see cost, the owner does', ($pc['name'] ?? '') === 'Pages item' && $pc['cost_price'] === null && $po2['cost_price'] !== null);
+$cnt = fn() => (int)Database::fetchValue('SELECT COUNT(*) FROM sales WHERE tenant_id = ?', [$T]);
+$n0 = $cnt();
+$r = http($port, 'POST', '/sales.php', $jc, ['csrf_token' => $ts, 'action' => 'create_sale', 'payment_method' => 'cash']);
+check('a sale with no items is refused', $n0 === $cnt() && str_contains($r['location'], 'action=new'));
+$r = http($port, 'POST', '/sales.php', $jc, ['csrf_token' => $ts, 'action' => 'create_sale', 'payment_method' => 'cash', 'idem_key' => 'pages-' . uniqid(),
+    'items' => [['product_id' => $P, 'quantity' => '2', 'unit_price' => Money::input(200)]]]);
+$sid = (int)Database::fetchValue('SELECT MAX(id) FROM sales WHERE tenant_id = ?', [$T]);
+check('the cashier records a sale and lands on the receipt', $cnt() === $n0 + 1 && str_contains($r['location'], 'action=receipt&id=' . $sid), $r['location']);
+$rc = http($port, 'GET', "/sales.php?action=receipt&id={$sid}", $jc);
+check('the receipt prints', $rc['status'] === 200 && str_contains($rc['body'], 'Sale #' . $sid));
+check('the sale opens', http($port, 'GET', "/sales.php?action=view&id={$sid}", $jc)['status'] === 200);
+http($port, 'POST', '/sales.php', $jc, ['csrf_token' => $ts, 'action' => 'save_note', 'sale_id' => $sid, 'note' => 'gift wrap']);
+check('a note is added', str_contains((string)Database::fetchValue('SELECT notes FROM sales WHERE id = ?', [$sid]), 'gift wrap'));
+$r = http($port, 'POST', '/sales.php', $jc, ['csrf_token' => $ts, 'action' => 'void', 'sale_id' => $sid]);
+$st = fn() => (string)Database::fetchValue('SELECT status FROM sales WHERE id = ?', [$sid]);
+check('a cashier cannot void', $r['status'] === 403 && $st() !== 'cancelled', "status {$r['status']}");
+http($port, 'POST', '/sales.php', $jo, ['csrf_token' => token(http($port, 'GET', '/sales.php', $jo)['body']), 'action' => 'void', 'sale_id' => $sid]);
+check('the owner voids it', $st() === 'cancelled', $st());
+check('the sales list opens', http($port, 'GET', '/sales.php', $jo)['status'] === 200);
+check('an unknown sale is not found', http($port, 'GET', '/sales.php?action=view&id=99999999', $jo)['status'] === 404);
 stopTestServer($proc);
 
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);

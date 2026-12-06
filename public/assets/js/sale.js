@@ -294,6 +294,37 @@
   }
   [custSel, custName, $('customer-phone')].forEach(function (el) { if (el) { el.addEventListener('change', custLink); el.addEventListener('input', custLink); } });
 
+  // Add an account customer without leaving the sale.
+  var newCust = $('new-cust'), newSave = $('new-cust-save');
+  function saveCustomer() {
+    var name = $('new-cust-name').value.trim();
+    if (name.length < 2) { toast('Enter the customer name.', 'warning'); $('new-cust-name').focus(); return; }
+    var body = new FormData();
+    body.append('csrf_token', form.querySelector('[name="csrf_token"]').value);
+    body.append('action', 'create');
+    body.append('name', name);
+    body.append('phone', $('new-cust-phone').value.trim());
+    body.append('is_active', '1');
+    newSave.disabled = true;
+    fetch(newCust.getAttribute('data-new-customer'), { method: 'POST', body: body, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok) { toast(d.error || 'Could not save the customer.', 'error'); return; }
+        var o = document.createElement('option');
+        o.value = d.customer.id; o.textContent = d.customer.name;
+        custSel.appendChild(o); custSel.value = String(d.customer.id);
+        $('new-cust-name').value = ''; $('new-cust-phone').value = '';
+        newCust.hidden = true; custLink();
+        toast(d.customer.name + ' added.', 'success');
+      })
+      .catch(function () { toast('Could not save the customer. Check the connection.', 'error'); })
+      .then(function () { newSave.disabled = false; });
+  }
+  if (newSave) {
+    newSave.addEventListener('click', saveCustomer);
+    newCust.addEventListener('keydown', function (e) { if (e.key === 'Enter') saveCustomer(); });
+  }
+
   var locSel = $('sale-location');
   if (locSel) locSel.addEventListener('change', function () {
     load();

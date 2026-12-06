@@ -3,7 +3,7 @@
 $cfg = [
     'search' => BASE_URL . '/sales.php?ajax=search', 'scan' => $scanEnabled ? BASE_URL . '/sales.php?ajax=scan' : null,
     'tax' => $taxEnabled, 'uom' => $uomEnabled, 'vatInclusive' => $vatInclusive, 'cust' => $custEnabled,
-    'key' => 'ims-sale-' . (int)Tenant::id() . '-' . (int)($_SESSION['user_id'] ?? 0), 'confirm' => !$skipPreview,
+    'key' => $cartKey, 'confirm' => !$skipPreview,
 ];
 $field = bz_input_class();
 $selectCls = ['class' => 'flex-1 sm:flex-none min-w-0'];
@@ -58,6 +58,14 @@ $link  = 'w-full inline-flex items-center min-h-[44px] text-base font-medium tex
               <option value="">Walk-in customer</option>
               <?php foreach ($customers as $c): ?><option value="<?= (int)$c['id'] ?>"><?= e($c['name']) ?></option><?php endforeach; ?>
             </select>
+            <?php if ($canAddCustomer): ?>
+            <button type="button" data-toggle="new-cust" class="<?= $link ?>">New customer</button>
+            <div id="new-cust" class="space-y-3" hidden data-new-customer="<?= BASE_URL ?>/customers.php">
+              <input type="text" id="new-cust-name" maxlength="160" placeholder="Customer name" aria-label="New customer name" autocomplete="off" class="<?= $field ?>">
+              <input type="tel" id="new-cust-phone" maxlength="60" placeholder="Phone (optional)" aria-label="New customer phone" autocomplete="off" class="<?= $field ?>">
+              <button type="button" id="new-cust-save" class="<?= bz_button_class('secondary') ?> w-full">Save customer</button>
+            </div>
+            <?php endif; ?>
             <?= bz_check('payment_type', 'Sell on credit', ['id' => 'pay-credit', 'value' => 'credit']) ?>
             <input type="date" name="due_date" id="credit-due" min="<?= date('Y-m-d') ?>" aria-label="Due date" class="<?= $field ?>" hidden>
             <?php if (Permission::can('credit.override')): ?>
