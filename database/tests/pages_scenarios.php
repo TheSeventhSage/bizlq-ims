@@ -18,7 +18,7 @@ function cspOf(array $r): string { return preg_match('/^Content-Security-Policy:
 [$T, $users] = roleBusiness('enterprise');
 $_SESSION['tenant_id'] = $T;
 register_shutdown_function(function () use ($T) {
-    foreach (['grn_lines', 'goods_receipts', 'po_lines', 'purchase_orders', 'expense_categories', 'expenses', 'cash_movements', 'cash_up_approvals', 'cash_ups', 'suppliers', 'api_tokens', 'orders', 'invoice_payments', 'invoices', 'sale_items', 'sales', 'customers', 'financial_ledger'] as $t) {
+    foreach (['payments', 'grn_lines', 'goods_receipts', 'po_lines', 'purchase_orders', 'expense_categories', 'expenses', 'cash_movements', 'cash_up_approvals', 'cash_ups', 'suppliers', 'api_tokens', 'orders', 'invoice_payments', 'invoices', 'sale_items', 'sales', 'customers', 'financial_ledger'] as $t) {
         try { Database::query("DELETE FROM `{$t}` WHERE tenant_id = ?", [$T]); } catch (Throwable) {}
     }
 });
@@ -257,6 +257,25 @@ check('with the plan ended the owner is sent to plans', $eo['status'] === 302 &&
 check('...and staff see the plan ended notice', $ec['status'] === 402 && str_contains($ec['body'], 'plan has ended'), "status {$ec['status']}");
 check('...but other pages stay readable', http($port, 'GET', '/sales.php', $jc)['status'] === 200);
 Database::query("UPDATE tenants SET plan = 'enterprise' WHERE id = ?", [$T]);
+echo "\n=== M: paying for a plan ===\n";
+$payCount = fn() => (int)Database::fetchValue('SELECT COUNT(*) FROM payments WHERE tenant_id = ?', [$T]);
+check('opening the pay address goes to plans', str_contains(http($port, 'GET', '/payments/initiate.php', $jo)['location'], 'upgrade.php'));
+$up = http($port, 'GET', '/upgrade.php', $jo);
+Database::query("UPDATE tenants SET plan = 'free', plan_expires_at = NULL, trial_ends_at = DATE_SUB(NOW(), INTERVAL 1 DAY) WHERE id = ?", [$T]);
+$n = $payCount();
+$r = http($port, 'POST', '/payments/initiate.php', $jo, ['csrf_token' => token($up['body']), 'plan' => 'enterprise', 'amount' => '1']);
+$pay = Database::fetchOne('SELECT * FROM payments WHERE tenant_id = ? ORDER BY id DESC LIMIT 1', [$T]);
+check('an expired owner can still start a payment, priced on the server', $payCount() === $n + 1 && (int)$pay['amount'] === ENTERPRISE_PLAN_PRICE_NGN * 100 && $pay['plan'] === 'enterprise');
+check('...and with the gateway down it is marked failed and goes back to plans', $pay['status'] === 'failed' && str_contains($r['location'], 'upgrade.php'));
+check('a cashier cannot start a payment', http($port, 'POST', '/payments/initiate.php', $jc, ['csrf_token' => token(http($port, 'GET', '/sales.php', $jc)['body']), 'plan' => 'pro'])['status'] === 403 && $payCount() === $n + 1);
+$cb = http($port, 'GET', '/payments/callback.php', $jo);
+check('the return page without a payment says it could not confirm', $cb['status'] === 200 && str_contains($cb['body'], 'data-state="error"') && str_contains($cb['body'], 'pay_poll.js'));
+check('its poll answers in JSON', (json_decode(http($port, 'GET', '/payments/callback.php?ajax=1&reference=' . $pay['reference'], $jo)['body'], true)['state'] ?? '') === 'error');
+$ref = 'ims_' . $T . '_paid_' . substr(uniqid(), -6);
+Database::query("INSERT INTO payments (tenant_id, reference, amount, plan, status) VALUES (?, ?, 100, 'pro', 'success')", [$T, $ref]);
+check('a paid reference goes to the dashboard', str_contains(http($port, 'GET', '/payments/callback.php?reference=' . $ref, $jo)['location'], 'index.php'));
+Database::query("UPDATE tenants SET plan = 'enterprise' WHERE id = ?", [$T]);
+check('another business reference is not confirmed', (json_decode(http($port, 'GET', '/payments/callback.php?ajax=1&reference=ims_1_x', $jo)['body'], true)['state'] ?? '') === 'error');
 echo "\n=== L: signing in, up and out ===\n";
 $fresh = fn() => tempnam(sys_get_temp_dir(), 'jar');
 $jg = $fresh();

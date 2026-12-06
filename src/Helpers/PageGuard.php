@@ -4,8 +4,6 @@ final class PageGuard
 {
     // Each page: GET abilities, action overrides, POST action abilities.
     public const MAP = [
-        'payments/initiate.php' => ['get' => ['billing.manage'], 'post' => ['*' => ['billing.manage']]],
-        'payments/callback.php' => ['get' => ['billing.manage']],
     ];
 
     // Routed pages in the menu until it reads the router.

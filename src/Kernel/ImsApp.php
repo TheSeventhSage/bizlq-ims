@@ -92,6 +92,11 @@ final class ImsApp extends App
         $r->get('/security.php', [$adm, 'security'], 'user')->flag('skip2fa', 'skipPaywall');
         $r->post('/security.php', [$adm, 'saveSecurity'], 'user')->flag('skip2fa', 'skipPaywall');
 
+        $pay = \Ims\Modules\Admin\Http\PaymentPages::class;
+        $r->get('/payments/initiate.php', fn() => Response::redirect(Urls::to('upgrade.php')), 'user')->flag('skipPaywall');
+        $r->post('/payments/initiate.php', [$pay, 'initiate'])->ability('billing.manage')->flag('skipPaywall');
+        $r->get('/payments/callback.php', [$pay, 'callback'])->ability('billing.manage')->flag('skipPaywall');
+
         $cus = \Ims\Modules\Customers\Http\CustomerPages::class;
         $r->get('/customers.php', [$cus, 'customers'])->ability('customers.view');
         $r->post('/customers.php', [$cus, 'saveCustomer'], 'user');
