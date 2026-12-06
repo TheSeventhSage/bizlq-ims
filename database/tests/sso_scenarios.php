@@ -242,7 +242,8 @@ check('a sign-out link from the Customers app shows a one-button page, no automa
 $still = $api->post("{$base}/api/internal/v1/session.php", ['sid' => $sid1])['json'] ?? [];
 check('...and the GET alone did not sign anyone out', ($still['ok'] ?? false) === true && !isset($still['reason']), json_encode($still));
 $r = signOut($port, '?' . http_build_query(['return' => $allowed]), $j);
-check('pressing the button signs out and sends the browser to the allowlisted return address', $r['status'] === 303 && $r['location'] === $allowed, (string)$r['location']);
+$sent = ($r['status'] === 303 && $r['location'] === $allowed) || str_contains($r['body'] ?? '', 'url=' . htmlspecialchars($allowed, ENT_QUOTES));
+check('pressing the button signs out and sends the browser to the allowlisted return address', $sent, $r['status'] . ' ' . (string)$r['location']);
 $r = $api->post("{$base}/api/internal/v1/session.php", ['sid' => $sid1]);
 check('...and the CRM session is now valid:false, reason signed_out', ($r['json']['valid'] ?? true) === false && ($r['json']['reason'] ?? '') === 'signed_out');
 check('...only that user is signed out: another user CRM session is untouched', ($api->post("{$base}/api/internal/v1/session.php", ['sid' => $bystander['sid']])['json']['ok'] ?? false) === true

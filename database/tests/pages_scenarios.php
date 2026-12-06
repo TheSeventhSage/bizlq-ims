@@ -257,6 +257,48 @@ check('with the plan ended the owner is sent to plans', $eo['status'] === 302 &&
 check('...and staff see the plan ended notice', $ec['status'] === 402 && str_contains($ec['body'], 'plan has ended'), "status {$ec['status']}");
 check('...but other pages stay readable', http($port, 'GET', '/sales.php', $jc)['status'] === 200);
 Database::query("UPDATE tenants SET plan = 'enterprise' WHERE id = ?", [$T]);
+echo "\n=== L: signing in, up and out ===\n";
+$fresh = fn() => tempnam(sys_get_temp_dir(), 'jar');
+$jg = $fresh();
+$lg = http($port, 'GET', '/login.php', $jg);
+check('the sign-in page opens', $lg['status'] === 200 && str_contains($lg['body'], 'name="password"'));
+check('a signed-in owner is sent on to the dashboard', str_contains(http($port, 'GET', '/login.php', $jo)['location'], 'index.php'));
+$r = http($port, 'POST', '/login.php', $jg, ['csrf_token' => 'stale', 'username' => 'x', 'password' => 'y']);
+check('a stale sign-in form says the page expired', $r['status'] === 200 && str_contains($r['body'], 'This page has expired'));
+check('the code step without a pending sign-in goes back', str_contains(http($port, 'GET', '/login_2fa.php', $jg)['location'], 'login.php'));
+$mail = 'signup-' . substr(uniqid(), -6) . '@pages.test';
+register_shutdown_function(function () use ($mail) {
+    $id = (int)Database::fetchValue('SELECT id FROM tenants WHERE email = ?', [$mail]);
+    if ($id) foreach (['email_verifications', 'role_permissions', 'users', 'roles', 'locations', 'tenant_settings', 'tenants'] as $t) {
+        try { Database::query("DELETE FROM `{$t}` WHERE " . ($t === 'tenants' ? 'id' : 'tenant_id') . ' = ?', [$id]); } catch (Throwable) {}
+    }
+});
+$rt = token(http($port, 'GET', '/register.php', $jg)['body']);
+$form = ['csrf_token' => $rt, 'business_name' => 'Signup Shop', 'username' => 'signup_' . substr(uniqid(), -6), 'email' => $mail, 'password' => 'secret-123', 'confirm_password' => 'secret-124'];
+$r = http($port, 'POST', '/register.php', $jg, $form);
+check('sign-up refuses passwords that do not match', $r['status'] === 200 && str_contains($r['body'], 'Passwords do not match'));
+$r = http($port, 'POST', '/register.php', $jg, ['confirm_password' => 'secret-123'] + $form);
+$nt = (int)Database::fetchValue('SELECT id FROM tenants WHERE email = ?', [$mail]);
+check('sign-up creates the business with its Main location', $r['status'] === 302 && $nt > 0
+    && (int)Database::fetchValue('SELECT COUNT(*) FROM locations WHERE tenant_id = ? AND is_main = 1', [$nt]) === 1, "{$r['status']} {$r['location']}");
+check('a bad verify link is refused', http($port, 'GET', '/verify_email.php?token=nope', $jg)['status'] === 400);
+$vt = (string)Database::fetchValue('SELECT token FROM email_verifications WHERE tenant_id = ?', [$nt]);
+$r = http($port, 'GET', '/verify_email.php?token=' . $vt, $jg);
+check('the verify link signs the owner in', str_contains($r['location'], 'index.php') && http($port, 'GET', '/', $jg)['status'] === 200);
+$out = http($port, 'GET', '/logout.php', $jg);
+check('sign-out asks first', $out['status'] === 200 && str_contains($out['body'], 'Sign out?'));
+$r = http($port, 'POST', '/logout.php', $jg, ['csrf_token' => token($out['body'])]);
+check('...then signs out', $r['status'] === 303 && str_contains($r['location'], 'login.php') && str_contains(http($port, 'GET', '/', $jg)['location'], 'login.php'));
+$jf = $fresh();
+$r = http($port, 'POST', '/forgot_password.php', $jf, ['csrf_token' => token(http($port, 'GET', '/forgot_password.php', $jf)['body']), 'email' => 'nobody@pages.test']);
+check('a reset request for an unknown email looks the same', $r['status'] === 200 && !str_contains($r['body'], 'name="email"'));
+$raw = bin2hex(random_bytes(16));
+$cid = (int)Database::fetchValue('SELECT id FROM users WHERE tenant_id = ? AND username = ?', [$T, $users['Cashier']]);
+Database::query('INSERT INTO password_resets (tenant_id, user_id, token_hash, expires_at) VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL 1 HOUR))', [$T, $cid, hash('sha256', $raw)]);
+$rp = http($port, 'GET', '/reset_password.php?token=' . $raw, $jf);
+$r = http($port, 'POST', '/reset_password.php', $jf, ['csrf_token' => token($rp['body']), 'token' => $raw, 'password' => 'new-pass-99', 'password_confirm' => 'new-pass-99']);
+check('a reset link sets a new password', str_contains($r['location'], 'login.php') && password_verify('new-pass-99', (string)Database::fetchValue('SELECT password_hash FROM users WHERE id = ?', [$cid])));
+check('...and works only once', !str_contains(http($port, 'GET', '/reset_password.php?token=' . $raw, $jf)['body'], 'name="password"'));
 stopTestServer($proc);
 
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);

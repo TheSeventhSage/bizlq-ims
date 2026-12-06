@@ -39,6 +39,17 @@ final class ImsApp extends App
         $r->post('/categories/{id}', [$cat, 'update'])->ability('products.manage');
         $r->post('/categories/{id}/delete', [$cat, 'delete'])->ability('products.manage');
 
+        $auth = \Ims\Modules\Platform\Http\AuthPages::class;
+        foreach (['/login.php' => 'login', '/forgot_password.php' => 'forgotPassword', '/reset_password.php' => 'resetPassword', '/logout.php' => 'logout'] as $path => $m) {
+            $r->get($path, [$auth, $m], 'public');
+            $r->post($path, [$auth, $m], 'public')->csrf(false);
+        }
+        $r->get('/login_2fa.php', [$auth, 'twoFactor'], 'public');
+        $r->post('/login_2fa.php', [$auth, 'twoFactor'], 'public');
+        $r->get('/register.php', [$auth, 'register'], 'public');
+        $r->post('/register.php', [$auth, 'register'], 'public');
+        $r->get('/verify_email.php', [$auth, 'verifyEmail'], 'public');
+
         $home = \Ims\Modules\Reports\Http\HomePage::class;
         $r->get('/', [$home, 'show'], 'user')->flag('expiredHome');
         $r->get('/index.php', [$home, 'show'], 'user')->flag('expiredHome');

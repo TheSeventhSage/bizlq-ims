@@ -23,7 +23,7 @@ $m1 = LocationService::ensureMain($T); $m2 = LocationService::ensureMain($T);
 check('ensureMain creates one Main location and is safe to repeat', $m1 === $m2 && (int)Database::fetchValue('SELECT COUNT(*) FROM locations WHERE tenant_id = ? AND is_main = 1', [$T]) === 1);
 $noMain = (int)Database::fetchValue('SELECT COUNT(*) FROM tenants t LEFT JOIN locations l ON l.tenant_id = t.id AND l.is_main = 1 WHERE l.id IS NULL AND t.business_name NOT LIKE ?', ['__%']);
 check('after migration 039 every business in the test database has a Main location', $noMain === 0, "{$noMain} without");
-$src = (string)file_get_contents(__DIR__ . '/../../public/register.php');
+$src = (string)file_get_contents(__DIR__ . '/../../src/Modules/Platform/Http/AuthPages.php');
 check('registration creates the Main location for a new business', str_contains($src, 'LocationService::ensureMain($tenantId)'));
 
 echo "\n=== L2: page and rules ===\n";
