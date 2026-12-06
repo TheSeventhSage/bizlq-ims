@@ -39,6 +39,10 @@ final class ImsApp extends App
         $r->post('/categories/{id}', [$cat, 'update'])->ability('products.manage');
         $r->post('/categories/{id}/delete', [$cat, 'delete'])->ability('products.manage');
 
+        $home = \Ims\Modules\Reports\Http\HomePage::class;
+        $r->get('/', [$home, 'show'], 'user')->flag('expiredHome');
+        $r->get('/index.php', [$home, 'show'], 'user')->flag('expiredHome');
+
         $rep = \Ims\Modules\Reports\Http\ReportPages::class;
         $r->get('/vat_report.php', [$rep, 'vat'])->ability('financials.view');
         $r->get('/financial.php', [$rep, 'financial'])->ability('financials.view');

@@ -14,7 +14,7 @@ $heroBtn = 'inline-flex items-center justify-center gap-2 flex-1 sm:flex-none h-
   <section class="dash-hero rounded-lg p-5 sm:p-7 text-white">
     <div class="flex flex-wrap items-start gap-x-6 gap-y-4">
       <div class="min-w-0 flex-1 basis-full sm:basis-0">
-        <p class="text-sm text-white/70"><?= date('l, j F Y') ?></p>
+        <p class="text-sm text-white/70"><?= e($dateLine) ?></p>
         <h2 class="mt-1 text-2xl font-bold tracking-tight leading-tight"><?= e($greet . ($uname !== '' ? ', ' . $uname : '')) ?></h2>
         <p class="mt-1 text-base text-white/80"><?= e($summary) ?></p>
       </div>

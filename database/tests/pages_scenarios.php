@@ -246,6 +246,17 @@ http($port, 'POST', '/sales.php', $jo, ['csrf_token' => token(http($port, 'GET',
 check('the owner voids it', $st() === 'cancelled', $st());
 check('the sales list opens', http($port, 'GET', '/sales.php', $jo)['status'] === 200);
 check('an unknown sale is not found', http($port, 'GET', '/sales.php?action=view&id=99999999', $jo)['status'] === 404);
+echo "\n=== K: the dashboard ===\n";
+$ho = http($port, 'GET', '/', $jo); $hc = http($port, 'GET', '/index.php', $jc);
+check('the owner opens the dashboard at the root', $ho['status'] === 200 && str_contains($ho['body'], 'Net profit today'), "status {$ho['status']}");
+check('...and the cashier at index.php without profit', $hc['status'] === 200 && str_contains($hc['body'], 'Total sales today') && !str_contains($hc['body'], 'Net profit today'));
+check('signed out, the dashboard goes to sign in', str_contains(http($port, 'GET', '/', tempnam(sys_get_temp_dir(), 'jar'))['location'], 'login.php'));
+Database::query("UPDATE tenants SET plan = 'free', plan_expires_at = NULL, trial_ends_at = DATE_SUB(NOW(), INTERVAL 1 DAY) WHERE id = ?", [$T]);
+$eo = http($port, 'GET', '/', $jo); $ec = http($port, 'GET', '/index.php', $jc);
+check('with the plan ended the owner is sent to plans', $eo['status'] === 302 && str_contains($eo['location'], 'upgrade.php'), "{$eo['status']} {$eo['location']}");
+check('...and staff see the plan ended notice', $ec['status'] === 402 && str_contains($ec['body'], 'plan has ended'), "status {$ec['status']}");
+check('...but other pages stay readable', http($port, 'GET', '/sales.php', $jc)['status'] === 200);
+Database::query("UPDATE tenants SET plan = 'enterprise' WHERE id = ?", [$T]);
 stopTestServer($proc);
 
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);

@@ -15,7 +15,7 @@ if ($path !== '/' && !is_file($public . $path) && !is_dir($public . $path) && pr
     http_response_code(404);
     return true;
 }
-if ($path !== '/' && !is_file($public . $path) && !is_dir($public . $path)) {
+if ($path === '/' || (!is_file($public . $path) && !is_dir($public . $path))) {
     chdir($public);
     require $public . '/app.php';
     return true;

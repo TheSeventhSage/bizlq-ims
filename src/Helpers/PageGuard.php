@@ -4,7 +4,6 @@ final class PageGuard
 {
     // Each page: GET abilities, action overrides, POST action abilities.
     public const MAP = [
-        'index.php'             => ['get' => []],
         'payments/initiate.php' => ['get' => ['billing.manage'], 'post' => ['*' => ['billing.manage']]],
         'payments/callback.php' => ['get' => ['billing.manage']],
     ];
@@ -18,7 +17,7 @@ final class PageGuard
                            'users.php' => ['users.manage'], 'roles.php' => ['users.manage'], 'api_tokens.php' => ['api.manage'], 'notifications.php' => ['settings.manage'], 'upgrade.php' => ['billing.manage'], 'upgrade_enterprise.php' => ['billing.manage'], 'security.php' => [],
                            'customers.php' => ['customers.view'], 'invoices.php' => ['customers.view', 'financials.view'], 'invoice_print.php' => ['customers.view', 'financials.view'], 'customer_lookup.php' => ['sales.record', 'crm.view'], 'customer_sync.php' => ['crm.manage'], 'orders.php' => ['orders.manage', 'orders.settings'], 'returns.php' => ['returns.create', 'sales.view_all'],
                            'inventory.php' => ['stock.view'], 'movements.php' => ['stock.view'], 'stock_intake.php' => ['stock.receive'], 'cycle_count.php' => ['stock.count'], 'opening_stock.php' => ['day.open', 'day.close'], 'closing_stock.php' => ['day.open', 'day.close', 'day.reopen'],
-                           'cash_up.php' => ['cash.count', 'financials.view'], 'expenses.php' => ['expenses.record', 'financials.view'], 'reports.php' => ['financials.view'], 'purchase_orders.php' => ['purchasing.manage'], 'sales.php' => ['sales.record', 'sales.view_all']];
+                           'cash_up.php' => ['cash.count', 'financials.view'], 'expenses.php' => ['expenses.record', 'financials.view'], 'reports.php' => ['financials.view'], 'purchase_orders.php' => ['purchasing.manage'], 'sales.php' => ['sales.record', 'sales.view_all'], 'index.php' => []];
 
     /** The page key: path under public/, e.g. "payments/initiate.php". */
     public static function page(): string
