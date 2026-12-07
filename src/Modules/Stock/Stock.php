@@ -11,9 +11,14 @@ final class Stock
 {
     public const TRANSIT = 0;
     private const REFERENCE_TYPES = ['sale' => 'sale', 'void' => 'sale', 'purchase' => 'grn', 'return' => 'return', 'transfer' => 'transfer', 'intake' => 'batch'];
+    // Changes with no sale or purchase behind them; their cost is kept.
+    public const VALUED = ['adjustment', 'cycle_count', 'opening_count', 'closing_adjustment'];
+    public const REASONS = ['damaged' => 'Damaged', 'expired' => 'Expired', 'missing' => 'Missing or theft', 'found' => 'Found', 'correction' => 'Correction', 'count' => 'Count difference'];
+    public const LOSS_REASONS = ['damaged', 'expired', 'missing', 'correction'];
+    public const GAIN_REASONS = ['found', 'correction'];
 
     /** Apply a signed change; returns the new product total. Call inside a transaction. */
-    public static function post(int $tid, int $pid, float|int|string $delta, string $type, ?int $ref, string $notes, ?int $locationId = null, ?int $unitCost = null, ?int $grnLineId = null): float
+    public static function post(int $tid, int $pid, float|int|string $delta, string $type, ?int $ref, string $notes, ?int $locationId = null, ?int $unitCost = null, ?int $grnLineId = null, ?string $reason = null): float
     {
         $d = Qty::of($delta);
         $loc = self::location($locationId, $tid);
@@ -28,13 +33,14 @@ final class Stock
             if ($new - self::heldElsewhere($pid, $tid) < 0) throw new RuntimeException('Insufficient stock at the Main Location.');
         }
         self::setTotal($pid, $tid, $new);
-        self::record($tid, $pid, $loc['ledger'], $type, $d, $ref, $notes);
+        $value = in_array($type, self::VALUED, true) ? Costing::value($tid, $pid, $d, $unitCost) : null;
+        self::record($tid, $pid, $loc['ledger'], $type, $d, $ref, $notes, $reason, $value);
         Costing::onMove($tid, $pid, $type, $d, $current, $unitCost, $grnLineId);
         return Qty::float($new);
     }
 
     /** Set a counted quantity; returns the change applied. Call inside a transaction. */
-    public static function count(int $tid, int $pid, float|int|string $target, string $type, ?int $ref, string $notes, ?int $locationId = null, ?int $unitCost = null): float
+    public static function count(int $tid, int $pid, float|int|string $target, string $type, ?int $ref, string $notes, ?int $locationId = null, ?int $unitCost = null, ?string $reason = null): float
     {
         $t = Qty::of($target);
         if ($t < 0) throw new RuntimeException('A count cannot be negative.');
@@ -51,7 +57,7 @@ final class Stock
             $d = $t - ($current - self::heldElsewhere($pid, $tid));
         }
         self::setTotal($pid, $tid, $current + $d);
-        if ($d !== 0) self::record($tid, $pid, $loc['ledger'], $type, $d, $ref, $notes);
+        if ($d !== 0) self::record($tid, $pid, $loc['ledger'], $type, $d, $ref, $notes, $reason ?? ($type === 'adjustment' ? null : 'count'), Costing::value($tid, $pid, $d, $unitCost));
         Costing::onMove($tid, $pid, $type, $d, $current, $unitCost, null);
         return Qty::float($d);
     }
@@ -70,14 +76,14 @@ final class Stock
     }
 
     // Set a counted figure, refusing if stock moved meanwhile.
-    public static function countIfUnchanged(int $tid, int $pid, float|int|string $target, float|int|string $seen, string $notes, ?int $locationId = null): float
+    public static function countIfUnchanged(int $tid, int $pid, float|int|string $target, float|int|string $seen, string $notes, ?int $locationId = null, ?string $reason = null): float
     {
         if (!Database::inTransaction()) throw new \LogicException('Count inside a transaction.');
         self::lockRow($pid, $tid);
         if (self::onHandAt($tid, $pid, $locationId, true) !== Qty::of($seen)) {
             throw new RuntimeException('Stock changed while you were counting. Check the new figure and try again.');
         }
-        return self::count($tid, $pid, $target, 'adjustment', null, $notes, $locationId);
+        return self::count($tid, $pid, $target, 'adjustment', null, $notes, $locationId, null, $reason);
     }
 
     public static function lock(int $tid, array $pids): array
@@ -127,13 +133,14 @@ final class Stock
         return ['ledger' => (int)$loc['id'], 'non_main' => (int)$loc['is_main'] === 1 ? null : (int)$loc['id']];
     }
 
-    private static function record(int $tid, int $pid, ?int $locationId, string $type, int $qty, ?int $ref, string $notes): void
+    private static function record(int $tid, int $pid, ?int $locationId, string $type, int $qty, ?int $ref, string $notes, ?string $reason = null, ?int $value = null): void
     {
+        if ($reason !== null && !isset(self::REASONS[$reason])) throw new RuntimeException('Unknown reason for a stock change.');
         $after = Database::fetchValue('SELECT quantity FROM inventory WHERE product_id = ? AND tenant_id = ?', [$pid, $tid]);
         Database::query(
-            'INSERT INTO stock_movements (tenant_id, product_id, location_id, movement_type, quantity, reference_id, notes, created_by, balance_after, reference_type)
-             VALUES (?,?,?,?,?,?,?,?,?,?)',
-            [$tid, $pid, $locationId, $type, Qty::str($qty), $ref, $notes, \CurrentContext::actorId(),
+            'INSERT INTO stock_movements (tenant_id, product_id, location_id, movement_type, quantity, reference_id, notes, reason, value, created_by, balance_after, reference_type)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+            [$tid, $pid, $locationId, $type, Qty::str($qty), $ref, $notes, $reason, $value, \CurrentContext::actorId(),
              $after !== false && $after !== null ? $after : null, $ref ? (self::REFERENCE_TYPES[$type] ?? null) : null]);
     }
 

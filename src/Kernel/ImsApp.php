@@ -60,6 +60,7 @@ final class ImsApp extends App
         $r->get('/vat_report.php', [$rep, 'vat'])->ability('financials.view');
         $r->get('/financial.php', [$rep, 'financial'])->ability('financials.view');
         $r->get('/analytics.php', [$rep, 'analytics'])->ability('financials.view');
+        $r->get('/holding_cost.php', [$rep, 'holding'])->ability('financials.view');
         $r->get('/product_lifecycle.php', [$rep, 'lifecycle'])->ability('financials.view');
         $r->get('/audit_log.php', [$rep, 'audit'])->ability('audit.view');
         $r->get('/export.php', [$rep, 'export'])->ability('financials.view');

@@ -32,6 +32,29 @@ final class Costing
         elseif ($delta < 0 && in_array($type, self::STOCK_IN, true)) self::loss($tid, $pid, $method, -$delta);
     }
 
+    /** Signed cost of a stock change, in kobo; call before onMove. */
+    public static function value(int $tid, int $pid, int $delta, ?int $unitCost = null): int
+    {
+        if ($delta === 0) return 0;
+        $method = self::method($tid);
+        $productCost = (int)Database::fetchValue('SELECT cost_price FROM products WHERE id = ? AND tenant_id = ?', [$pid, $tid]);
+        if ($delta > 0) {
+            if ($unitCost !== null || $method !== 'average') return Money::mulQty($unitCost ?? $productCost, Qty::str($delta));
+            return self::avgValue(self::average($tid, $pid) ?? (string)$productCost, $delta);
+        }
+        $q = -$delta;
+        if ($method === 'average') return -self::avgValue(self::average($tid, $pid) ?? (string)$productCost, $q);
+        if ($method === 'simple') return -Money::mulQty($productCost, Qty::str($q));
+        $total = 0;
+        foreach (Database::fetchAll('SELECT quantity_remaining, unit_cost FROM cost_lots WHERE tenant_id = ? AND product_id = ? AND quantity_remaining > 0 ORDER BY id', [$tid, $pid]) as $lot) {
+            if ($q <= 0) break;
+            $take = min($q, Qty::of($lot['quantity_remaining']));
+            $total += Money::mulQty((int)$lot['unit_cost'], Qty::str($take));
+            $q -= $take;
+        }
+        return -($total + ($q > 0 ? Money::mulQty($productCost, Qty::str($q)) : 0));
+    }
+
     /** Cost of goods for one sale line, in kobo. */
     public static function saleCost(int $tid, int $saleId, int $itemId, int $pid, float|string $qty, int $productCost): int
     {

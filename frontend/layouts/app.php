@@ -113,6 +113,7 @@ $notifTones = [
       ['label' => 'Money', 'items' => [
         ['href'=>'financial.php', 'icon'=>'trending', 'label'=>'Profit & loss'],
         ['href'=>'reports.php',   'icon'=>'chart',    'label'=>'Reports'],
+        ['href'=>'holding_cost.php', 'icon'=>'trending', 'label'=>'Holding cost'],
         ($feat('tax') && $can('financials.view')) ? ['href'=>'vat_report.php', 'icon'=>'receipt', 'label'=>'VAT report'] : null,
         Plan::isPro() ? ['href'=>'analytics.php',         'icon'=>'chart',    'label'=>'Analytics',      'pro'=>true] : null,
         Plan::isPro() ? ['href'=>'product_lifecycle.php', 'icon'=>'trending', 'label'=>'Product trends', 'pro'=>true] : null,

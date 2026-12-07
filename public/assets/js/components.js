@@ -3,10 +3,10 @@ document.addEventListener('alpine:init', function () {
   // Inventory page: the "Adjust stock" modal.
   Alpine.data('inventoryAdjust', function () {
     return {
-      adjust: { open: false, id: null, name: '', current: '', qty: '', loc: '', loading: false },
+      adjust: { open: false, id: null, name: '', current: '', qty: '', loc: '', loading: false, reason: '' },
       openAdjust: function (id, name, current) {
         var loc = this.$root.querySelector('select[name="location_id"]');
-        this.adjust = { open: true, id: id, name: name, current: current, qty: current, loc: loc ? loc.value : '', loading: false };
+        this.adjust = { open: true, id: id, name: name, current: current, qty: current, loc: loc ? loc.value : '', loading: false, reason: '' };
         this.loadStock();
       },
       loadStock: function () {
@@ -28,6 +28,12 @@ document.addEventListener('alpine:init', function () {
         return isNaN(n) || isNaN(c) ? 0 : Math.round((n - c) * 10000) / 10000;
       },
       noChange: function () { return this.adjust.loading || this.change() === 0; },
+      isLoss: function () { return this.change() < 0; },
+      isGain: function () { return this.change() > 0; },
+      cannotSave: function () {
+        var r = this.adjust.reason, ok = this.isLoss() ? ['damaged', 'expired', 'missing', 'correction'] : ['found', 'correction'];
+        return this.noChange() || ok.indexOf(r) < 0;
+      },
       changeText: function () {
         var d = this.change();
         return d === 0 ? 'No change yet' : (d > 0 ? 'Adds ' + d : 'Removes ' + (-d));

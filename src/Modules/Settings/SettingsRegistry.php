@@ -34,6 +34,8 @@ final class SettingsRegistry
             ->define('cash.blind_count', 'bool', false, 'Cash-up', 'Blind count',
                 'settings.manage', null, 'Staff count the drawer without seeing the expected amount.')
             ->define('stock.costing', 'enum', 'simple', 'Stock', 'Costing method',
-                'settings.manage', ['simple', 'fifo', 'average'], 'Change it only when no day is open.');
+                'settings.manage', ['simple', 'fifo', 'average'], 'Change it only when no day is open.')
+            ->define('stock.carrying_rate', 'int', 20, 'Stock', 'Yearly holding cost (%)',
+                'settings.manage', null, 'Money, storage and risk, as a share of stock value. 20% is a common rough figure.', 0, 100);
     }
 }

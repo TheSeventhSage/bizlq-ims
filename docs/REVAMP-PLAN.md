@@ -636,6 +636,30 @@ Then:
 - move to the shared migration runner;
 - run the architecture tests in strict mode on the whole codebase, not only on `src/Modules`.
 
+### Phase 5b: holding cost (owner request, 2026-12-07; before the remaining page moves)
+
+Show what it costs to hold stock, built on the kernel in the Stock and Reports modules.
+
+1. **Losses in naira.**
+   - Every stock adjustment carries a reason: damaged, expired, missing or theft, found, or correction. Counts take the reason "count".
+   - Each adjustment and count row in `stock_movements` stores the cost of the units it moved, worked out by the business's costing method at that moment (migration 059).
+   - The adjust sheet asks for the reason first; the note becomes optional.
+2. **Turnover and days of stock,** overall and per product, for a chosen period:
+   - average stock value, at cost, between the start and the end of the period;
+   - cost of goods sold in the period, net of returns;
+   - days of stock = average stock value ÷ cost of goods sold per day.
+3. **A monthly holding-cost estimate.**
+   - A new setting, `stock.carrying_rate`: yearly holding cost as a percentage of stock value, default 20.
+   - Estimate = stock value × rate ÷ 12. The page shows how much of it is stock that did not sell in the period.
+
+One new page, **Holding cost** (`/holding_cost.php`, needs `financials.view`). From top to bottom:
+- the monthly estimate as its single focal point;
+- three figures: stock value, days of stock, and losses in the period;
+- losses by reason;
+- the slowest-moving products.
+
+It is linked from the Money menu and gets its own gate file, `holding_scenarios.php`.
+
 ### Phase 6: proof
 
 1. **Run 2 of the system test plan,** record-only like run 1, on a fresh test database plus a copy of dev data. Every RV, F and CRM item gets a re-test result.

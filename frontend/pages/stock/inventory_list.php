@@ -81,9 +81,21 @@ $heads[] = '';
     <p class="text-base text-ink-2">Stock now <strong class="text-ink tabular-nums" x-text="adjust.current"></strong></p>
     <?= bz_field('New stock quantity', bz_input('count', ['id' => 'adj_count', 'type' => 'number', 'step' => '0.0001', 'min' => '0', 'inputmode' => 'decimal', 'required' => true, 'x-model' => 'adjust.qty', 'x-ref' => 'adjQty', 'class' => 'tabular-nums']), ['for' => 'adj_count', 'hint' => 'Type what you have now. Sales made meanwhile are kept.']) ?>
     <p class="text-base" :class="changeClass()" x-text="changeText()"></p>
-    <?= bz_field('Reason', bz_input('note', ['id' => 'adj_note', 'required' => true, 'maxlength' => 500, 'placeholder' => 'Explain this adjustment']), ['for' => 'adj_note']) ?>
+    <fieldset x-show="isLoss()" x-cloak><legend class="text-base font-medium text-ink mb-2">Why is stock lower?</legend>
+    <div class="grid grid-cols-2 gap-px rounded-lg border border-line overflow-hidden bg-line">
+      <label class="relative"><input type="radio" name="reason" value="damaged" x-model="adjust.reason" class="peer sr-only"><span class="flex items-center justify-center h-11 px-2 text-sm font-medium text-ink-2 cursor-pointer bg-surface hover:bg-surface-2 peer-checked:bg-primary-soft peer-checked:text-primary-strong peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-primary">Damaged</span></label>
+      <label class="relative"><input type="radio" name="reason" value="expired" x-model="adjust.reason" class="peer sr-only"><span class="flex items-center justify-center h-11 px-2 text-sm font-medium text-ink-2 cursor-pointer bg-surface hover:bg-surface-2 peer-checked:bg-primary-soft peer-checked:text-primary-strong peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-primary">Expired</span></label>
+      <label class="relative"><input type="radio" name="reason" value="missing" x-model="adjust.reason" class="peer sr-only"><span class="flex items-center justify-center h-11 px-2 text-sm font-medium text-ink-2 cursor-pointer bg-surface hover:bg-surface-2 peer-checked:bg-primary-soft peer-checked:text-primary-strong peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-primary">Missing or theft</span></label>
+      <label class="relative"><input type="radio" name="reason" value="correction" x-model="adjust.reason" class="peer sr-only"><span class="flex items-center justify-center h-11 px-2 text-sm font-medium text-ink-2 cursor-pointer bg-surface hover:bg-surface-2 peer-checked:bg-primary-soft peer-checked:text-primary-strong peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-primary">Correction</span></label>
+    </div></fieldset>
+    <fieldset x-show="isGain()" x-cloak><legend class="text-base font-medium text-ink mb-2">Why is stock higher?</legend>
+    <div class="grid grid-cols-2 gap-px rounded-lg border border-line overflow-hidden bg-line">
+      <label class="relative"><input type="radio" name="reason" value="found" x-model="adjust.reason" class="peer sr-only"><span class="flex items-center justify-center h-11 px-2 text-sm font-medium text-ink-2 cursor-pointer bg-surface hover:bg-surface-2 peer-checked:bg-primary-soft peer-checked:text-primary-strong peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-primary">Found</span></label>
+      <label class="relative"><input type="radio" name="reason" value="correction" x-model="adjust.reason" class="peer sr-only"><span class="flex items-center justify-center h-11 px-2 text-sm font-medium text-ink-2 cursor-pointer bg-surface hover:bg-surface-2 peer-checked:bg-primary-soft peer-checked:text-primary-strong peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-primary">Correction</span></label>
+    </div></fieldset>
+    <?= bz_field('Note (optional)', bz_input('note', ['id' => 'adj_note', 'maxlength' => 500, 'placeholder' => 'For example: dropped in delivery']), ['for' => 'adj_note']) ?>
   </form>
-<?= bz_sheet_close(bz_button('Save adjustment', ['type' => 'submit', 'size' => 'lg', 'attrs' => 'form="stock-adjust-f" :disabled="noChange()"'])) ?>
+<?= bz_sheet_close(bz_button('Save adjustment', ['type' => 'submit', 'size' => 'lg', 'attrs' => 'form="stock-adjust-f" :disabled="cannotSave()"'])) ?>
 
 </div>
 

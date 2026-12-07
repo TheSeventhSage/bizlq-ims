@@ -104,12 +104,17 @@ final class StockPages
         $count = $this->p($req, 'count');
         $seen = $this->p($req, 'seen');
         $loc = $this->locationParam($ctx, $this->p($req, 'location_id'));
-        if (!$note) return $this->to('inventory.php', 'error', 'Add a short reason for this change.');
+        $reason = $this->p($req, 'reason');
         if (!preg_match('/^\d+(\.\d{1,4})?$/', $count) || !preg_match('/^\d+(\.\d{1,4})?$/', $seen)) return $this->to('inventory.php', 'error', 'Type the stock as a number with at most 4 decimals.');
+        $dir = \Ims\Modules\Stock\Qty::of($count) <=> \Ims\Modules\Stock\Qty::of($seen);
+        if ($dir !== 0 && !in_array($reason, $dir < 0 ? Stock::LOSS_REASONS : Stock::GAIN_REASONS, true)) {
+            return $this->to('inventory.php', 'error', $dir < 0 ? 'Choose why stock is lower.' : 'Choose why stock is higher.');
+        }
         if (!\Permission::canUseLocation($loc, $tid)) return $this->to('inventory.php', 'error', 'You do not have access to that location.');
+        $note = $note !== '' ? $note : (Stock::REASONS[$reason] ?? 'Adjustment');
         try {
-            $d = \Database::transaction(fn() => Stock::countIfUnchanged($tid, $productId, $count, $seen, $note, $loc), retry: true);
-            \AuditModel::log('stock.adjust', 'product', $productId, ['quantity' => $seen], ['quantity' => $count, 'delta' => $d, 'note' => $note, 'location_id' => $loc]);
+            $d = \Database::transaction(fn() => Stock::countIfUnchanged($tid, $productId, $count, $seen, $note, $loc, $dir !== 0 ? $reason : null), retry: true);
+            \AuditModel::log('stock.adjust', 'product', $productId, ['quantity' => $seen], ['quantity' => $count, 'delta' => $d, 'reason' => $reason, 'note' => $note, 'location_id' => $loc]);
             return $this->to('inventory.php', 'success', $d == 0 ? 'No change: stock already matched.' : 'Stock updated.');
         } catch (\RuntimeException $e) {
             return $this->to('inventory.php', 'error', $e->getMessage());

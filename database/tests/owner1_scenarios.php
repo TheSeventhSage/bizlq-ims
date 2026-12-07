@@ -204,7 +204,7 @@ check('the modal posts the count and the figure it showed', str_contains($inv, '
 $oh = httpH($port, 'GET', "/inventory.php?ajax=onhand&pid={$PH}&loc=", $jo, [], ['Accept: application/json']);
 check('the modal reads live stock for the product', ($oh['json'] ?? null) === ['ok' => true, 'qty' => '1233.5'], $oh['body']);
 $tok = token($inv);
-$post = fn(string $jar, array $f) => http($port, 'POST', '/inventory.php', $jar, $f + ['csrf_token' => $tok, 'note' => 'counted']);
+$post = fn(string $jar, array $f) => http($port, 'POST', '/inventory.php', $jar, $f + ['csrf_token' => $tok, 'note' => 'counted', 'reason' => 'correction']);
 $post($jo, ['product_id' => $PH, 'count' => '1200', 'seen' => '1233.5']);
 check('new count 1200 against shown 1233.5 leaves 1200', onHand($PH) === 1200.0, (string)onHand($PH));
 $post($jo, ['product_id' => $PH, 'count' => '1100', 'seen' => '1233.5']);
@@ -213,10 +213,10 @@ foreach (['1,5', '-1', '1.23456', '', 'abc'] as $bad) $post($jo, ['product_id' =
 check('bad counts (comma, minus, 5 decimals, empty, text) change nothing', onHand($PH) === 1200.0, (string)onHand($PH));
 $post($jo, ['product_id' => $PH, 'count' => '1199.9999', 'seen' => '1200']);
 check('four decimals are kept exactly', abs(onHand($PH) - 1199.9999) < 0.00001, (string)onHand($PH));
-$post($jo, ['product_id' => $PH, 'count' => '5', 'seen' => '1199.9999', 'note' => '']);
+$post($jo, ['product_id' => $PH, 'count' => '5', 'seen' => '1199.9999', 'reason' => '']);
 check('a count with no reason is refused', abs(onHand($PH) - 1199.9999) < 0.00001);
 $tcInv = token(http($port, 'GET', '/inventory.php', $jc)['body']);
-http($port, 'POST', '/inventory.php', $jc, ['csrf_token' => $tcInv, 'product_id' => $PH, 'count' => '1', 'seen' => '1199.9999', 'note' => 'cashier']);
+http($port, 'POST', '/inventory.php', $jc, ['csrf_token' => $tcInv, 'product_id' => $PH, 'count' => '1', 'seen' => '1199.9999', 'note' => 'cashier', 'reason' => 'correction']);
 check('a Cashier without stock.adjust cannot set the count', abs(onHand($PH) - 1199.9999) < 0.00001, (string)onHand($PH));
 $P2x = item($H2, 'Their item', 9);
 $post($jo, ['product_id' => $P2x, 'count' => '0', 'seen' => '0']);

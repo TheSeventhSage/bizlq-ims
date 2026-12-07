@@ -688,3 +688,11 @@ What was wrong: date filters wrote `DATE(created_at) >= ?`, which cannot use the
 - **Shared migration runner.** Core 2.4.0 adds `Bizlq\Core\Migrator` (5 checks in core's database gate); the IMS `migrate.php` is now a thin wrapper with its own baseline and `--confirm-backup`. The Customers app moves to it when it adopts the kernel.
 - **Architecture rules on the whole codebase.** The banned calls (exits, `$_SESSION`, `Tenant::id`, clock reads and the old helpers) are now counted in `src`, `frontend` and `public`. `src/Modules` must stay at zero; every other file is held to `architecture_baseline.json` (71 files today, mostly the old Models' 209 `Tenant::id` calls), and a count may only go down. Formatting a given timestamp with `date()` is allowed; only clock reads count.
 - **Deployment.** `database/tools/build_release.sh` builds the ims and core zips; `database/secure_install.php` locks the seeded logins on a new server; `database/mail_test.php` checks SMTP. `ims/.htaccess` and `core/.htaccess` deny every request, and only `public/` is served, for hosts where everything sits inside `public_html`.
+
+## Phase 5b: holding cost (2026-12-07)
+
+- **Losses in naira.** Migration 059 adds `reason` and `value` to `stock_movements`. Every adjustment and count now stores the cost of the units it moved, by the business's costing method (simple, FIFO lots or average). The adjust sheet asks why stock is lower or higher before it saves; the note is optional.
+- **Holding cost page** (`/holding_cost.php`, `financials.view`, Money menu). It shows the monthly estimate (stock value × yearly rate ÷ 12), how much of it is unsold stock, days of stock, losses by reason and the slowest-moving products, for 30, 90 or 365 days. The rate is the new setting `stock.carrying_rate` (default 20%).
+- **Built on the kernel:** `Ims\Modules\Reports\Holding` and `Costing::value` in the Stock module; no banned calls.
+- **Evidence:** new gate `holding_scenarios.php` 23/23; full suite 2,324 of 2,324, dev database untouched. Checked by screenshot at 360px and 1366px.
+- **Known limit:** losses recorded before this change have no cost, so the first periods under-report them.

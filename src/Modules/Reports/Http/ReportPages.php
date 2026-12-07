@@ -105,6 +105,19 @@ final class ReportPages
     }
 
     // Five read-only tables, each with a CSV export.
+    public function holding(Request $req, Context $ctx): Response
+    {
+        $tid = $ctx->requireBusiness();
+        $periods = ['30' => 'Last 30 days', '90' => 'Last 90 days', '365' => 'Last 12 months'];
+        $period = isset($periods[$this->q($req, 'days')]) ? $this->q($req, 'days') : '30';
+        $to = $ctx->today();
+        $from = $ctx->now()->modify('-' . ((int)$period - 1) . ' days')->format('Y-m-d');
+        $rate = (int)\Ims\Modules\Settings\SettingsService::valueOf($tid, 'stock.carrying_rate');
+        $h = \Ims\Modules\Reports\Holding::report($tid, $from, $to, $rate);
+        $canSettings = $ctx->can('settings.manage');
+        return $this->page('money/holding_cost', compact('periods', 'period', 'from', 'to', 'rate', 'h', 'canSettings'), 'Holding cost');
+    }
+
     public function reports(Request $req, Context $ctx): Response
     {
         $tid = $ctx->requireBusiness();

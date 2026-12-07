@@ -5,7 +5,7 @@ final class PageGuard
     // Routed pages in the menu until it reads the router.
     public const ROUTES = ['products' => ['products.view'], 'categories' => ['products.view'], 'locations' => ['locations.manage'],
                            'tax-classes' => ['tax.manage'], 'settings' => ['settings.manage'],
-                           'financial.php' => ['financials.view'], 'analytics.php' => ['financials.view'], 'product_lifecycle.php' => ['financials.view'],
+                           'financial.php' => ['financials.view'], 'analytics.php' => ['financials.view'], 'holding_cost.php' => ['financials.view'], 'product_lifecycle.php' => ['financials.view'],
                            'vat_report.php' => ['financials.view'], 'audit_log.php' => ['audit.view'],
                            'export.php' => ['financials.view'], 'reorder.php' => ['purchasing.manage'], 'suppliers.php' => ['suppliers.manage', 'purchasing.manage'], 'transfers.php' => ['transfers.manage'], 'batches.php' => ['stock.view'], 'product_units.php' => ['products.manage'],
                            'users.php' => ['users.manage'], 'roles.php' => ['users.manage'], 'api_tokens.php' => ['api.manage'], 'notifications.php' => ['settings.manage'], 'upgrade.php' => ['billing.manage'], 'upgrade_enterprise.php' => ['billing.manage'], 'security.php' => [],
