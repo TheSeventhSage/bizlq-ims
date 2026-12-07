@@ -50,10 +50,12 @@ The app already assumes its sensitive folders (`src/`, `config/`, `database/`, `
   URL (not just denied by `.htaccess`) - strictly more secure. In this case `BASE_URL` in
   `config/config.php` is just the site root, e.g. `https://inventory.yourdomain.com` (no `/public`
   suffix).
-- **Fallback (shared hosting where you can't change the docroot):** serve the whole repo from the
-  docroot as this dev setup already does, relying on the root `.htaccess`'s
-  `RewriteRule ^(src|config|logs|database)/ - [F,L]` to block those folders. Here `BASE_URL` includes
-  the subpath, e.g. `https://yourdomain.com/ims/public`.
+- **Shared hosting where every folder must sit inside `public_html`:** put the BIZLQ folder there
+  (`public_html/BIZLQ/ims`, `public_html/BIZLQ/core`) and point the subdomain at
+  `public_html/BIZLQ/ims/public`. `ims/.htaccess` and `core/.htaccess` deny every request, and only
+  `ims/public/.htaccess` allows it back, so the main domain cannot reach config, code or backups.
+  Check after upload: `https://yourdomain.com/BIZLQ/core/README.md` and
+  `https://yourdomain.com/BIZLQ/ims/README.md` must both answer 403.
 
 Either way, `public/uploads/.htaccess` (already in the repo) additionally blocks script execution
 inside the uploads folder - don't remove it.

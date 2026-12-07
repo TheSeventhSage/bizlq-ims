@@ -10,6 +10,5 @@ DirectoryIndex index.php login.php
 
 # Protect upload directory - deny script execution
 <FilesMatch "\.(php|php5|phtml|pl|py|jsp|asp|sh|cgi)$">
-    Order Allow,Deny
-    Deny from all
+    Require all denied
 </FilesMatch>

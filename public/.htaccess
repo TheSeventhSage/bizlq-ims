@@ -1,3 +1,5 @@
+# The parent folder denies everything; this folder is the site.
+Require all granted
 # Nice address for a business's order page: /o/<slug> is the same page as order.php?b=<slug>.
 DirectoryIndex app.php
 <IfModule mod_rewrite.c>
