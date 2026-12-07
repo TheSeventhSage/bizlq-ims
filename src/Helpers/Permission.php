@@ -27,9 +27,6 @@ class Permission
         'credit.override'  => ['credit.sell'],
     ];
 
-    // Old key names still checked by old pages, mapped to the new abilities.
-    public const ALIASES = ['inventory.manage' => 'stock.adjust', 'day.manage' => 'day.open'];
-
     private static ?array $cacheKeys = null;   // granted permission keys for the request user
     private static ?array $cacheLimits = null;
     private static ?bool  $cacheOwner = null;
@@ -112,7 +109,7 @@ class Permission
     {
         if (self::isOwner()) return true;
         $keys = self::keys();
-        return in_array($key, $keys, true) || (isset(self::ALIASES[$key]) && in_array(self::ALIASES[$key], $keys, true));
+        return in_array($key, $keys, true);
     }
 
     /** @param list<string> $keys may the user do any one of these? */
@@ -188,7 +185,6 @@ class Permission
         $showCrm = class_exists('Crm') && !empty($_SESSION['tenant_id']) && Crm::tenantEnabled();
         foreach ($rows as $r) {
             if (!$showCrm && str_starts_with($r['key'], 'crm.')) continue;
-            if (isset(self::ALIASES[$r['key']])) continue;   // old names are not offered any more
             $grouped[$r['group']][] = $r;
         }
         return $grouped;

@@ -72,10 +72,10 @@ check('owner role cannot be changed', $okRole === false);
 check('exactly one owner', UserModel::ownerCount($TENANT) === 1);
 
 echo "\n=== D: custom role - create, enforce, delete guard (FR-RBAC-04) ===\n";
-$clerkRole = RoleModel::create('Clerk', 'Stock only', ['inventory.manage']);
+$clerkRole = RoleModel::create('Clerk', 'Stock only', ['stock.adjust']);
 $clerkId   = makeUser($TENANT, 'clerk', 'member', $clerkRole);
 actAs($clerkId);
-check('clerk can inventory.manage', Permission::can('inventory.manage'));
+check('clerk can stock.adjust', Permission::can('stock.adjust'));
 check('clerk cannot sales.void', !Permission::can('sales.void'));
 actAs($ownerId);
 [$delOk, $delErr] = RoleModel::delete($clerkRole);
