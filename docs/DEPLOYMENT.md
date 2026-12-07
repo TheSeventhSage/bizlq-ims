@@ -8,7 +8,7 @@ changes on every subsequent release. Pairs with `docs/BACKUP-DR.md` (backups/res
 
 ## 1. Server requirements
 
-- **PHP 8.1+** (the code uses the `never` return type; local dev runs 8.3). Extensions:
+- **PHP 8.2+** (tested on 8.2). Extensions:
   `pdo_mysql`, `mbstring`, `curl` (Paystack API calls), `openssl` (SMTP TLS via PHPMailer), `json`.
 - **MySQL 5.7+ / MariaDB 10.3+** (InnoDB).
 - **Apache** with `mod_rewrite` and `mod_headers` (the shipped `.htaccess` files need both), or an
@@ -17,6 +17,16 @@ changes on every subsequent release. Pairs with `docs/BACKUP-DR.md` (backups/res
   needed just to run the app (see Sec. 3).
 
 ## 2. Get the code onto the server
+
+**The shared core sits beside the app.** The IMS loads the BIZLQ kernel from `../core`, so the server needs both
+folders side by side, exactly as in development:
+
+```
+~/bizlq/core/   the bizlq-core repository (or its release zip)
+~/bizlq/ims/    this repository (or its release zip)
+```
+
+Other BIZLQ apps go in the same `~/bizlq/` folder and share that one `core/`.
 
 Deploy the whole repository (git clone/pull, or upload a release archive) - not just `public/`.
 `vendor/` (Composer) and `public/assets/vendor/app.css` (the built Tailwind output) are **both
@@ -116,8 +126,15 @@ operates in a different timezone (it affects `date()`/`sale_date` defaults throu
 2. Apply every migration in order (there's a real runner - don't hand-run the `.sql` files):
    ```
    php database/migrate.php
-   php database/migrate.php --status   # confirm all 25 read [applied]
+   php database/migrate.php --status   # confirm every migration reads [applied]
    ```
+3. **Lock the seeded logins (new servers only).** The migrations seed a `superadmin` and an `admin`
+   login whose passwords are written in this repository. With `APP_ENV` set to `'production'`, run once:
+   ```
+   php database/secure_install.php 'your-new-superadmin-password'
+   ```
+   It turns off the seeded `admin` login and sets your own superadmin password (12+ characters).
+   Without Terminal, run it as a one-off cPanel cron job, then delete that cron job.
 
 ## 6. File permissions
 
@@ -174,8 +191,8 @@ Store backup copies off-server too (object storage / another host) - see `docs/B
 
 1. `GET /health.php` → `{"status":"ok", ...}` (checks DB connectivity + migration count + job queue).
 2. `php database/migrate.php --status` → all applied.
-3. `php database/tests/integrity_scenarios.php` → 16/16 (the core ledger gate; safe to run against
-   prod since it creates and cleans up its own disposable test tenant - see `docs/TESTING.md`).
+3. Run the full suite on your own machine before each release (`php database/tests/run_all.php`). The
+   release zip leaves the tests out, and they refuse any database not named `*_test`.
 4. Log in, confirm HTTPS is enforced (HTTP should 301-redirect) and the CSP/security headers are
    present (`curl -I` the site and check for `Strict-Transport-Security`, `Content-Security-Policy`,
    `X-Frame-Options`).
@@ -183,9 +200,8 @@ Store backup copies off-server too (object storage / another host) - see `docs/B
 
 ## 9. Every subsequent release
 
-> **The shared core.** `vendor/bizlq/core/` (pinned by `core.lock`) is part of the app and must be deployed with it. It is
-> committed in the repository, so a normal deploy carries it. Never edit it in place; to upgrade, run `bin/update-core.php` from
-> the bizlq-core repository and commit the result (the `core` gate fails if the folder and `core.lock` disagree).
+> **The shared core.** The app loads `../core` (see Sec. 2). When a release needs a newer core, upload the new `core/`
+> folder at the same time as the app, and check every other BIZLQ app on the server still runs with it.
 
 1. Pull/deploy the new code.
 2. `php database/migrate.php` (applies only what's new/pending - each file only runs once, tracked in
