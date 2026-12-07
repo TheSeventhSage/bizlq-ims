@@ -295,6 +295,35 @@ check('a signed charge.success marks the payment paid', $code === 200 && $out ==
 check('...and a repeat delivery is harmless', $code === 200 && $wst() === 'success');
 check('a GET to the webhook is not allowed', http($port, 'GET', '/webhooks/paystack.php', tempnam(sys_get_temp_dir(), 'jar'))['status'] === 405);
 Database::query("UPDATE tenants SET plan = 'enterprise', plan_expires_at = NULL WHERE id = ?", [$T]);
+echo "\n=== O: the REST API ===\n";
+$api = function (string $path, string $tok = '', string $method = 'GET') use ($port): array {
+    $c = curl_init("http://127.0.0.1:{$port}{$path}");
+    $h = $tok !== '' ? ['Authorization: Bearer ' . $tok] : [];
+    curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_CUSTOMREQUEST => $method, CURLOPT_HTTPHEADER => $h]);
+    $raw = (string)curl_exec($c); $code = (int)curl_getinfo($c, CURLINFO_HTTP_CODE); $hs = (int)curl_getinfo($c, CURLINFO_HEADER_SIZE); curl_close($c);
+    return [$code, json_decode(substr($raw, $hs), true) ?? [], substr($raw, 0, $hs)];
+};
+$read = ApiTokenModel::create('pages read', 'read', $T)[0];
+$prod = ApiTokenModel::create('pages products', 'read:products', $T)[0];
+check('tokens were made', str_starts_with($read, 'bizlq_') && str_starts_with($prod, 'bizlq_'));
+check('no token is refused', $api('/api/v1.php/products')[0] === 401);
+[$c, $d, $h] = $api('/api/v1.php/products', $read);
+$item = array_values(array_filter($d['data'] ?? [], fn($p) => (int)$p['id'] === $P))[0] ?? [];
+check('a read token lists products with kobo twins', $c === 200 && ($item['selling_price_kobo'] ?? null) === 200 && ($item['selling_price'] ?? null) == 2, json_encode($item));
+check('...without starting a session', !preg_match('/^set-cookie:/mi', $h));
+check('inventory, sales and orders answer', $api('/api/v1.php/inventory', $read)[0] === 200 && isset($api('/api/v1.php/sales', $read)[1]['pagination'])
+    && $api('/api/v1.php?resource=purchase-orders', $read)[0] === 200);
+check('the index lists the resources', ($api('/api/v1.php', $read)[1]['version'] ?? '') === 'v1');
+check('a products-only token cannot read sales', $api('/api/v1.php/sales', $prod)[0] === 403 && $api('/api/v1.php/products', $prod)[0] === 200);
+check('a read token cannot write', $api('/api/v1.php/products', $read, 'POST')[0] === 403);
+check('an unknown resource is 404', $api('/api/v1.php/nope', $read)[0] === 404);
+check('the query-string token still works', $api('/api/v1.php/inventory?access_token=' . $read)[0] === 200);
+check('each call is audited', (int)Database::fetchValue("SELECT COUNT(*) FROM tenant_audit_log WHERE tenant_id = ? AND action = 'api.request'", [$T]) >= 5);
+Database::query("UPDATE tenants SET tier = 'smb' WHERE id = ?", [$T]);
+check('a business off Enterprise loses the API', $api('/api/v1.php/products', $read)[0] === 403);
+Database::query("UPDATE tenants SET tier = 'enterprise' WHERE id = ?", [$T]);
+ApiTokenModel::revoke((int)Database::fetchValue('SELECT id FROM api_tokens WHERE tenant_id = ? AND name = ?', [$T, 'pages read']), $T);
+check('a revoked token is refused', $api('/api/v1.php/products', $read)[0] === 401);
 echo "\n=== L: signing in, up and out ===\n";
 $fresh = fn() => tempnam(sys_get_temp_dir(), 'jar');
 $jg = $fresh();

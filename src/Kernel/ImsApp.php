@@ -8,6 +8,8 @@ use Bizlq\Core\Kernel\{Abilities, App, Clock, Context, Forbidden, Request, Respo
 // The IMS hooks for the shared kernel.
 final class ImsApp extends App
 {
+    private ?array $apiToken = null;
+
     public function routes(Router $r): void
     {
         $r->get('/_kernel/ping', fn(Request $q, Context $c) => Response::json(['ok' => true, 'kernel' => 'ims']), 'public')->name('kernel.ping');
@@ -97,6 +99,11 @@ final class ImsApp extends App
         $r->post('/payments/initiate.php', [$pay, 'initiate'])->ability('billing.manage')->flag('skipPaywall');
         $r->get('/payments/callback.php', [$pay, 'callback'])->ability('billing.manage')->flag('skipPaywall');
         $r->post('/webhooks/paystack.php', [$pay, 'webhook'], 'signed')->flag('paystack');
+        $api = \Ims\Modules\Platform\Http\ApiPages::class;
+        foreach (['/api/v1.php', '/api/v1.php/{resource}'] as $path) {
+            $r->get($path, [$api, 'v1'], 'signed')->flag('apiToken');
+            $r->post($path, [$api, 'v1'], 'signed')->flag('apiToken');
+        }
 
         $cus = \Ims\Modules\Customers\Http\CustomerPages::class;
         $r->get('/customers.php', [$cus, 'customers'])->ability('customers.view');
@@ -173,6 +180,16 @@ final class ImsApp extends App
         // Nothing cached by an earlier request in this process leaks.
         \Bizlq\Core\Kernel\Reset::run();
         \CurrentContext::set(null);
+        [$token, $this->apiToken] = [$this->apiToken, null];
+        if ($user === null && $token !== null) {
+            $tid = (int)$token['tenant_id'];
+            $business = \Database::fetchOne('SELECT * FROM tenants WHERE id = ?', [$tid]) ?? [];
+            $features = array_fill_keys(\Tier::FEATURES, ($business['tier'] ?? 'smb') === 'enterprise');
+            $ctx = new Context($tid, null, Abilities::none(), Settings::empty(), $clock, \Plan::accessOf($business, $clock->now()->getTimestamp()), $business,
+                ['token_id' => (int)$token['id']], $features, $requestId, $nonce, tokenScope: (string)$token['scopes']);
+            \CurrentContext::set($ctx);
+            return $ctx;
+        }
         if ($user === null) {
             $ctx = new Context(null, null, Abilities::none(), Settings::empty(), $clock, 'active', [], [], [], $requestId, $nonce);
             \CurrentContext::set($ctx);
@@ -193,11 +210,21 @@ final class ImsApp extends App
     // Server-to-server calls prove themselves before any write.
     public function signed(Request $req, Route $route): ?Response
     {
+        if ($route->has('apiToken')) return $this->bearer($req);
         if (!$route->has('paystack')) return parent::signed($req, $route);
         if (!\RateLimiter::check('webhook:' . \RateLimiter::clientIp(), 120, 60)) return Response::status(429);
         if (\Paystack::verifySignature($req->rawBody, $req->header('x-paystack-signature'))) return null;
         \Logger::error('Paystack webhook: invalid signature');
         return Response::status(400);
+    }
+
+    // Some servers hide Authorization; ?access_token is the fallback.
+    private function bearer(Request $req): ?Response
+    {
+        $auth = $req->header('authorization') ?: (string)($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+        $plain = stripos($auth, 'Bearer ') === 0 ? trim(substr($auth, 7)) : (string)($req->query['access_token'] ?? '');
+        $this->apiToken = \ApiTokenModel::resolve($plain);
+        return $this->apiToken ? null : Response::json(['error' => 'Invalid or missing API token.'], 401);
     }
 
     public function gate(Request $req, Context $ctx, Route $route): ?Response
