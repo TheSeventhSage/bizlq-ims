@@ -1,0 +1,256 @@
+{
+    "frontend/layouts/app.php": {
+        "$_SESSION": 5,
+        "Tenant::id": 1,
+        "clock date()": 3
+    },
+    "frontend/pages/customers/view.php": {
+        "clock date()": 2
+    },
+    "frontend/pages/day/closing_history.php": {
+        "clock date()": 1
+    },
+    "frontend/pages/day/opening_history.php": {
+        "clock date()": 1
+    },
+    "frontend/pages/invoices/view.php": {
+        "clock date()": 2
+    },
+    "frontend/pages/money/financial.php": {
+        "clock date()": 1
+    },
+    "frontend/pages/money/reports_head.php": {
+        "clock date()": 1
+    },
+    "frontend/pages/public/landing.php": {
+        "clock date()": 1
+    },
+    "frontend/pages/returns/form.php": {
+        "clock date()": 2
+    },
+    "frontend/pages/sales/new.php": {
+        "clock date()": 1
+    },
+    "public/health.php": {
+        "clock date()": 1
+    },
+    "public/order.php": {
+        "CSRF::require": 1,
+        "exit": 3
+    },
+    "public/sso/authorize.php": {
+        "redirect": 1,
+        "exit": 2,
+        "$_SESSION": 2
+    },
+    "public/superadmin/login.php": {
+        "redirect": 2
+    },
+    "public/superadmin/logout.php": {
+        "redirect": 2
+    },
+    "public/superadmin/tenant_detail.php": {
+        "redirect": 4,
+        "CSRF::require": 1,
+        "exit": 1
+    },
+    "public/superadmin/tenant_view.php": {
+        "exit": 1,
+        "clock date()": 2
+    },
+    "src/Helpers/Crm.php": {
+        "exit": 1,
+        "$_SESSION": 2
+    },
+    "src/Helpers/CurrentContext.php": {
+        "$_SESSION": 2
+    },
+    "src/Helpers/InternalApi.php": {
+        "exit": 1,
+        "clock time()": 1
+    },
+    "src/Helpers/Mailer.php": {
+        "clock date()": 1
+    },
+    "src/Helpers/Permission.php": {
+        "$_SESSION": 5,
+        "Tenant::id": 2
+    },
+    "src/Helpers/Plan.php": {
+        "clock time()": 5
+    },
+    "src/Helpers/RateLimiter.php": {
+        "clock time()": 2
+    },
+    "src/Helpers/ReconPolicy.php": {
+        "Tenant::id": 2,
+        "clock date()": 1
+    },
+    "src/Helpers/SchemaGuard.php": {
+        "exit": 1
+    },
+    "src/Helpers/SuperAdminAuth.php": {
+        "redirect": 1,
+        "$_SESSION": 14,
+        "clock time()": 7
+    },
+    "src/Helpers/Tenant.php": {
+        "$_SESSION": 2,
+        "Tenant::id": 2
+    },
+    "src/Helpers/Tier.php": {
+        "Tenant::id": 1
+    },
+    "src/Helpers/Totp.php": {
+        "clock time()": 1
+    },
+    "src/Helpers/helpers.php": {
+        "redirect": 1,
+        "jsonResponse": 1,
+        "exit": 2,
+        "die": 1,
+        "$_SESSION": 33,
+        "clock date()": 1,
+        "clock time()": 9
+    },
+    "src/Kernel/Moved.php": {
+        "exit": 1
+    },
+    "src/Models/ApiTokenModel.php": {
+        "$_SESSION": 1,
+        "Tenant::id": 3
+    },
+    "src/Models/AuditModel.php": {
+        "$_SESSION": 2,
+        "Tenant::id": 5
+    },
+    "src/Models/BarcodeModel.php": {
+        "Tenant::id": 5
+    },
+    "src/Models/BatchModel.php": {
+        "Tenant::id": 10
+    },
+    "src/Models/BusinessDayModel.php": {
+        "Tenant::id": 7,
+        "clock date()": 4
+    },
+    "src/Models/CashUpModel.php": {
+        "$_SESSION": 3,
+        "Tenant::id": 9
+    },
+    "src/Models/CategoryModel.php": {
+        "Tenant::id": 7
+    },
+    "src/Models/CostLotModel.php": {
+        "Tenant::id": 4
+    },
+    "src/Models/CreditNoteModel.php": {
+        "Tenant::id": 3,
+        "clock date()": 1
+    },
+    "src/Models/CustomerModel.php": {
+        "Tenant::id": 8
+    },
+    "src/Models/CycleCountModel.php": {
+        "Tenant::id": 2
+    },
+    "src/Models/FeedModel.php": {
+        "clock date()": 3,
+        "clock time()": 1
+    },
+    "src/Models/FinancialModel.php": {
+        "$_SESSION": 1,
+        "Tenant::id": 10,
+        "clock date()": 1
+    },
+    "src/Models/InventoryModel.php": {
+        "Tenant::id": 11
+    },
+    "src/Models/InvoiceModel.php": {
+        "$_SESSION": 1,
+        "Tenant::id": 9,
+        "clock date()": 2
+    },
+    "src/Models/JobModel.php": {
+        "clock date()": 1
+    },
+    "src/Models/LifecycleModel.php": {
+        "clock time()": 1
+    },
+    "src/Models/LocationModel.php": {
+        "Tenant::id": 13
+    },
+    "src/Models/NotificationModel.php": {
+        "Tenant::id": 2,
+        "clock date()": 1,
+        "clock time()": 1
+    },
+    "src/Models/OrderModel.php": {
+        "clock date()": 1
+    },
+    "src/Models/PaymentModel.php": {
+        "clock date()": 1,
+        "clock time()": 2
+    },
+    "src/Models/ProductModel.php": {
+        "Tenant::id": 7
+    },
+    "src/Models/PurchaseOrderModel.php": {
+        "$_SESSION": 2,
+        "Tenant::id": 8
+    },
+    "src/Models/ReorderModel.php": {
+        "Tenant::id": 2
+    },
+    "src/Models/ReturnModel.php": {
+        "$_SESSION": 3,
+        "Tenant::id": 6,
+        "clock date()": 1
+    },
+    "src/Models/RoleModel.php": {
+        "Tenant::id": 10
+    },
+    "src/Models/SaleModel.php": {
+        "$_SESSION": 4,
+        "Tenant::id": 12,
+        "clock date()": 5
+    },
+    "src/Models/SsoModel.php": {
+        "clock time()": 1
+    },
+    "src/Models/StockModel.php": {
+        "Tenant::id": 5
+    },
+    "src/Models/SupplierModel.php": {
+        "Tenant::id": 5
+    },
+    "src/Models/TaxModel.php": {
+        "Tenant::id": 10
+    },
+    "src/Models/TenantModel.php": {
+        "clock time()": 1
+    },
+    "src/Models/TransferModel.php": {
+        "$_SESSION": 4,
+        "Tenant::id": 5
+    },
+    "src/Models/UomModel.php": {
+        "Tenant::id": 6
+    },
+    "src/Models/UpgradeModel.php": {
+        "Tenant::id": 7
+    },
+    "src/Models/UserModel.php": {
+        "$_SESSION": 1,
+        "Tenant::id": 10
+    },
+    "src/Views/view_helper.php": {
+        "clock date()": 1
+    },
+    "src/bootstrap.php": {
+        "exit": 1
+    },
+    "src/load.php": {
+        "exit": 5
+    }
+}

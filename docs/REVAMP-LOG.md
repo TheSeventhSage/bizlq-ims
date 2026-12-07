@@ -680,3 +680,11 @@ What was wrong: date filters wrote `DATE(created_at) >= ?`, which cannot use the
 - **Owner decision made: the built-in Cashier role includes `orders.manage`,** so cashiers can confirm online orders. The code, migration 051, the plan table and the tests follow; the Accountant still cannot.
 - **Fixed on the way:** the sale form no longer raises a warning when no payment method is posted.
 - **Evidence:** `run_all --plan`: all 61 plan cases pass and the gates pass. One run showed a one-off failure in the two-factor gate (it depends on the clock's 30-second code window); it passed 3 of 3 on re-run.
+
+## Phase 5 continued (2026-12-07)
+
+- **Pages on the kernel:** sales, dashboard, sign-in and sign-up, payments, the Paystack webhook and the REST API v1. `Auth::require`, the PageGuard page map, `Permission::ALIASES` and the two old permission names are gone. Still served directly: landing, health, brand CSS, the order page, four redirect stubs and the superadmin pages.
+- **Settings dual-write removed.** Migration 058 copied two-step sign-in, the cash threshold, day mode and VAT-inclusive into `tenant_settings` and dropped the four tenant columns. Code reads them through `SettingsService::valueOf`.
+- **Shared migration runner.** Core 2.4.0 adds `Bizlq\Core\Migrator` (5 checks in core's database gate); the IMS `migrate.php` is now a thin wrapper with its own baseline and `--confirm-backup`. The Customers app moves to it when it adopts the kernel.
+- **Architecture rules on the whole codebase.** The banned calls (exits, `$_SESSION`, `Tenant::id`, clock reads and the old helpers) are now counted in `src`, `frontend` and `public`. `src/Modules` must stay at zero; every other file is held to `architecture_baseline.json` (71 files today, mostly the old Models' 209 `Tenant::id` calls), and a count may only go down. Formatting a given timestamp with `date()` is allowed; only clock reads count.
+- **Deployment.** `database/tools/build_release.sh` builds the ims and core zips; `database/secure_install.php` locks the seeded logins on a new server; `database/mail_test.php` checks SMTP. `ims/.htaccess` and `core/.htaccess` deny every request, and only `public/` is served, for hosts where everything sits inside `public_html`.

@@ -29,16 +29,37 @@ check('the old IMS Database class is gone; Database is the core class', (new Ref
 check('models load on demand (no glob of every model)', !str_contains((string)file_get_contents(__DIR__ . '/../../src/load.php'), "glob("));
 check('bootstrap sends nothing before load.php finishes', str_contains((string)file_get_contents(__DIR__ . '/../../src/bootstrap.php'), "require_once __DIR__ . '/load.php'"));
 
-// New code returns Responses; the old exit-based helpers are banned there.
-$banned = [];
-foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../../src/Modules', FilesystemIterator::SKIP_DOTS)) as $f) {
-    if ($f->getExtension() !== 'php') continue;
-    $code = (string)file_get_contents($f->getPathname());
-    foreach (['/(?<![\w>:])redirect\(/', '/jsonResponse\(/', '/CSRF::require\(/', '/Permission::require\(/', '/\bexit\b/', '/\bdie\(/', '/\$_SESSION/', '/Tenant::id\(/', '/(?<![\w>:])date\(/', '/\btime\(\)/'] as $re) {
-        if (preg_match($re, $code)) $banned[] = basename($f->getPathname()) . ' ' . trim($re, '/');
+// Old exit-based helpers, session globals and PHP clock reads, counted per file.
+$rules = ['redirect' => '/(?<![\w>:])redirect\(/', 'jsonResponse' => '/jsonResponse\(/', 'CSRF::require' => '/CSRF::require\(/',
+          'Permission::require' => '/Permission::require\(/', 'exit' => '/\bexit\b/', 'die' => '/\bdie\(/', '$_SESSION' => '/\$_SESSION/',
+          'Tenant::id' => '/Tenant::id\(/', 'clock date()' => '/(?<![\w>:])date\(\s*([\'"])[^\'"]*\1\s*\)/', 'clock time()' => '/\btime\(\)/'];
+$app = realpath(__DIR__ . '/../..');
+$found = [];
+foreach (['src', 'frontend', 'public'] as $dir) {
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("{$app}/{$dir}", FilesystemIterator::SKIP_DOTS)) as $f) {
+        if ($f->getExtension() !== 'php') continue;
+        $rel = str_replace('\\', '/', substr($f->getPathname(), strlen($app) + 1));
+        $code = (string)file_get_contents($f->getPathname());
+        foreach ($rules as $k => $re) if ($n = preg_match_all($re, $code)) $found[$rel][$k] = $n;
     }
 }
-check('new modules use no exits, session globals, Tenant::id or PHP clocks', !$banned, implode('; ', $banned));
+ksort($found);
+$baseFile = __DIR__ . '/architecture_baseline.json';
+if (in_array('--write-baseline', $argv, true)) {
+    $keep = array_filter($found, fn($r) => !str_starts_with($r, 'src/Modules/'), ARRAY_FILTER_USE_KEY);
+    file_put_contents($baseFile, json_encode($keep, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+    exit("Baseline written: " . count($keep) . " files.\n");
+}
+$base = json_decode((string)@file_get_contents($baseFile), true) ?: [];
+$worse = $better = [];
+foreach ($found as $rel => $counts) foreach ($counts as $k => $n) {
+    $allowed = str_starts_with($rel, 'src/Modules/') ? 0 : (int)($base[$rel][$k] ?? 0);
+    if ($n > $allowed) $worse[] = "{$rel} {$k} {$n}>{$allowed}";
+}
+foreach ($base as $rel => $counts) foreach ($counts as $k => $n) if (($found[$rel][$k] ?? 0) < $n) $better[] = "{$rel} {$k}";
+check('modules use no exits, session globals, Tenant::id or PHP clock reads', !array_filter($worse, fn($w) => str_starts_with($w, 'src/Modules/')), implode('; ', $worse));
+check('the rest of the code gains no new ones (baseline only shrinks)', !$worse, implode('; ', $worse));
+if ($better) echo "  note: fewer than the baseline in " . count($better) . " place(s); run with --write-baseline to lock it in\n";
 $writers = [];
 foreach ([__DIR__ . '/../../src', __DIR__ . '/../../public'] as $root) {
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)) as $f) {
