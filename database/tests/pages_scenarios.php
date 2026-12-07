@@ -276,6 +276,25 @@ Database::query("INSERT INTO payments (tenant_id, reference, amount, plan, statu
 check('a paid reference goes to the dashboard', str_contains(http($port, 'GET', '/payments/callback.php?reference=' . $ref, $jo)['location'], 'index.php'));
 Database::query("UPDATE tenants SET plan = 'enterprise' WHERE id = ?", [$T]);
 check('another business reference is not confirmed', (json_decode(http($port, 'GET', '/payments/callback.php?ajax=1&reference=ims_1_x', $jo)['body'], true)['state'] ?? '') === 'error');
+echo "\n=== N: the Paystack webhook ===\n";
+$hook = function (string $body, string $sig) use ($port): array {
+    $c = curl_init("http://127.0.0.1:{$port}/webhooks/paystack.php");
+    curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Paystack-Signature: ' . $sig]]);
+    $out = (string)curl_exec($c); $code = (int)curl_getinfo($c, CURLINFO_HTTP_CODE); curl_close($c);
+    return [$code, $out];
+};
+$wref = 'ims_' . $T . '_hook_' . substr(uniqid(), -6);
+Database::query("INSERT INTO payments (tenant_id, reference, amount, plan, status) VALUES (?, ?, 550000, 'pro', 'pending')", [$T, $wref]);
+$body = json_encode(['event' => 'charge.success', 'data' => ['reference' => $wref, 'amount' => 550000, 'currency' => 'NGN', 'status' => 'success']]);
+$wst = fn() => (string)Database::fetchValue('SELECT status FROM payments WHERE reference = ?', [$wref]);
+[$code] = $hook($body, 'bad-signature');
+check('a webhook with a bad signature is refused and changes nothing', $code === 400 && $wst() === 'pending', "status {$code}");
+[$code, $out] = $hook($body, hash_hmac('sha512', $body, PAYSTACK_SECRET_KEY));
+check('a signed charge.success marks the payment paid', $code === 200 && $out === 'OK' && $wst() === 'success', "status {$code}");
+[$code] = $hook($body, hash_hmac('sha512', $body, PAYSTACK_SECRET_KEY));
+check('...and a repeat delivery is harmless', $code === 200 && $wst() === 'success');
+check('a GET to the webhook is not allowed', http($port, 'GET', '/webhooks/paystack.php', tempnam(sys_get_temp_dir(), 'jar'))['status'] === 405);
+Database::query("UPDATE tenants SET plan = 'enterprise', plan_expires_at = NULL WHERE id = ?", [$T]);
 echo "\n=== L: signing in, up and out ===\n";
 $fresh = fn() => tempnam(sys_get_temp_dir(), 'jar');
 $jg = $fresh();

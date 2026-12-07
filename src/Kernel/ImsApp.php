@@ -96,6 +96,7 @@ final class ImsApp extends App
         $r->get('/payments/initiate.php', fn() => Response::redirect(Urls::to('upgrade.php')), 'user')->flag('skipPaywall');
         $r->post('/payments/initiate.php', [$pay, 'initiate'])->ability('billing.manage')->flag('skipPaywall');
         $r->get('/payments/callback.php', [$pay, 'callback'])->ability('billing.manage')->flag('skipPaywall');
+        $r->post('/webhooks/paystack.php', [$pay, 'webhook'], 'signed')->flag('paystack');
 
         $cus = \Ims\Modules\Customers\Http\CustomerPages::class;
         $r->get('/customers.php', [$cus, 'customers'])->ability('customers.view');
@@ -187,6 +188,16 @@ final class ImsApp extends App
         $ctx = new Context($tid, (int)$user['id'], $abilities, Settings::empty(), $clock, $access, $business, $user, $features, $requestId, $nonce);
         \CurrentContext::set($ctx);
         return $ctx;
+    }
+
+    // Server-to-server calls prove themselves before any write.
+    public function signed(Request $req, Route $route): ?Response
+    {
+        if (!$route->has('paystack')) return parent::signed($req, $route);
+        if (!\RateLimiter::check('webhook:' . \RateLimiter::clientIp(), 120, 60)) return Response::status(429);
+        if (\Paystack::verifySignature($req->rawBody, $req->header('x-paystack-signature'))) return null;
+        \Logger::error('Paystack webhook: invalid signature');
+        return Response::status(400);
     }
 
     public function gate(Request $req, Context $ctx, Route $route): ?Response

@@ -54,6 +54,22 @@ final class PaymentPages
         return $this->page('admin/payment_confirm', compact('state', 'reference'), 'Confirming payment');
     }
 
+    // Paystack's server calls this; ImsApp checked the signature.
+    public function webhook(Request $req, Context $ctx): Response
+    {
+        $event = json_decode($req->rawBody, true);
+        $type = is_array($event) ? (string)($event['event'] ?? '') : '';
+        $reference = is_array($event) ? (string)($event['data']['reference'] ?? '') : '';
+        try {
+            if ($type === 'charge.success') \PaymentModel::markPaid($reference, $req->rawBody);
+            elseif ($type === 'charge.failed') \PaymentModel::markFailed($reference, $req->rawBody);
+        } catch (\Throwable $e) {
+            \Logger::error('Webhook processing failed: ' . $e->getMessage());
+            return Response::status(500);
+        }
+        return Response::text('OK');
+    }
+
     // Verify with Paystack; success, pending, failed or error.
     private function confirm(int $tid, string $reference): string
     {
