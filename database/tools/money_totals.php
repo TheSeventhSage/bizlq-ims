@@ -37,7 +37,6 @@ const MONEY_COLUMNS = [
     'sale_items' => ['unit_price', 'discount_amount', 'tax_amount', 'unit_cost', 'line_revenue', 'line_cogs', 'line_gross_profit'],
     'sales' => ['revenue', 'discount_total', 'tax_total', 'gross_total', 'cogs', 'gross_profit'],
 ];
-const TENANT_MONEY = ['tenants' => ['cash_variance_threshold']];
 
 function colIsKobo(string $table, string $col): bool
 {
@@ -89,8 +88,7 @@ foreach ($tenants as $tid) {
             $f["{$table}.{$col}.sum"] = (string)Database::fetchValue("SELECT COALESCE(SUM({$e}),0) FROM `{$table}` WHERE tenant_id = ?", [$tid]);
         }
     }
-    $e = koboExpr('tenants', 'cash_variance_threshold');
-    $f['tenants.cash_variance_threshold'] = (string)Database::fetchValue("SELECT {$e} FROM tenants WHERE id = ?", [$tid]);
+    $f['setting.cash.variance_threshold'] = (string)\Ims\Modules\Settings\SettingsService::valueOf($tid, 'cash.variance_threshold');
 
     // Reconciliations recomputed from the lines (the "recompute every stored total" check).
     $rev = koboExpr('sale_items', 'line_revenue', 'si');

@@ -77,7 +77,8 @@ if ($mode === 'create') {
     $enterprise = ($argv[2] ?? '') === 'enterprise';
     if ($enterprise) {
         // Enterprise surfaces for csp_check.js: tier, roles, Main location.
-        Database::query("UPDATE tenants SET tier = 'enterprise', tier_activated_at = NOW(), operating_mode = 'daily' WHERE id = ?", [$tid]);
+        Database::query("UPDATE tenants SET tier = 'enterprise', tier_activated_at = NOW() WHERE id = ?", [$tid]);
+        setting($tid, 'day.mode', 'daily');
         $roles = RoleModel::ensureSystemRoles($tid);
         Database::query('UPDATE users SET role_id = ? WHERE id = ?', [$roles['Owner'], $uid]);
         if (method_exists('LocationModel', 'ensureMain')) LocationModel::ensureMain($tid);

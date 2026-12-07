@@ -73,10 +73,9 @@ check('a post without the form token is refused', $r['status'] === 403 && (int)D
 $r = http($port, 'POST', '/settings', $jo, ['csrf_token' => token($page['body']), 'security__require_2fa' => '0', 'cash__variance_threshold' => 'abc']);
 check('an invalid amount saves nothing and says why', $r['status'] === 422 && str_contains($r['body'], 'not a valid amount') && (int)Database::fetchValue('SELECT COUNT(*) FROM tenant_settings WHERE tenant_id = ?', [$T]) === 0);
 $r = http($port, 'POST', '/settings', $jo, ['csrf_token' => token($page['body']), 'security__require_2fa' => '0', 'cash__variance_threshold' => '1,500.50']);
-$t = Database::fetchOne('SELECT require_2fa, cash_variance_threshold FROM tenants WHERE id = ?', [$T]);
 $stored = array_column(Database::fetchAll('SELECT `key`, `value` FROM tenant_settings WHERE tenant_id = ?', [$T]), 'value', 'key');
 check('a changed value is saved (N1,500.50 is 150050 kobo); an unchanged one is not stored', $r['status'] === 303 && $stored === ['cash.variance_threshold' => '150050'], json_encode($stored));
-check('old pages see the same value (old column written too)', (int)$t['cash_variance_threshold'] === 150050 && (int)$t['require_2fa'] === 0, json_encode($t));
+check('other pages read the same value', \CashUpModel::threshold($T) === 150050 && \Ims\Modules\Settings\SettingsService::valueOf($T, 'security.require_2fa') === false);
 $audits = Database::fetchAll("SELECT before_json, after_json, actor_name FROM tenant_audit_log WHERE tenant_id = ? AND action = 'setting.change' ORDER BY id", [$T]);
 check('the change is audited with before, after and who', count($audits) === 1 && $audits[0]['actor_name'] === $owner && str_contains($audits[0]['after_json'], '150050') && str_contains($audits[0]['before_json'], '"value":0'), count($audits) . ' row(s)');
 $r2 = http($port, 'GET', '/settings', $jo);
@@ -86,16 +85,17 @@ $page = http($port, 'GET', '/settings', $jo);
 http($port, 'POST', '/settings', $jo, ['csrf_token' => token($page['body']), 'security__require_2fa' => '0', 'cash__variance_threshold' => '1500.50']);
 check('saving unchanged values writes no audit row', (int)Database::fetchValue("SELECT COUNT(*) FROM tenant_audit_log WHERE tenant_id = ? AND action = 'setting.change'", [$T]) === 1);
 
-echo "\n=== S3: bridge truth and the 2FA gate ===\n";
-Database::query('UPDATE tenants SET cash_variance_threshold = 99900 WHERE id = ?', [$T]);
+echo "\n=== S3: one source of truth and the 2FA gate ===\n";
+setting($T, 'cash.variance_threshold', 99900);
 $r = http($port, 'GET', '/settings', $jo);
 preg_match('/<input[^>]*cash__variance_threshold[^>]*>/', $r['body'], $im);
-check('a value changed by an old page shows on the Settings page', str_contains($im[0] ?? '', 'value="999.00"'), $im[0] ?? 'input not found');
+check('a value changed elsewhere shows on the Settings page', str_contains($im[0] ?? '', 'value="999.00"'), $im[0] ?? 'input not found');
+check('the old tenant columns are gone', !Database::fetchValue("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'tenants' AND column_name IN ('require_2fa','cash_variance_threshold','operating_mode','vat_inclusive')"));
 $page = http($port, 'GET', '/settings', $jo);
 http($port, 'POST', '/settings', $jo, ['csrf_token' => token($page['body']), 'security__require_2fa' => '1', 'cash__variance_threshold' => '999.00']);
 $r = http($port, 'GET', '/settings', $jo);
-check('turning on required 2FA sends a user without it to set it up, on routed pages too', $r['status'] === 302 && str_contains($r['head'], 'security.php') && (int)Database::fetchValue('SELECT require_2fa FROM tenants WHERE id = ?', [$T]) === 1);
-Database::query('UPDATE tenants SET require_2fa = 0 WHERE id = ?', [$T]);
+check('turning on required 2FA sends a user without it to set it up, on routed pages too', $r['status'] === 302 && str_contains($r['head'], 'security.php') && \Ims\Modules\Settings\SettingsService::valueOf($T, 'security.require_2fa') === true);
+setting($T, 'security.require_2fa', false);
 
 echo "\n=== S4: signed-in rules (same as Auth::require) ===\n";
 $jx = login($port, $cashier);

@@ -36,11 +36,11 @@ echo "\n=== S1: VAT added or included (RV-07) ===\n";
 $a = $sale([['product_id' => $p, 'quantity' => 1, 'unit_price' => 10000]]);
 $ra = Database::fetchOne('SELECT revenue, tax_total, gross_total FROM sales WHERE id = ?', [$a['sale_id']]);
 check('the default class adds 7.5% on top of N100', $ra === ['revenue' => 10000, 'tax_total' => 750, 'gross_total' => 10750], json_encode($ra));
-Database::query('UPDATE tenants SET vat_inclusive = 1 WHERE id = ?', [$T]);
+setting($T, 'tax.vat_inclusive', true);
 $b = $sale([['product_id' => $p, 'quantity' => 1, 'unit_price' => 10750]]);
 $rb = Database::fetchOne('SELECT revenue, tax_total, gross_total FROM sales WHERE id = ?', [$b['sale_id']]);
 check('with prices including VAT the customer pays the shelf price exactly', $rb === ['revenue' => 10000, 'tax_total' => 750, 'gross_total' => 10750], json_encode($rb));
-Database::query('UPDATE tenants SET vat_inclusive = 0 WHERE id = ?', [$T]);
+setting($T, 'tax.vat_inclusive', false);
 
 echo "\n=== S2: tenders and idempotent submit (RV-04) ===\n";
 $c = $sale([['product_id' => $p, 'quantity' => 2, 'unit_price' => 10000]], ['payments' => [['method' => 'cash', 'amount' => 10000], ['method' => 'pos', 'amount' => 11500]]]);
@@ -137,14 +137,14 @@ $r = $sale([['product_id' => $p, 'quantity' => 1, 'unit_price' => 10000]], ['cus
 check('a role without credit.sell cannot sell on credit', !$r['success'] && str_contains($r['error'], 'credit'), (string)($r['error'] ?? ''));
 
 $as('Owner');
-Database::query('UPDATE tenants SET vat_inclusive = 1 WHERE id = ?', [$T]);
+setting($T, 'tax.vat_inclusive', true);
 $ib = $sale([['product_id' => $p, 'quantity' => 3, 'unit_price' => 334]]);
 $ii = Database::fetchOne('SELECT id, line_revenue, tax_amount FROM sale_items WHERE sale_id = ?', [$ib['sale_id']]);
 $gross = (int)$ii['line_revenue'] + (int)$ii['tax_amount'];
 $refunds = [];
 for ($k = 0; $k < 3; $k++) { $rr = ReturnModel::create((int)$ib['sale_id'], [['sale_item_id' => $ii['id'], 'quantity' => 1]], 'cash', 'third', $T); $refunds[] = (int)Database::fetchValue('SELECT refund_gross FROM `returns` WHERE id = ?', [$rr['return_id']]); }
 check('inclusive-mode thirds refund the gross exactly, each within a kobo of a third', array_sum($refunds) === $gross && max($refunds) - min($refunds) <= 1, json_encode([$refunds, $gross]));
-Database::query('UPDATE tenants SET vat_inclusive = 0 WHERE id = ?', [$T]);
+setting($T, 'tax.vat_inclusive', false);
 
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);
 printf("\n%s  %d/%d checks passed.\n", $passed === $total ? 'ALL GREEN' : 'FAILURES', $passed, $total);

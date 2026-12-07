@@ -142,7 +142,7 @@ final class SalePages
         $locChoice = count($saleLocs) > 1 || (\Permission::allowedLocationIds() !== null && count($saleLocs) >= 1);
         $mainLocId = (int)(\LocationModel::mainId() ?? 0);
         if ($saleLocs && !in_array($mainLocId, array_map(fn($l) => (int)$l['id'], $saleLocs), true)) $mainLocId = (int)$saleLocs[0]['id'];
-        $vatInclusive = (bool)Database::fetchValue('SELECT vat_inclusive FROM tenants WHERE id = ?', [$tid]);
+        $vatInclusive = (bool)\Ims\Modules\Settings\SettingsService::valueOf($tid, 'tax.vat_inclusive');
         $me = \UserModel::find((int)$ctx->userId);
         $skipPreview = !empty($me['hide_sale_summary_modal']);
         $cats = Database::fetchAll('SELECT c.id, c.name FROM categories c WHERE c.tenant_id = ? AND EXISTS (SELECT 1 FROM products p WHERE p.category_id = c.id AND p.tenant_id = c.tenant_id AND p.is_deleted = 0) ORDER BY c.name', [$tid]);

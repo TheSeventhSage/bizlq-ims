@@ -281,7 +281,7 @@ class SaleModel
             unset($item);
 
             // Discounts, VAT and rounding come from one calculator (F-049).
-            $inclusive = (bool)Database::fetchValue('SELECT vat_inclusive FROM tenants WHERE id = ?', [$tenantId]);
+            $inclusive = (bool)\Ims\Modules\Settings\SettingsService::valueOf($tenantId, 'tax.vat_inclusive');
             $taxOn = class_exists('Tier') && Tier::feature('tax');
             $pricing = [];
             foreach ($items as $it) {

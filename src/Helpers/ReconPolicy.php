@@ -3,7 +3,7 @@
  * ReconPolicy - the single source of truth for a tenant's reconciliation operating model
  * (FR-RECON-10/11). See docs/BUSINESS-DAY-MODEL.md.
  *
- * Two modes, chosen per tenant (`tenants.operating_mode`):
+ * Two modes, chosen per tenant (the day.mode setting):
  *
  *   'daily'      - the SMB default. The existing open→trade→count→close lifecycle: sales require an
  *                  open business day, and a sale can't be voided once *today's* day is closed. This
@@ -21,10 +21,8 @@ class ReconPolicy
     private static function row(?int $tenantId): array
     {
         $tenantId ??= Tenant::id();
-        return Database::fetchOne(
-            'SELECT operating_mode, period_lock_date FROM tenants WHERE id = ?',
-            [$tenantId]
-        ) ?? ['operating_mode' => 'daily', 'period_lock_date' => null];
+        $row = Database::fetchOne('SELECT period_lock_date FROM tenants WHERE id = ?', [$tenantId]) ?? ['period_lock_date' => null];
+        return $row + ['operating_mode' => \Ims\Modules\Settings\SettingsService::valueOf($tenantId, 'day.mode')];
     }
 
     /** The tenant's operating mode. 'continuous' only ever applies to an Enterprise tenant. */

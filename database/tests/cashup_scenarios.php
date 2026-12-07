@@ -23,9 +23,9 @@ function check(string $name, bool $ok, string $detail = ''): void {
 $made = [];
 function makeTenant(string $suffix, string $tier, string $mode = 'daily'): int {
     global $made;
-    Database::query("INSERT INTO tenants (business_name, email, plan, plan_source, tier, operating_mode) VALUES (?,?,'pro','override',?,?)",
-        ["__CASH_TEST__ {$suffix}", "cash{$suffix}@bizlq.local", $tier, $mode]);
-    $id = (int)Database::lastInsertId(); $made[] = $id; return $id;
+    Database::query("INSERT INTO tenants (business_name, email, plan, plan_source, tier) VALUES (?,?,'pro','override',?)",
+        ["__CASH_TEST__ {$suffix}", "cash{$suffix}@bizlq.local", $tier]);
+    $id = (int)Database::lastInsertId(); $made[] = $id; setting($id, 'day.mode', $mode); return $id;
 }
 function makeProduct(int $t, string $name, float $qty, float $price = 100, float $cost = 50): int {
     Database::query("INSERT INTO categories (tenant_id, name) VALUES (?, ?)", [$t, "CashCat " . uniqid()]);
@@ -106,7 +106,7 @@ check('cash refunds = 100', abs($exp['refunds'] - 100) < 0.01, 'refunds=' . $exp
 check('expected = 500 + 150 − 100 = 550', abs($exp['expected'] - 550) < 0.01, 'expected=' . $exp['expected']);
 
 echo "\n=== E: variance within threshold self-finalizes ===\n";
-Database::query("UPDATE tenants SET cash_variance_threshold=50 WHERE id=?", [$E]);
+setting($E, 'cash.variance_threshold', 50);
 [$ook, $cu] = CashUpModel::open(date('Y-m-d'));
 check('cash-up opened with expected 550', abs((float)$cu['expected_cash'] - 550) < 0.01, 'exp=' . $cu['expected_cash']);
 CashUpModel::recordCount((int)$cu['id'], 540); // variance −10, within ±50

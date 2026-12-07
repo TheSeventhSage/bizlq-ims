@@ -108,7 +108,7 @@ check('the commit succeeds', $c['success'] === true, (string)($c['error'] ?? '')
 check('the chosen tax class is on the product', (int)Database::fetchValue('SELECT tax_class_id FROM products WHERE id = ?', [$wp]) === $vat);
 check('batch tracking is switched on', (int)Database::fetchValue('SELECT is_batch_tracked FROM products WHERE id = ?', [$wp]) === 1);
 check('the default supplier exists', (bool)Database::fetchValue("SELECT 1 FROM suppliers WHERE tenant_id = ? AND name = 'Acme Ltd'", [$E]));
-check('the day mode chosen at upgrade is kept', Database::fetchValue('SELECT operating_mode FROM tenants WHERE id = ?', [$E]) === 'daily');
+check('the day mode chosen at upgrade is kept', \Ims\Modules\Settings\SettingsService::valueOf($E, 'day.mode') === 'daily');
 register_shutdown_function(function () use ($E) { foreach (['suppliers', 'upgrade_sessions', 'tier_snapshots'] as $t) { try { Database::query("DELETE FROM `{$t}` WHERE tenant_id = ?", [$E]); } catch (Throwable) {} } });
 
 echo "

@@ -8,14 +8,6 @@ use Bizlq\Core\Kernel\SettingsSchema;
 // Every live setting, declared by the module that reads it.
 final class SettingsRegistry
 {
-    // Old tenant columns old pages read, kept until Phase 5.
-    public const LEGACY_COLUMNS = [
-        'security.require_2fa'        => 'require_2fa',
-        'cash.variance_threshold'     => 'cash_variance_threshold',
-        'day.mode'                    => 'operating_mode',
-        'tax.vat_inclusive'      => 'vat_inclusive',
-    ];
-
     private static ?SettingsSchema $schema = null;
 
     public static function schema(): SettingsSchema
@@ -43,19 +35,5 @@ final class SettingsRegistry
                 'settings.manage', null, 'Staff count the drawer without seeing the expected amount.')
             ->define('stock.costing', 'enum', 'simple', 'Stock', 'Costing method',
                 'settings.manage', ['simple', 'fifo', 'average'], 'Change it only when no day is open.');
-    }
-
-    /** @return array<string,mixed> current value of each legacy column */
-    public static function legacyValues(int $businessId): array
-    {
-        $cols = implode(', ', array_map(fn($c) => "`{$c}`", self::LEGACY_COLUMNS));
-        $row = \Bizlq\Core\Database::fetchOne("SELECT {$cols} FROM tenants WHERE id = ?", [$businessId]) ?? [];
-        $out = [];
-        foreach (self::LEGACY_COLUMNS as $key => $col) {
-            if (!array_key_exists($col, $row) || $row[$col] === null) continue;
-            $type = self::schema()->def($key)['type'];
-            $out[$key] = match ($type) { 'bool' => (bool)(int)$row[$col], 'int', 'money' => (int)$row[$col], default => (string)$row[$col] };
-        }
-        return $out;
     }
 }

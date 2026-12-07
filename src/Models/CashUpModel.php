@@ -4,7 +4,7 @@
  *
  * Expected drawer cash for a date = cash sales + cash AR receipts − cash refunds. The operator
  * enters the counted amount; variance = counted − expected. A variance beyond the tenant's
- * `cash_variance_threshold` requires a `cash.approve` holder to approve/reject before it can be
+ * `cash.variance_threshold` setting requires a `cash.approve` holder to approve/reject before it can be
  * finalized (FR-CASH-03); within threshold the operator self-finalizes. Every decision is recorded
  * in `cash_up_approvals` with actor, timestamp and reason (FR-CASH-04).
  *
@@ -59,7 +59,7 @@ class CashUpModel
     public static function threshold(?int $tenantId = null): int
     {
         $tenantId ??= Tenant::id();
-        return (int)Database::fetchValue('SELECT cash_variance_threshold FROM tenants WHERE id = ?', [$tenantId]);
+        return (int)\Ims\Modules\Settings\SettingsService::valueOf($tenantId, 'cash.variance_threshold');
     }
 
     /** Does this cash-up's variance require manager approval (over threshold)? */

@@ -27,9 +27,10 @@ function token(string $html): string { return preg_match('/name="csrf_token" val
 // A business with one user per system role; removed at shutdown.
 function roleBusiness(string $tier = 'enterprise'): array
 {
-    Database::query("INSERT INTO tenants (business_name, email, plan, plan_source, tier, enterprise_eligible, tier_activated_at, operating_mode) VALUES (?, ?, 'enterprise', 'override', ?, 1, NOW(), 'daily')",
+    Database::query("INSERT INTO tenants (business_name, email, plan, plan_source, tier, enterprise_eligible, tier_activated_at) VALUES (?, ?, 'enterprise', 'override', ?, 1, NOW())",
         ['__ROLES__ ' . uniqid(), 'roles' . uniqid() . '@bizlq.local', $tier]);
     $t = (int)Database::lastInsertId();
+    setting($t, 'day.mode', 'daily');
     $_SESSION['tenant_id'] = $t;
     \Ims\Modules\Locations\LocationService::ensureMain($t);
     $roles = RoleModel::ensureSystemRoles($t);

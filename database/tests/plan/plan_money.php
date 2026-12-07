@@ -5,7 +5,7 @@ require __DIR__ . '/_plan.php';
 $T = planTenant('money', 'enterprise');
 $u = planUser($T, 'pm_owner');
 asTenant($T, $u);
-Database::query("UPDATE tenants SET operating_mode = 'daily' WHERE id = ?", [$T]);
+setting($T, 'day.mode', 'daily');
 BusinessDayModel::openDay();
 $today = date('Y-m-d');
 $sale = fn(array $items, array $opts = []) => SaleModel::create($today, $items, '', $opts);
@@ -44,7 +44,7 @@ tcase('SAL-08', 'two lines of one product that exceed stock together are refused
 
 echo "\n=== CSH: cash-up expected cash ===\n";
 $T2 = planTenant('cashup', 'enterprise'); $u2 = planUser($T2, 'pm_cash'); asTenant($T2, $u2);
-Database::query("UPDATE tenants SET operating_mode = 'daily' WHERE id = ?", [$T2]); BusinessDayModel::openDay();
+setting($T2, 'day.mode', 'daily'); BusinessDayModel::openDay();
 Database::query("INSERT INTO tenant_settings (tenant_id, `key`, `value`, updated_at) VALUES (?, 'cash.opening_float', '1000000', NOW())", [$T2]);
 $g = planProduct($T2, 'Goods', 1000000, 500000, 100);
 $cashSale = SaleModel::create($today, [['product_id' => $g, 'quantity' => 5, 'unit_price' => 1000000]]);      // N50,000 paid in cash

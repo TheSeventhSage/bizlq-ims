@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ims\Modules\Day;
 
 use Bizlq\Core\Database;
+use Ims\Modules\Settings\SettingsService;
 use Ims\Modules\Stock\{Qty, Stock};
 use RuntimeException;
 
@@ -14,13 +15,21 @@ final class Day
 
     public static function continuous(int $tid): bool
     {
-        $row = Database::fetchOne('SELECT operating_mode, tier FROM tenants WHERE id = ?', [$tid]);
-        return ($row['operating_mode'] ?? 'daily') === 'continuous' && ($row['tier'] ?? '') === 'enterprise';
+        return SettingsService::valueOf($tid, 'day.mode') === 'continuous'
+            && Database::fetchValue('SELECT tier FROM tenants WHERE id = ?', [$tid]) === 'enterprise';
     }
 
     public static function automatic(int $tid): bool
     {
-        return Database::fetchValue('SELECT operating_mode FROM tenants WHERE id = ?', [$tid]) === 'auto';
+        return SettingsService::valueOf($tid, 'day.mode') === 'auto';
+    }
+
+    /** @return list<array{id:int|string}> businesses whose days run themselves */
+    public static function automaticBusinesses(): array
+    {
+        $default = json_encode(\Ims\Modules\Settings\SettingsRegistry::schema()->def('day.mode')['default']);
+        return Database::fetchAll("SELECT t.id FROM tenants t LEFT JOIN tenant_settings s ON s.tenant_id = t.id AND s.`key` = 'day.mode'
+                                   WHERE COALESCE(s.`value`, ?) = '\"auto\"'", [$default]);
     }
 
     // Automatic mode: close earlier open days, open today.

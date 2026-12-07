@@ -20,10 +20,11 @@ final class CashUpPages
         if ($r = $this->gate($ctx)) return $r;
         $tid = $ctx->requireBusiness();
         $date = $this->day($req, $ctx);
-        $tenant = Database::fetchOne('SELECT operating_mode, period_lock_date, cash_variance_threshold FROM tenants WHERE id = ?', [$tid]) ?? [];
-        $opMode = (string)($tenant['operating_mode'] ?? 'auto');
+        $tenant = Database::fetchOne('SELECT period_lock_date FROM tenants WHERE id = ?', [$tid]) ?? [];
+        $settings = (new SettingsService())->forBusiness($tid);
+        $opMode = (string)$settings->get('day.mode');
         $continuous = $opMode === 'continuous';
-        $threshold = (int)($tenant['cash_variance_threshold'] ?? 0);
+        $threshold = (int)$settings->get('cash.variance_threshold');
         $cashLocs = $ctx->feature('locations') ? \Permission::filterLocations(\LocationModel::all(null, true)) : [];
         $cashRestricted = \Permission::allowedLocationIds() !== null;
         $locNames = array_column($cashLocs, 'name', 'id');

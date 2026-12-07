@@ -69,8 +69,8 @@ class Auth
     public static function mustEnrollTwoFactor(): bool
     {
         if (!self::check() || empty($_SESSION['tenant_id'])) return false;
-        $r = Database::fetchOne('SELECT u.totp_enabled, t.require_2fa FROM users u JOIN tenants t ON t.id = u.tenant_id WHERE u.id = ?', [$_SESSION['user_id']]);
-        return $r && (int)$r['require_2fa'] === 1 && (int)$r['totp_enabled'] !== 1;
+        $r = Database::fetchOne('SELECT totp_enabled, tenant_id FROM users WHERE id = ?', [$_SESSION['user_id']]);
+        return $r && (int)$r['totp_enabled'] !== 1 && \Ims\Modules\Settings\SettingsService::valueOf((int)$r['tenant_id'], 'security.require_2fa') === true;
     }
 
     public static function attempt(string $username, string $password): bool|string

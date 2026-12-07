@@ -12,10 +12,24 @@ final class SettingsService
 {
     public function __construct(private DbSettingsStore $store = new DbSettingsStore('tenant_settings')) {}
 
-    // During the bridge, old columns win where old pages write.
     public function forBusiness(int $businessId): Settings
     {
-        return new Settings(SettingsRegistry::schema(), SettingsRegistry::legacyValues($businessId) + $this->store->load($businessId));
+        return new Settings(SettingsRegistry::schema(), $this->store->load($businessId));
+    }
+
+    // One setting, for code that has no request context.
+    public static function valueOf(int $businessId, string $key): mixed
+    {
+        $raw = Database::fetchValue('SELECT `value` FROM tenant_settings WHERE tenant_id = ? AND `key` = ?', [$businessId, $key]);
+        return (new Settings(SettingsRegistry::schema(), $raw === null || $raw === false ? [] : [$key => json_decode((string)$raw, true)]))->get($key);
+    }
+
+    // A system write with no user, such as the upgrade wizard.
+    public static function put(int $businessId, string $key, mixed $value): void
+    {
+        [$ok, $clean] = SettingsRegistry::schema()->validate($key, $value);
+        if (!$ok) throw new \InvalidArgumentException("{$key}: {$clean}");
+        (new DbSettingsStore('tenant_settings'))->save($businessId, $key, $clean, null);
     }
 
     /** @return array{0:bool,1:array<string,string>} saved, or errors per key */
@@ -44,10 +58,6 @@ final class SettingsService
             foreach ($clean as $key => $v) {
                 if ($v === $current->get($key)) continue;
                 $this->store->save($ctx->requireBusiness(), $key, $v, $ctx->userId);
-                if (isset(SettingsRegistry::LEGACY_COLUMNS[$key])) {
-                    $col = SettingsRegistry::LEGACY_COLUMNS[$key];
-                    Database::query("UPDATE tenants SET `{$col}` = ? WHERE id = ?", [is_bool($v) ? (int)$v : $v, $ctx->requireBusiness()]);
-                }
                 Audit::record($ctx, 'setting.change', 'setting', null, ['key' => $key, 'value' => $current->get($key)], ['key' => $key, 'value' => $v], $ip);
                 if ($key === 'stock.costing') {
                     $moved = \Ims\Modules\Stock\Costing::switchTo($ctx->requireBusiness(), (string)$current->get($key), (string)$v);

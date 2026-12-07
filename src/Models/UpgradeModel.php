@@ -215,9 +215,10 @@ class UpgradeModel
 
             // 5) The only place tier becomes enterprise (FR-TIER-04).
             Database::query(
-                "UPDATE tenants SET tier = 'enterprise', tier_activated_at = NOW(), operating_mode = ? WHERE id = ?",
-                [$mode, $tenantId]
+                "UPDATE tenants SET tier = 'enterprise', tier_activated_at = NOW() WHERE id = ?",
+                [$tenantId]
             );
+            \Ims\Modules\Settings\SettingsService::put($tenantId, 'day.mode', $mode);
 
             // 6) Close the wizard session.
             Database::query(

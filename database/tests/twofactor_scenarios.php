@@ -89,7 +89,7 @@ echo "\n=== E: the Owner can require it for everyone ===\n";
 $plainId = (int)Database::fetchValue("SELECT id FROM users WHERE username='plain_user'");
 $_SESSION = ['user_id' => $plainId, 'tenant_id' => $T];
 check('not required by default', Auth::mustEnrollTwoFactor() === false);
-Database::query('UPDATE tenants SET require_2fa = 1 WHERE id = ?', [$T]);
+setting($T, 'security.require_2fa', true);
 check('once required, a user without it must enrol', Auth::mustEnrollTwoFactor() === true);
 $_SESSION = ['user_id' => $uid, 'tenant_id' => $T];
 check('a user who has it set up is not blocked', Auth::mustEnrollTwoFactor() === false);

@@ -15,8 +15,9 @@ $update = in_array('--update', $argv, true);
 $today = date('Y-m-d');
 
 // Scenario steps. Each wave re-points these calls at the new services; the figures must not move.
-Database::query("INSERT INTO tenants (business_name, email, plan, plan_source, tier, enterprise_eligible, tier_activated_at, operating_mode) VALUES ('__GOLDEN__', ?, 'enterprise', 'override', 'enterprise', 1, NOW(), 'daily')", ['golden' . uniqid() . '@bizlq.local']);
+Database::query("INSERT INTO tenants (business_name, email, plan, plan_source, tier, enterprise_eligible, tier_activated_at) VALUES ('__GOLDEN__', ?, 'enterprise', 'override', 'enterprise', 1, NOW())", ['golden' . uniqid() . '@bizlq.local']);
 $T = (int)Database::lastInsertId();
+setting($T, 'day.mode', 'daily');
 register_shutdown_function(function () use ($T) {
     foreach (['credit_notes', 'return_lines', 'returns', 'customer_payments', 'invoices', 'customers', 'financial_ledger', 'sale_cost_lots', 'sale_batches', 'sale_items', 'sales',
               'stock_movements', 'cost_lots', 'stock_by_location', 'inventory', 'products', 'categories', 'tax_classes', 'locations', 'business_days', 'tenant_audit_log', 'integration_feed',

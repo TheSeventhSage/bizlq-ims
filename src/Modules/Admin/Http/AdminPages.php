@@ -148,7 +148,7 @@ final class AdminPages
         $user = \UserModel::find($uid, $tid);
         $enabled = (int)$user['totp_enabled'] === 1;
         $setup = $this->session()->get('totp_setup');
-        $required = (int)\Database::fetchValue('SELECT require_2fa FROM tenants WHERE id = ?', [$tid]) === 1;
+        $required = \Ims\Modules\Settings\SettingsService::valueOf($tid, 'security.require_2fa') === true;
         $codesLeft = $enabled ? (int)\Database::fetchValue('SELECT COUNT(*) FROM user_recovery_codes WHERE user_id = ? AND used_at IS NULL', [$uid]) : 0;
         return $this->page('admin/security', compact('user', 'enabled', 'setup', 'required', 'codesLeft', 'newCodes'), 'Security');
     }
@@ -189,7 +189,7 @@ final class AdminPages
                 \Flash::success('New recovery codes issued. The old ones no longer work.');
                 return $this->security($req, $ctx, $this->issueCodes($uid));
             case 'disable':
-                if (\Auth::mustEnrollTwoFactor() || (int)\Database::fetchValue('SELECT require_2fa FROM tenants WHERE id = ?', [$tid]) === 1) {
+                if (\Auth::mustEnrollTwoFactor() || \Ims\Modules\Settings\SettingsService::valueOf($tid, 'security.require_2fa') === true) {
                     return $this->to('security.php', 'error', 'Your business requires two-step sign-in, so it cannot be turned off.');
                 }
                 if (!password_verify($password, (string)$user['password_hash'])) return $this->to('security.php', 'error', 'That password was not right.');
@@ -201,7 +201,7 @@ final class AdminPages
                 if (!\Permission::isOwner()) return $this->to('security.php', 'error', 'Only the Owner can change this.');
                 $on = $this->p($req, 'require') === '1' ? 1 : 0;
                 if ($on && (int)$user['totp_enabled'] !== 1) return $this->to('security.php', 'error', 'Turn it on for your own account first.');
-                \Database::query('UPDATE tenants SET require_2fa = ? WHERE id = ?', [$on, $tid]);
+                \Ims\Modules\Settings\SettingsService::put($tid, 'security.require_2fa', $on === 1);
                 \AuditModel::log('tenant.2fa_required', 'tenant', $tid, null, ['require_2fa' => $on], $tid);
                 return $this->to('security.php', 'success', $on ? 'Everyone must now use two-step sign-in. Each person is asked to set it up at their next page.' : 'Two-step sign-in is optional again.');
         }

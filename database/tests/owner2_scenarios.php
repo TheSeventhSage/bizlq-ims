@@ -38,7 +38,7 @@ register_shutdown_function(function () use (&$made, $logoDir, $logosBefore) {
 });
 function biz(string $tier, string $mode): array {
     global $made; $b = roleBusiness($tier); $made[] = $b[0];
-    Database::query('UPDATE tenants SET operating_mode = ? WHERE id = ?', [$mode, $b[0]]);
+    setting($b[0], 'day.mode', $mode);
     return $b;
 }
 function item(int $t, string $name, float $qty, int $price = 30000, int $cost = 10000, ?int $cat = null): int {
@@ -146,7 +146,7 @@ echo "\n=== A4: switching modes ===\n";
 $PG = item($G, 'Switch item', 10);
 openDay($G, $D);
 $s1 = sell($PG, 1);
-Database::query("UPDATE tenants SET operating_mode = 'auto' WHERE id = ?", [$G]);
+setting($G, 'day.mode', 'auto');
 $s2 = sell($PG, 1);
 check('daily then auto: the next sale is today and the stale day closes', Database::fetchValue('SELECT sale_date FROM sales WHERE id = ?', [$s1['sale_id']]) === $D
     && Database::fetchValue('SELECT sale_date FROM sales WHERE id = ?', [$s2['sale_id']]) === $today && day($G, $D)['status'] === 'closed');
@@ -156,7 +156,7 @@ Day::open($H, $today);
 sell($PH, 1);
 Day::close($H, $today, [$PH => '7']);
 $r0 = closeRec($H, $PH, $today);
-Database::query("UPDATE tenants SET operating_mode = 'auto' WHERE id = ?", [$H]);
+setting($H, 'day.mode', 'auto');
 $s3 = sell($PH, 1);
 check('a manually closed today takes sales again once automatic', $s3['success'] && day($H, $today)['status'] === 'open', json_encode($s3));
 Day::rollover($H, $tomorrow);
@@ -167,24 +167,24 @@ check('...and its variance still equals physical minus expected', abs((float)$r1
 [$I] = biz('smb', 'auto'); $_SESSION['tenant_id'] = $I;
 $PI = item($I, 'Back to manual', 10);
 sell($PI, 1);
-Database::query("UPDATE tenants SET operating_mode = 'daily' WHERE id = ?", [$I]);
+setting($I, 'day.mode', 'daily');
 check('auto then manual: today stays open and can be closed by hand', sell($PI, 1)['success'] && Day::close($I, $today) === ['counted' => 0, 'not_counted' => 1]);
 $s4 = sell($PI, 1);
 check('...after which manual mode refuses sales again', !$s4['success'] && str_contains($s4['error'], 'No active business day'));
 [$K] = biz('enterprise', 'auto'); $_SESSION['tenant_id'] = $K;
 $PK = item($K, 'Cont item', 10);
 openDay($K, $D);
-Database::query("UPDATE tenants SET operating_mode = 'continuous' WHERE id = ?", [$K]);
+setting($K, 'day.mode', 'continuous');
 $s5 = sell($PK, 1);
 check('continuous (Enterprise) dates today and leaves days alone, as before', $s5['success'] && Database::fetchValue('SELECT sale_date FROM sales WHERE id = ?', [$s5['sale_id']]) === $today && day($K, $D)['status'] === 'open');
-$col = Database::fetchOne("SELECT column_default, column_type FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'tenants' AND column_name = 'operating_mode'");
-check('migration 052: auto is the column default and a valid value', str_contains((string)$col['column_default'], 'auto') && str_contains((string)$col['column_type'], "'auto'"), json_encode($col));
+$dm = \Ims\Modules\Settings\SettingsRegistry::schema()->def('day.mode');
+check('auto is the default day mode and a valid value', $dm['default'] === 'auto' && in_array('auto', $dm['allowed'], true), json_encode($dm));
 foreach (['auto' => 'auto', 'daily' => 'daily', 'junk' => 'continuous'] as $pick => $want) {
     [$U] = biz('smb', 'auto'); $_SESSION['tenant_id'] = $U;
     Database::query('UPDATE tenants SET tier = ? WHERE id = ?', ['smb', $U]);
     UpgradeModel::saveStage('scaffold', ['scaffold' => ['main_location_name' => 'HQ', 'operating_mode' => $pick]], $U);
     $cr = UpgradeModel::commit($U);
-    check("upgrade wizard: '{$pick}' commits as {$want}", $cr['success'] && Database::fetchValue('SELECT operating_mode FROM tenants WHERE id = ?', [$U]) === $want, json_encode($cr));
+    check("upgrade wizard: '{$pick}' commits as {$want}", $cr['success'] && \Ims\Modules\Settings\SettingsService::valueOf($U, 'day.mode') === $want, json_encode($cr));
 }
 
 echo "\n=== A5: voids and refunds in automatic mode ===\n";
@@ -250,17 +250,17 @@ check('list values in a web address never cause an error page', !$bad, implode('
 $sp = http($port, 'GET', '/settings', $jw);
 check('settings names the modes in plain words', str_contains($sp['body'], 'Automatic: opens and closes at midnight') && str_contains($sp['body'], 'Manual: you open and close each day'));
 $r = http($port, 'POST', '/settings', $jw, ['csrf_token' => token($sp['body']), 'day__mode' => 'daily', 'cash__variance_threshold' => '0']);
-$m1 = Database::fetchValue('SELECT operating_mode FROM tenants WHERE id = ?', [$W]);
+$m1 = \Ims\Modules\Settings\SettingsService::valueOf($W, 'day.mode');
 $r2 = http($port, 'POST', '/settings', $jw, ['csrf_token' => token($sp['body']), 'day__mode' => 'auto', 'cash__variance_threshold' => '0']);
 $r3 = http($port, 'POST', '/settings', $jw, ['csrf_token' => token($sp['body']), 'day__mode' => 'nightly', 'cash__variance_threshold' => '0']);
-check('a shop owner switches manual and automatic in settings; junk is refused', $m1 === 'daily' && $r3['status'] === 422 && Database::fetchValue('SELECT operating_mode FROM tenants WHERE id = ?', [$W]) === 'auto', "{$r['status']} {$r2['status']} {$r3['status']}");
+check('a shop owner switches manual and automatic in settings; junk is refused', $m1 === 'daily' && $r3['status'] === 422 && \Ims\Modules\Settings\SettingsService::valueOf($W, 'day.mode') === 'auto', "{$r['status']} {$r2['status']} {$r3['status']}");
 [$E, $uE] = biz('enterprise', 'auto');
 $je = login($port, $uE['Owner']);
 $cu = http($port, 'GET', '/cash_up.php', $je);
 $picked = preg_match('/name="operating_mode" value="(\w+)" checked/', $cu['body'], $mm) ? $mm[1] : '';
 http($port, 'POST', '/cash_up.php', $je, ['csrf_token' => token($cu['body']), 'action' => 'save_settings', 'operating_mode' => $picked, 'cash_variance_threshold' => '500', 'period_lock_date' => '']);
-check('saving the cash-up settings keeps automatic mode', Database::fetchValue('SELECT operating_mode FROM tenants WHERE id = ?', [$E]) === 'auto',
-    "form pre-selects '{$picked}', mode is now " . Database::fetchValue('SELECT operating_mode FROM tenants WHERE id = ?', [$E]));
+check('saving the cash-up settings keeps automatic mode', \Ims\Modules\Settings\SettingsService::valueOf($E, 'day.mode') === 'auto',
+    "form pre-selects '{$picked}', mode is now " . \Ims\Modules\Settings\SettingsService::valueOf($E, 'day.mode'));
 $_SESSION['tenant_id'] = $W; $sv2 = sell($PW, 1);
 Database::query('UPDATE sales SET sale_date = ? WHERE id = ?', [$yesterday, $sv2['sale_id']]);
 $sv3 = sell($PW, 1);
@@ -543,7 +543,7 @@ else {
 $prevSale = (int)Database::fetchValue('SELECT COALESCE(MAX(id), 0) FROM sales WHERE tenant_id = ?', [$S]);
 foreach ($js['sales'] ?? [] as $i => $res) {
     $sc = $scen[$i];
-    Database::query('UPDATE tenants SET vat_inclusive = ? WHERE id = ?', [$sc['incl'] ? 1 : 0, $S]);
+    setting($S, 'tax.vat_inclusive', (bool)$sc['incl']);
     $form = http($port, 'GET', '/sales.php?action=new', $jo)['body'];
     $post = ['csrf_token' => token($form), 'action' => 'create_sale', 'idem_key' => 'own2-' . $sc['id'] . uniqid(), 'payment_method' => 'cash', 'order_discount' => $sc['od'], 'notes' => '', 'location_id' => (string)$mainS] + (!empty($sc['free']) ? ['free_items' => '1'] : []);
     foreach ($res['fields'] as $k => $v) { preg_match('/^items\[(\d+)\]\[(\w+)\]$/', $k, $mm); $post['items'][$mm[1]][$mm[2]] = html_entity_decode($v); }
@@ -567,7 +567,8 @@ if ($js) {
 }
 
 echo "\n=== E1: receipt and invoice ===\n";
-Database::query('UPDATE tenants SET vat_inclusive = 0, business_name = ? WHERE id = ?', ['Shop <script>x</script>', $S]);
+setting($S, 'tax.vat_inclusive', false);
+Database::query('UPDATE tenants SET business_name = ? WHERE id = ?', ['Shop <script>x</script>', $S]);
 $jo = login($port, $uS['Owner']);
 $up($jo, $img('s.png', 300, 100));
 $brand($jo, ['brand_color' => '#7C3AED', 'brand_powered' => '1']);

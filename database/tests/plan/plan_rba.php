@@ -9,7 +9,7 @@ Database::query('UPDATE users SET role_id=? WHERE id=?', [$roles['Owner'], $owne
 $cashier = planUser($T, 'pl_cashier', 'member', $roles['Cashier']);
 $acct    = planUser($T, 'pl_acct', 'member', $roles['Accountant']);
 asTenant($T, $ownerId);
-Database::query("UPDATE tenants SET operating_mode = 'daily' WHERE id = ?", [$T]);
+setting($T, 'day.mode', 'daily');
 BusinessDayModel::openDay();
 $pOwn = planProduct($T, 'Owner Probe', 10000, 5000, 100);
 $pCas = planProduct($T, 'Cashier Probe', 10000, 5000, 100);

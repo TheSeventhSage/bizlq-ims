@@ -5,7 +5,7 @@ require_once __DIR__ . '/../../src/load.php';
 
 $today = date('Y-m-d');
 $n = 0;
-foreach (Database::fetchAll("SELECT id FROM tenants WHERE operating_mode = 'auto'") as $t) {
+foreach (Ims\Modules\Day\Day::automaticBusinesses() as $t) {
     try { Ims\Modules\Day\Day::rollover((int)$t['id'], $today); $n++; }
     catch (Throwable $e) { Logger::error('Day rollover failed for business ' . $t['id'] . ': ' . $e->getMessage()); }
 }

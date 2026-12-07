@@ -44,7 +44,7 @@ final class Returns
                 && (int)Database::fetchValue("SELECT COALESCE(SUM(total - amount_paid),0) FROM invoices WHERE sale_id = ? AND tenant_id = ? AND status IN ('unpaid','partial')", [$saleId, $tid]) > 0) {
                 throw new RuntimeException('This credit sale is not fully paid yet, so refund it by credit note.');
             }
-            $inclusive = (bool)Database::fetchValue('SELECT vat_inclusive FROM tenants WHERE id = ?', [$tid]);
+            $inclusive = (bool)\Ims\Modules\Settings\SettingsService::valueOf($tid, 'tax.vat_inclusive');
             $prepared = [];
             foreach ($items as $si) {
                 $sid = (int)$si['id'];

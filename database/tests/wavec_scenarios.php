@@ -111,7 +111,7 @@ $rec = Database::fetchOne('SELECT edit_reason, edit_note FROM closing_stock_reco
 check('the variance reason and explanation are stored', $rec === ['edit_reason' => 'Spoilage / Damage', 'edit_note' => 'rats'], json_encode($rec));
 
 echo "\n=== W6: a stale open day does not date continuous-mode sales ===\n";
-Database::query("UPDATE tenants SET operating_mode = 'continuous' WHERE id = ?", [$T]);
+setting($T, 'day.mode', 'continuous');
 Database::query("DELETE FROM business_days WHERE tenant_id = ?", [$T]);
 Database::query("INSERT INTO business_days (tenant_id, `date`, status, opened_at) VALUES (?, ?, 'open', NOW())", [$T, date('Y-m-d', strtotime('-3 days'))]);
 check('the business date is today in continuous mode', Day::businessDate($T, date('Y-m-d')) === date('Y-m-d'));

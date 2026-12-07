@@ -80,7 +80,6 @@ $moneyCols = [
     'returns' => ['refund_net', 'refund_tax', 'refund_gross', 'cogs_restored'], 'sale_cost_lots' => ['unit_cost'],
     'sale_items' => ['unit_price', 'discount_amount', 'tax_amount', 'unit_cost', 'line_revenue', 'line_cogs', 'line_gross_profit'],
     'sales' => ['revenue', 'discount_total', 'tax_total', 'gross_total', 'cogs', 'gross_profit'],
-    'tenants' => ['cash_variance_threshold'],
 ];
 $notInt = [];
 foreach ($moneyCols as $t => $cols) foreach ($cols as $c) {

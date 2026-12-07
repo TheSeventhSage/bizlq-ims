@@ -12,8 +12,9 @@ if (($argv[1] ?? '') === 'remove') {
     }
     exit("removed\n");
 }
-Database::query("INSERT INTO tenants (business_name, email, plan, plan_source, tier, operating_mode) VALUES ('__PLAN__ crawl', ?, 'enterprise', 'override', 'enterprise', 'daily')", ['crawl' . uniqid() . '@bizlq.local']);
+Database::query("INSERT INTO tenants (business_name, email, plan, plan_source, tier) VALUES ('__PLAN__ crawl', ?, 'enterprise', 'override', 'enterprise')", ['crawl' . uniqid() . '@bizlq.local']);
 $t = (int)Database::lastInsertId();
+setting($t, 'day.mode', 'daily');
 Database::query("INSERT INTO users (tenant_id, role_id, is_active, username, email, email_verified, password_hash) VALUES (?, ?, 1, 'plan_crawl', 'plan_crawl@plan.test', 1, ?)", [$t, ownerRole($t), password_hash('pw-123456', PASSWORD_BCRYPT)]);
 $u = (int)Database::lastInsertId();
 $_SESSION['tenant_id'] = $t; $_SESSION['user_id'] = $u;

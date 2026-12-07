@@ -61,8 +61,9 @@ for ($t = 0; $t < 3000; $t++) {
 check('no share negative or over its line; shares sum to the discount; net + tax = gross; totals = sum of lines; included VAT keeps the shelf amount', !$bad, implode('; ', array_slice($bad, 0, 5)));
 
 echo "\n=== P3: same figures as today's sales (no order discount) ===\n";
-Database::query("INSERT INTO tenants (business_name, email, plan, plan_source, tier, enterprise_eligible, tier_activated_at, operating_mode) VALUES ('__PRICING__', ?, 'enterprise', 'override', 'enterprise', 1, NOW(), 'daily')", ['pr' . uniqid() . '@bizlq.local']);
+Database::query("INSERT INTO tenants (business_name, email, plan, plan_source, tier, enterprise_eligible, tier_activated_at) VALUES ('__PRICING__', ?, 'enterprise', 'override', 'enterprise', 1, NOW())", ['pr' . uniqid() . '@bizlq.local']);
 $T = (int)Database::lastInsertId();
+setting($T, 'day.mode', 'daily');
 register_shutdown_function(function () use ($T) {
     foreach (['financial_ledger', 'sale_cost_lots', 'sale_batches', 'sale_items', 'sales', 'stock_movements', 'cost_lots', 'stock_by_location', 'inventory', 'products', 'categories', 'tax_classes', 'locations', 'business_days', 'tenant_audit_log', 'users', 'tenants'] as $tbl) {
         try { Database::query("DELETE FROM `{$tbl}` WHERE " . ($tbl === 'tenants' ? 'id' : 'tenant_id') . ' = ?', [$T]); } catch (Throwable) {}

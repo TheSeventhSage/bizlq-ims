@@ -46,9 +46,10 @@ final class Bulk
 
 function business(PDO $db, string $name, int $products, int $sales, int $returnsPerThousand): array
 {
-    $db->prepare("INSERT INTO tenants (business_name, email, plan, plan_source, tier, enterprise_eligible, tier_activated_at, operating_mode) VALUES (?, ?, 'enterprise', 'override', 'enterprise', 1, NOW(), 'daily')")
+    $db->prepare("INSERT INTO tenants (business_name, email, plan, plan_source, tier, enterprise_eligible, tier_activated_at) VALUES (?, ?, 'enterprise', 'override', 'enterprise', 1, NOW())")
        ->execute([$name, strtolower(preg_replace('/\W/', '', $name)) . '@perf.test']);
     $T = (int)$db->lastInsertId();
+    $db->prepare("INSERT INTO tenant_settings (tenant_id, `key`, `value`, updated_at) VALUES (?, 'day.mode', '\"daily\"', NOW())")->execute([$T]);
     $db->prepare("INSERT INTO users (tenant_id, role_id, is_active, username, email, email_verified, password_hash) VALUES (?, ?, 1, ?, ?, 1, ?)")
        ->execute([$T, 'perf' . $T, "perf{$T}@perf.test", password_hash('perfpass123', PASSWORD_BCRYPT)]);
     $U = (int)$db->lastInsertId();
