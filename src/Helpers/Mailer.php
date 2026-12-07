@@ -101,6 +101,9 @@ class Mailer
         return self::send($toEmail, $toName, $subject, $html, $text);
     }
 
+    // Why the last send failed, for the mail test command.
+    public static ?string $lastError = null;
+
     /** Shared SMTP send. Returns true on success (failures are logged). */
     private static function send(string $toEmail, string $toName, string $subject, string $html, string $text): bool
     {
@@ -109,6 +112,7 @@ class Mailer
             @file_put_contents(LOG_PATH . '/test-mail.log', date('c') . " to={$toEmail} subject={$subject}\n", FILE_APPEND);
             return true;
         }
+        self::$lastError = null;
         try {
             $mail = new PHPMailer(true);
             $mail->isSMTP();
@@ -132,9 +136,11 @@ class Mailer
             $mail->send();
             return true;
         } catch (PHPMailerException $e) {
+            self::$lastError = $e->getMessage();
             Logger::error("Email '{$subject}' failed to {$toEmail}: " . $e->getMessage());
             return false;
         } catch (\Throwable $e) {
+            self::$lastError = $e->getMessage();
             Logger::error("Email '{$subject}' error to {$toEmail}: " . $e->getMessage());
             return false;
         }
