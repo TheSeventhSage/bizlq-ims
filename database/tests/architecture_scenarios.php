@@ -67,20 +67,22 @@ function calls_auth_require(string $code): bool
     return false;
 }
 $public = realpath(__DIR__ . '/../../public');
-$unmapped = [];
+$callers = $loose = [];
+// Pages still served directly; everything else goes through the kernel.
+$direct = ['app.php', 'landing.php', 'health.php', 'brand_css.php', 'order.php', 'products.php', 'categories.php', 'locations.php', 'tax_classes.php'];
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($public, FilesystemIterator::SKIP_DOTS)) as $f) {
-    if ($f->getExtension() !== 'php' || !calls_auth_require((string)file_get_contents($f->getPathname()))) continue;
+    if ($f->getExtension() !== 'php') continue;
     $key = str_replace('\\', '/', substr($f->getPathname(), strlen($public) + 1));
-    if (!isset(PageGuard::MAP[$key])) $unmapped[] = $key;
+    if (calls_auth_require((string)file_get_contents($f->getPathname()))) $callers[] = $key;
+    if (!str_contains($key, '/') && !in_array($key, $direct, true)) $loose[] = $key;
 }
-check('every page that calls Auth::require is in PageGuard::MAP', !$unmapped, implode(', ', $unmapped));
-$stale = array_values(array_filter(array_keys(PageGuard::MAP), fn($k) => !is_file($public . '/' . $k)));
-check('every PageGuard::MAP entry is a real page', !$stale, implode(', ', $stale));
+check('no page calls the old Auth::require', !$callers && !method_exists('Auth', 'require'), implode(', ', $callers));
+check('no new page is served outside the kernel', !$loose, implode(', ', $loose));
 
 echo "\n=== A2: one security policy per response ===\n";
 [$proc, $port] = startTestServer();
 check('test server started', $port > 0);
-foreach (['/login.php' => 'old page', '/_kernel/ping' => 'routed page', '/no-such-page' => 'kernel 404', '/o/no-such-shop' => 'order route'] as $path => $label) {
+foreach (['/login.php' => 'sign-in page', '/_kernel/ping' => 'routed page', '/no-such-page' => 'kernel 404', '/o/no-such-shop' => 'order route'] as $path => $label) {
     [$st, $h] = head($port, $path);
     $n = preg_match_all('/^content-security-policy:/mi', $h);
     check("{$label} {$path} sends exactly one CSP header", $n === 1, "status {$st}, {$n} header(s)");

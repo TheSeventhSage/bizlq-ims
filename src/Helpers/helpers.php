@@ -65,56 +65,6 @@ class Auth
         return !empty($_SESSION['user_id']);
     }
 
-    public static function require(): void
-    {
-        if (!self::check()) {
-            header('Location: ' . BASE_URL . '/login.php');
-            exit;
-        }
-
-        // Gate 1 - email verified and still active (a deactivated user is signed out).
-        $user = Database::fetchOne('SELECT email_verified, is_active FROM users WHERE id = ?', [$_SESSION['user_id']]);
-        if ($user && (int)$user['is_active'] !== 1) {
-            self::logout();
-            header('Location: ' . BASE_URL . '/login.php');
-            exit;
-        }
-        if (!$user || (int)$user['email_verified'] !== 1) {
-            self::logout();
-            header('Location: ' . BASE_URL . '/login.php?error=unverified');
-            exit;
-        }
-
-        // Gate 1b - the Owner may require two-factor for everyone: until a user has set it up, the only
-        // places they can go are the security page and sign-out.
-        if (self::mustEnrollTwoFactor() && !in_array(basename($_SERVER['PHP_SELF']), ['security.php', 'logout.php'], true)) {
-            Flash::warning('Your business requires two-factor sign-in. Set it up to continue.');
-            header('Location: ' . BASE_URL . '/security.php');
-            exit;
-        }
-
-        // Gate 2 - hard paywall with free trial: every page except the payment flow
-        // redirects to upgrade.php unless the tenant has access (Pro OR active trial).
-        // Whitelist is matched on basename($_SERVER['PHP_SELF']); the payment-flow files
-        // live in subdirs but their basenames are unique, so filename matching is safe.
-        $whitelist   = ['upgrade.php', 'initiate.php', 'callback.php', 'logout.php'];
-        $currentPage = basename($_SERVER['PHP_SELF']);
-        if (!in_array($currentPage, $whitelist, true) && !Plan::hasAccess()) {
-            // After expiry records stay readable and exportable; writes are refused.
-            $reads = in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true) && $currentPage !== 'index.php';
-            if ($reads) {
-                define('IMS_READ_ONLY', true);
-            } else {
-                if (!Permission::can('billing.manage')) Plan::endedForStaff();
-                header('Location: ' . BASE_URL . '/upgrade.php');
-                exit;
-            }
-        }
-
-        // Gate 3 - the page and action need an ability (PageGuard::MAP).
-        PageGuard::enforce();
-    }
-
     /** True when the business requires two-factor and this user has not set it up yet. */
     public static function mustEnrollTwoFactor(): bool
     {

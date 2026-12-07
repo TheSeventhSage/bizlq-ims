@@ -351,7 +351,7 @@ $notifTones = [
 
   <!-- Page content -->
   <main class="flex-1 overflow-y-auto p-4 sm:p-6">
-    <?php if (defined('IMS_READ_ONLY') || (class_exists('CurrentContext') && CurrentContext::get() && CurrentContext::get()->access === 'expired')): ?>
+    <?php if (class_exists('CurrentContext') && CurrentContext::get() && CurrentContext::get()->access === 'expired'): ?>
     <div class="mb-4 rounded-xl border border-warning/30 bg-warning-bg px-4 py-3 text-sm text-warning-fg" role="status">Your plan has ended, so this business is read-only. You can still view and export your records. <?= Permission::can('billing.manage') ? '<a class="font-semibold underline" href="' . BASE_URL . '/upgrade.php">Renew</a>' : 'Ask the owner to renew.' ?></div>
     <?php endif; ?>
     <?= $content ?? '' ?>

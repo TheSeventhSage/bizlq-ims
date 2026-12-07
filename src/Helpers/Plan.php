@@ -42,27 +42,9 @@ class Plan
         return 'free';
     }
 
-    // Staff of an expired business get a plain notice.
-    public static function endedForStaff(): never
-    {
-        if (!headers_sent()) http_response_code(402);
-        require_once VIEW_PATH . '/view_helper.php';
-        $content = '<div class="max-w-lg mx-auto mt-16 text-center"><h2 class="text-xl font-bold text-ink">This business&rsquo;s plan has ended</h2>'
-                 . '<p class="mt-2 text-sm text-ink-2">Ask the business owner to renew it. Your work is kept and will be here when they do.</p></div>';
-        renderView('', ['pageTitle' => 'Plan ended', 'content' => $content]);
-        exit;
-    }
-
-    public static function requirePro(): void
-    {
-        if (!self::isPro()) {
-            redirect('upgrade.php');
-        }
-    }
-
     /**
      * True while a non-Pro tenant is still inside its free trial window. The trial is
-     * NOT Pro - it does not unlock Pro-gated pages (requirePro stays strict); it only
+     * NOT Pro - it does not unlock Pro-gated pages; it only
      * grants access to the core app under the hard paywall.
      */
     public static function inTrial(): bool

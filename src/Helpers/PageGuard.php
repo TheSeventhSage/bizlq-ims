@@ -1,11 +1,7 @@
 <?php
-// Bridge: one permission map for every old page (RV-01).
+// Which menu links this user may open.
 final class PageGuard
 {
-    // Each page: GET abilities, action overrides, POST action abilities.
-    public const MAP = [
-    ];
-
     // Routed pages in the menu until it reads the router.
     public const ROUTES = ['products' => ['products.view'], 'categories' => ['products.view'], 'locations' => ['locations.manage'],
                            'tax-classes' => ['tax.manage'], 'settings' => ['settings.manage'],
@@ -17,42 +13,10 @@ final class PageGuard
                            'inventory.php' => ['stock.view'], 'movements.php' => ['stock.view'], 'stock_intake.php' => ['stock.receive'], 'cycle_count.php' => ['stock.count'], 'opening_stock.php' => ['day.open', 'day.close'], 'closing_stock.php' => ['day.open', 'day.close', 'day.reopen'],
                            'cash_up.php' => ['cash.count', 'financials.view'], 'expenses.php' => ['expenses.record', 'financials.view'], 'reports.php' => ['financials.view'], 'purchase_orders.php' => ['purchasing.manage'], 'sales.php' => ['sales.record', 'sales.view_all'], 'index.php' => []];
 
-    /** The page key: path under public/, e.g. "payments/initiate.php". */
-    public static function page(): string
-    {
-        $script = str_replace('\\', '/', (string)realpath($_SERVER['SCRIPT_FILENAME'] ?? ''));
-        $public = str_replace('\\', '/', (string)realpath(PUBLIC_PATH));
-        return ($public !== '' && str_starts_with($script, $public . '/')) ? substr($script, strlen($public) + 1) : basename($script);
-    }
-
-    /** @return list<string>|null abilities needed (any one), [] for none, null if unmapped */
-    public static function needed(string $page, string $method, array $get, array $post): ?array
-    {
-        $rule = self::MAP[$page] ?? null;
-        if ($rule === null) return null;
-        if ($method === 'POST') {
-            $p = $rule['post'] ?? [];
-            $action = is_string($post['action'] ?? null) ? $post['action'] : '';
-            return $p[$action] ?? $p['*'] ?? $rule['get'];
-        }
-        $a = is_string($get['action'] ?? null) ? $get['action'] : '';
-        return $rule['get_action'][$a] ?? $rule['get'];
-    }
-
-    // Called by Auth::require after sign-in; refuses with a 403.
-    public static function enforce(): void
-    {
-        $page = self::page();
-        $need = self::needed($page, $_SERVER['REQUEST_METHOD'] ?? 'GET', $_GET, $_POST);
-        if ($need === null || $need === [] || Permission::canAny($need)) return;
-        Permission::recordDenial(implode('|', $need));
-        Permission::refuse();
-    }
-
     // For the menu: may the user open this page?
     public static function canOpen(string $href): bool
     {
-        $need = self::ROUTES[$href] ?? self::needed($href, 'GET', [], []);
+        $need = self::ROUTES[$href] ?? null;
         return $need === null || $need === [] || Permission::canAny($need);
     }
 }

@@ -122,35 +122,6 @@ class Permission
         return false;
     }
 
-    /**
-     * Guard a privileged action: 403 (or redirect) + log on denial (FR-RBAC-05). A denial is written
-     * to the app log and, for tenants that keep an audit log (Enterprise), to the tenant audit log
-     * as `permission.denied` with the key and the URL, so an owner can see who is trying what.
-     */
-    public static function require(string $key): void
-    {
-        if (self::can($key)) return;
-
-        self::recordDenial($key);
-        self::refuse();
-    }
-
-    // A real 403 page inside the app shell (F-047), then stop.
-    public static function refuse(): never
-    {
-        if (PHP_SAPI !== 'cli' && !headers_sent()) http_response_code(403);
-        if (function_exists('renderView') || is_file(VIEW_PATH . '/view_helper.php')) {
-            require_once VIEW_PATH . '/view_helper.php';
-            $content = '<div class="max-w-lg mx-auto mt-16 text-center"><h2 class="text-xl font-bold text-ink">You do not have permission for this</h2>'
-                     . '<p class="mt-2 text-sm text-ink-2">Ask the business owner if you need it. The attempt has been recorded.</p>'
-                     . '<p class="mt-6"><a class="text-primary font-semibold" href="index.php">Back to the dashboard</a></p></div>';
-            renderView('', ['pageTitle' => 'Not allowed', 'content' => $content]);
-        } else {
-            echo 'You do not have permission for this.';
-        }
-        exit;
-    }
-
     private static ?array $cacheLocations = null;
     private static bool $cacheLocationsSet = false;
 
