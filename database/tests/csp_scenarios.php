@@ -81,6 +81,12 @@ foreach ($views as $f) {
 }
 check('no Alpine attribute uses syntax the CSP build rejects', !$bad, implode(' | ', array_slice($bad, 0, 5)));
 
+// The confirm dialog is built in JS, so Tailwind cannot see its classes.
+$css = (string)@file_get_contents($root . '/public/assets/vendor/app.css');
+preg_match_all("/className = '([^']+)'/", (string)file_get_contents($root . '/public/assets/js/ui.js'), $m);
+$missing = array_values(array_filter(array_unique(preg_split('/\s+/', implode(' ', $m[1]))), fn($c) => !str_contains($css, '.' . $c)));
+check('every class the in-app dialog uses is styled in app.css', $m[1] && !$missing, implode(', ', $missing));
+
 $passed = count(array_filter($results, fn($r) => $r['ok'])); $total = count($results);
 printf("\n%s  %d/%d checks passed.\n", $passed === $total ? '✅ ALL GREEN' : '❌ FAILURES', $passed, $total);
 if ($passed !== $total) { http_response_code(1); exit(1); }
