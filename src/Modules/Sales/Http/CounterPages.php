@@ -96,7 +96,8 @@ final class CounterPages
             $lines = \ReturnModel::returnableLines($saleId);
             $anyLeft = (bool)array_filter($lines, fn($l) => $l['returnable_qty'] > 0.005);
             $hasCust = !empty($sale['customer_id']);
-            return $this->page('returns/form', compact('saleId', 'sale', 'lines', 'anyLeft', 'hasCust'), 'New Return');
+            $serials = \Ims\Modules\Stock\Serials::returnable($ctx->requireBusiness(), array_column($lines, 'id'));
+            return $this->page('returns/form', compact('saleId', 'sale', 'lines', 'anyLeft', 'hasCust', 'serials'), 'New Return');
         }
         $result = \ReturnModel::all($page);
         return $this->page('returns/list', compact('result'), 'Returns');
@@ -109,8 +110,9 @@ final class CounterPages
         $lines = [];
         foreach ((is_array($req->post['lines'] ?? null) ? $req->post['lines'] : []) as $saleItemId => $l) {
             if (!is_array($l)) continue;
-            $qty = \Sanitize::decimal(is_scalar($l['quantity'] ?? null) ? (string)$l['quantity'] : '0');
-            if ($qty > 0) $lines[] = ['sale_item_id' => (int)$saleItemId, 'quantity' => $qty, 'write_off' => !empty($l['write_off'])];
+            $sn = is_array($l['serials'] ?? null) ? array_values(array_filter($l['serials'], 'is_string')) : [];
+            $qty = $sn ? count($sn) : \Sanitize::decimal(is_scalar($l['quantity'] ?? null) ? (string)$l['quantity'] : '0');
+            if ($qty > 0) $lines[] = ['sale_item_id' => (int)$saleItemId, 'quantity' => $qty, 'write_off' => !empty($l['write_off']), 'serials' => $sn];
         }
         $res = \ReturnModel::create($saleId, $lines, $this->p($req, 'refund_method', 'cash'), \Sanitize::string($this->p($req, 'reason'), 255));
         if ($res['success']) {

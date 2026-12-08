@@ -98,17 +98,16 @@ $notifTones = [
         ['href'=>'index.php',     'icon'=>'home',     'label'=>'Home'],
         ['href'=>'sales.php',     'icon'=>'shopping', 'label'=>'Sales'],
         $ordersLink,
-        ['href'=>'inventory.php', 'icon'=>'layers',   'label'=>'Stock'],
-        ['href'=>'products',      'icon'=>'package',  'label'=>'Products'],
-        ['href'=>'categories',    'icon'=>'tag',      'label'=>'Categories'],
-      ]],
-      ['label' => 'Every day', 'items' => [
-        ['href'=>'stock_intake.php',  'icon'=>'scan',    'label'=>'Add new stock'],
-        ['href'=>'expenses.php',      'icon'=>'receipt', 'label'=>'Expenses'],
         $returnsLink,
-        ($feat('cash_up') && $can('financials.view')) ? ['href'=>'cash_up.php', 'icon'=>'trending', 'label'=>'Count the till'] : null,
+        ['href'=>'expenses.php',  'icon'=>'receipt',  'label'=>'Expenses'],
         $continuousMode ? null : ['href'=>'opening_stock.php', 'icon'=>'sunrise', 'label'=>'Day openings'],
-        ['href'=>'closing_stock.php', 'icon'=>'sunset',  'label'=>$continuousMode ? 'Day history' : 'Day closings'],
+        ['href'=>'closing_stock.php', 'icon'=>'sunset', 'label'=>$continuousMode ? 'Day history' : 'Day closings'],
+      ]],
+      ['label' => 'Products and Stock', 'items' => [
+        ['href'=>'inventory.php',    'icon'=>'layers',  'label'=>'Stock'],
+        ['href'=>'stock_intake.php', 'icon'=>'scan',    'label'=>'Add new stock'],
+        ['href'=>'products',         'icon'=>'package', 'label'=>'Products'],
+        ['href'=>'categories',       'icon'=>'tag',     'label'=>'Categories'],
       ]],
       ['label' => 'Money', 'items' => [
         ['href'=>'financial.php', 'icon'=>'trending', 'label'=>'Profit & loss'],
@@ -140,6 +139,7 @@ $notifTones = [
     $more = [
         ['href'=>'movements.php',   'icon'=>'history', 'label'=>'Stock history'],
         ['href'=>'cycle_count.php', 'icon'=>'refresh', 'label'=>'Count stock'],
+        ($feat('cash_up') && $can('financials.view')) ? ['href'=>'cash_up.php', 'icon'=>'trending', 'label'=>'Count the till'] : null,
     ];
     if ($feat('locations') && $can('locations.manage')) {
         $more[] = ['href'=>'locations',     'icon'=>'layers',  'label'=>'Branches'];

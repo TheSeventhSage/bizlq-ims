@@ -3,7 +3,7 @@
 csp_send(true);
 
 // Lines as quantity times price, then the totals that explain them.
-function doc_sale_figures(array $sale, array $items): array
+function doc_sale_figures(array $sale, array $items, array $serials = []): array
 {
     $rows = []; $sub = 0;
     foreach ($items as $l) {
@@ -12,7 +12,8 @@ function doc_sale_figures(array $sale, array $items): array
         $price = $alt ? Money::mulQty((int)$l['unit_price'], (string)$l['uom_factor']) : (int)$l['unit_price'];
         $amount = Money::mulQty((int)$l['unit_price'], (string)$l['quantity']);
         $sub += $amount;
-        $rows[] = ['name' => $l['product_name'], 'qty' => fmt_qty($qty), 'price' => money($price), 'amount' => money($amount)];
+        $sn = $serials[(int)($l['id'] ?? 0)] ?? [];
+        $rows[] = ['name' => $l['product_name'], 'qty' => fmt_qty($qty), 'price' => money($price), 'amount' => money($amount), 'note' => $sn ? 'S/N: ' . implode(', ', $sn) : ''];
     }
     $disc = (int)$sale['discount_total']; $tax = (int)$sale['tax_total']; $gross = (int)$sale['gross_total'];
     $totals = [];
@@ -78,7 +79,7 @@ function doc_render(array $d): string
     <tbody>
     <?php if ($d['items']): foreach ($d['items'] as $l): ?>
       <tr>
-        <td style="padding:12px 0;border-bottom:1px solid <?= $rule ?>"><?= e($l['name']) ?></td>
+        <td style="padding:12px 0;border-bottom:1px solid <?= $rule ?>"><?= e($l['name']) ?><?php if (!empty($l['note'])): ?><div style="margin-top:4px;font-size:13px;color:<?= $muted ?>;font-family:monospace;overflow-wrap:anywhere"><?= e($l['note']) ?></div><?php endif; ?></td>
         <td style="padding:12px 0 12px 12px;border-bottom:1px solid <?= $rule ?>;text-align:right;white-space:nowrap"><?= e($l['qty']) ?></td>
         <td style="padding:12px 0 12px 12px;border-bottom:1px solid <?= $rule ?>;text-align:right;white-space:nowrap"><?= $l['price'] ?></td>
         <td style="padding:12px 0 12px 12px;border-bottom:1px solid <?= $rule ?>;text-align:right;white-space:nowrap;font-weight:600"><?= $l['amount'] ?></td>

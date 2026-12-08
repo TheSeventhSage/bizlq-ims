@@ -57,6 +57,7 @@ foreach ($taxes as $t) $taxOpts[(int)$t['id']] = $t['name'] . ' (' . (string)$t[
       <p class="text-sm text-ink-3">Margin <?= $p['margin_pct'] === null ? '-' : e(number_format($p['margin_pct'], 1)) . '%' ?> of the selling price<?= $p['markup_pct'] === null ? '' : ' (markup ' . e(number_format($p['markup_pct'], 1)) . '% on cost)' ?>.</p>
       <?php endif; ?>
       <?php ob_start(); ?>
+        <?= bz_toggle('track_serials', 'Track serial numbers', ['off' => '0', 'checked' => (bool)(int)$val('track_serials', '0'), 'hint' => 'One serial per unit, at stock-in and at the till.']) ?>
         <?= bz_field('Reorder level', bz_input('reorder_level', ['id' => 'f_reorder', 'inputmode' => 'numeric', 'value' => $val('reorder_level', '0')]),
             ['for' => 'f_reorder', 'error' => $err('reorder_level'), 'hint' => 'Warn when stock falls to this.']) ?>
         <?php if ($taxes): ?>

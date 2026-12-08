@@ -139,8 +139,9 @@ $np = (int)Database::fetchValue('SELECT COUNT(*) FROM products WHERE tenant_id =
 $r = http($port, 'POST', '/products', $jo, ['csrf_token' => $tok, 'name' => 'Needs cat', 'category_id' => 'new', 'unit' => 'pieces', 'selling_price' => '10', 'cost_price' => '5', 'quantity' => '0']);
 check('a product posted with "new" as category is refused, not saved', $r['status'] === 422 && (int)Database::fetchValue('SELECT COUNT(*) FROM products WHERE tenant_id = ?', [$H]) === $np, (string)$r['status']);
 $home = http($port, 'GET', '/index.php', $jo)['body'];
-$pc = strpos($home, '>Categories<'); $pe = strpos($home, 'Every day'); $pp = strpos($home, '>Products<');
-check('Categories sits in the main sidebar group, after Products', $pc !== false && $pp !== false && $pe !== false && $pp < $pc && $pc < $pe);
+$pc = strpos($home, '>Categories<'); $pe = strpos($home, 'Products and Stock'); $pp = strpos($home, '>Products<'); $pm = strpos($home, '>Money<');
+check('Stock, Products and Categories sit under "Products and Stock"', $pc !== false && $pp !== false && $pe !== false && $pe < $pp && $pp < $pc && $pc < $pm);
+check('Count the till is under More, not the main groups', !str_contains($home, 'Count the till') || strpos($home, 'Count the till') > strpos($home, '>More<'));
 check('...and only once (not also under More)', substr_count($home, '>Categories<') === 1);
 
 echo "\n=== O3: Miscellaneous (Other) everywhere ===\n";
@@ -202,7 +203,7 @@ $inv = http($port, 'GET', '/inventory.php', $jo)['body'];
 check('Adjust passes the current stock as plain text (no thousands comma)', str_contains($inv, "openAdjust({$PH}, &quot;Shop item&quot;, &quot;1233.5&quot;)"));
 check('the modal posts the count and the figure it showed', str_contains($inv, 'name="count"') && str_contains($inv, 'name="seen"') && str_contains($inv, 'data-onhand='));
 $oh = httpH($port, 'GET', "/inventory.php?ajax=onhand&pid={$PH}&loc=", $jo, [], ['Accept: application/json']);
-check('the modal reads live stock for the product', ($oh['json'] ?? null) === ['ok' => true, 'qty' => '1233.5'], $oh['body']);
+check('the modal reads live stock for the product', ($oh['json'] ?? null) === ['ok' => true, 'qty' => '1233.5', 'sn' => false], $oh['body']);
 $tok = token($inv);
 $post = fn(string $jar, array $f) => http($port, 'POST', '/inventory.php', $jar, $f + ['csrf_token' => $tok, 'note' => 'counted', 'reason' => 'correction']);
 $post($jo, ['product_id' => $PH, 'count' => '1200', 'seen' => '1233.5']);

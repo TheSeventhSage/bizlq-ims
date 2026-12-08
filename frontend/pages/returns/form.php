@@ -4,6 +4,7 @@
 /** @var array $lines */
 /** @var bool $anyLeft */
 /** @var bool $hasCust */
+/** @var array<int, list<string>> $serials */
 $today    = date('Y-m-d');
 $subtitle = 'Sold ' . date('j M Y', strtotime($sale['sale_date']))
           . ($sale['sale_date'] !== $today ? '. This return posts to today (' . date('j M Y') . ').' : '.');
@@ -29,13 +30,21 @@ $custName = $hasCust ? (CustomerModel::find((int)$sale['customer_id'])['name'] ?
             <p class="text-sm text-ink-3"><?= money($l['net_unit_price']) ?> net each<?= (float)$l['tax_rate'] > 0 ? ' · ' . number_format((float)$l['tax_rate'], 2) . '% tax' : '' ?></p>
             <p class="text-sm text-ink-3 tabular-nums">Sold <?= fmt_qty($l['quantity']) ?> · returned <?= fmt_qty($l['returned_qty']) ?> · <span class="font-medium text-ink-2"><?= fmt_qty($l['returnable_qty']) ?> left</span></p>
           </div>
-          <?php if ($left): ?>
+          <?php if ($left && empty($serials[(int)$l['id']])): ?>
           <div class="w-28 shrink-0">
             <?= bz_input('lines[' . (int)$l['id'] . '][quantity]', ['type' => 'number', 'step' => '0.0001', 'min' => '0', 'max' => (string)$l['returnable_qty'], 'inputmode' => 'decimal',
                 'placeholder' => '0', 'aria-label' => 'Return quantity: ' . $l['product_name'], 'class' => 'text-right tabular-nums']) ?>
           </div>
           <?php endif; ?>
         </div>
+        <?php if ($left && !empty($serials[(int)$l['id']])): ?>
+        <fieldset class="mt-2">
+          <legend class="text-sm font-medium text-ink-2">Which serial numbers came back?</legend>
+          <?php foreach ($serials[(int)$l['id']] as $sn): ?>
+          <label class="flex items-center gap-3 min-h-[44px] text-base font-mono text-ink"><input type="checkbox" name="lines[<?= (int)$l['id'] ?>][serials][]" value="<?= e($sn) ?>" class="h-5 w-5 rounded border-line"><?= e($sn) ?></label>
+          <?php endforeach; ?>
+        </fieldset>
+        <?php endif; ?>
         <?php if ($left): ?>
         <div class="mt-1"><?= bz_check('lines[' . (int)$l['id'] . '][write_off]', 'Damaged: write off') ?></div>
         <?php endif; ?>

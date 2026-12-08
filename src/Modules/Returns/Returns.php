@@ -7,13 +7,13 @@ use Bizlq\Core\Database;
 use Bizlq\Core\Money;
 use Ims\Modules\Day\Day;
 use Ims\Modules\Finance\Ledger;
-use Ims\Modules\Stock\{Qty, Stock};
+use Ims\Modules\Stock\{Qty, Serials, Stock};
 use RuntimeException;
 
 // Returns: cumulative refunds, restock or write-off, under the sale lock.
 final class Returns
 {
-    /** @param list<array{sale_item_id:int, quantity:float|string, write_off?:bool}> $lines */
+    /** @param list<array{sale_item_id:int, quantity:float|string, write_off?:bool, serials?:list<string>}> $lines */
     public static function record(int $tid, int $saleId, array $lines, string $refundMethod, string $reason, string $today, ?int $actorId): array
     {
         $refundMethod = $refundMethod === 'credit_note' ? 'credit_note' : 'cash';
@@ -24,7 +24,7 @@ final class Returns
                 $q = Qty::of($l['quantity'] ?? 0);
                 if ($q <= 0) continue;
                 $id = (int)($l['sale_item_id'] ?? 0);
-                $want[$id] = ['q' => ($want[$id]['q'] ?? 0) + $q, 'write_off' => !empty($l['write_off'])];
+                $want[$id] = ['q' => ($want[$id]['q'] ?? 0) + $q, 'write_off' => !empty($l['write_off']), 'sn' => array_merge($want[$id]['sn'] ?? [], Serials::parse($l['serials'] ?? []))];
             }
             if (!$want) throw new RuntimeException('Select at least one line (with a quantity) to return.');
             $items = Database::fetchAll('SELECT * FROM sale_items WHERE sale_id = ? AND tenant_id = ? AND id IN (' . implode(',', array_fill(0, count($want), '?')) . ')',
@@ -43,6 +43,13 @@ final class Returns
             if ($refundMethod === 'cash' && ($sale['payment_type'] ?? 'cash') === 'credit'
                 && (int)Database::fetchValue("SELECT COALESCE(SUM(total - amount_paid),0) FROM invoices WHERE sale_id = ? AND tenant_id = ? AND status IN ('unpaid','partial')", [$saleId, $tid]) > 0) {
                 throw new RuntimeException('This credit sale is not fully paid yet, so refund it by credit note.');
+            }
+            $snLeft = Serials::returnable($tid, array_keys($want));
+            foreach ($items as $si) {
+                $w = $want[(int)$si['id']];
+                // Serials on record must be named, one per unit.
+                if (!empty($snLeft[(int)$si['id']]) && !$w['sn']) throw new RuntimeException('Choose which serial numbers came back.');
+                if ($w['sn'] && count($w['sn']) !== (int)round(Qty::float($w['q']))) throw new RuntimeException('Choose one serial number for each unit returned.');
             }
             $inclusive = (bool)\Ims\Modules\Settings\SettingsService::valueOf($tid, 'tax.vat_inclusive');
             $prepared = [];
@@ -69,7 +76,7 @@ final class Returns
                 }
                 $restocked = Qty::of($before['rq']) + ($writeOff ? 0 : $q);
                 $cogs = $writeOff ? 0 : Money::ratio((int)$si['line_cogs'], Qty::str($restocked), $soldS) - (int)$before['cogs'];
-                $prepared[] = ['si' => $si, 'q' => $q, 'net' => $net, 'tax' => $tax, 'cogs' => $cogs, 'write_off' => $writeOff];
+                $prepared[] = ['si' => $si, 'q' => $q, 'net' => $net, 'tax' => $tax, 'cogs' => $cogs, 'write_off' => $writeOff, 'sn' => $want[$sid]['sn']];
             }
             $refundNet = array_sum(array_column($prepared, 'net'));
             $refundTax = array_sum(array_column($prepared, 'tax'));
@@ -83,6 +90,7 @@ final class Returns
                 Database::query('INSERT INTO return_lines (tenant_id, return_id, sale_item_id, product_id, quantity, unit_price, unit_cost, line_net, tax_rate, tax_amount, line_cogs, disposition)
                                  VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [$tid, $returnId, (int)$si['id'], (int)$si['product_id'], Qty::str($p['q']), (int)$si['unit_price'], (int)$si['unit_cost'],
                                  $p['net'], $si['tax_rate'], $p['tax'], $p['cogs'], $p['write_off'] ? 'write_off' : 'restock']);
+                if ($p['sn']) Serials::returnItems($tid, (int)$si['id'], $p['sn'], $p['write_off'], $returnId, $actorId);
                 if ($p['write_off']) continue;
                 Stock::post($tid, (int)$si['product_id'], Qty::str($p['q']), 'return', $returnId, "Return #{$returnId} (Sale #{$saleId})", $loc, (int)$si['unit_cost']);
                 if (class_exists('BatchModel') && \BatchModel::isTracked((int)$si['product_id'], $tid)) \BatchModel::restoreForSaleItem((int)$si['id'], Qty::float($p['q']), $tid);

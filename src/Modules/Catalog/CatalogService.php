@@ -11,7 +11,7 @@ use Ims\Modules\Platform\Audit;
 final class CatalogService
 {
     public const SORTS = ['name' => 'p.name', 'category' => 'c.name', 'price' => 'p.selling_price', 'cost' => 'p.cost_price', 'stock' => 'quantity', 'reorder' => 'p.reorder_level'];
-    private const AUDIT_FIELDS = ['name', 'category_id', 'cost_price', 'selling_price', 'unit', 'reorder_level', 'tax_class_id', 'description', 'image_path'];
+    private const AUDIT_FIELDS = ['name', 'category_id', 'cost_price', 'selling_price', 'unit', 'reorder_level', 'tax_class_id', 'description', 'image_path', 'track_serials'];
 
     /** @return array{data:list<array>, pagination:array} */
     public function products(Context $ctx, array $f, int $page, int $perPage = 25): array
@@ -54,7 +54,7 @@ final class CatalogService
     public function product(Context $ctx, int $id): ?array
     {
         $r = Database::fetchOne(
-            "SELECT p.id, p.category_id, p.tax_class_id, p.name, p.sku, p.image_path, p.cost_price, p.selling_price, p.unit, p.reorder_level, p.description,
+            "SELECT p.id, p.category_id, p.tax_class_id, p.name, p.sku, p.image_path, p.cost_price, p.selling_price, p.unit, p.reorder_level, p.description, p.track_serials,
                     COALESCE(c.name, 'Uncategorised') AS category_name, COALESCE(i.quantity, 0) AS quantity
              FROM products p LEFT JOIN categories c ON c.id = p.category_id AND c.tenant_id = p.tenant_id LEFT JOIN inventory i ON i.product_id = p.id
              WHERE p.id = ? AND p.tenant_id = ? AND p.is_deleted = 0", [$id, $ctx->requireBusiness()]);
@@ -96,23 +96,24 @@ final class CatalogService
         if ($errors) return [false, $errors];
         $row = ['category_id' => $catId, 'name' => (string)$form->get('name'), 'cost_price' => (int)$cost, 'selling_price' => (int)$price,
                 'unit' => (string)$form->get('unit'), 'reorder_level' => (int)($form->get('reorder_level') ?? 0), 'description' => $form->get('description'), 'tax_class_id' => $taxClass !== null ? (int)$taxClass : null,
-                'image_path' => $imagePath ?? ($old['image_path'] ?? null)];
+                'image_path' => $imagePath ?? ($old['image_path'] ?? null),
+                'track_serials' => array_key_exists('track_serials', $in) ? (int)!empty($in['track_serials']) : (int)($old['track_serials'] ?? 0)];
         try {
         $newId = Database::transaction(function () use ($ctx, $tid, $id, $old, $row, $imagePath, $form, $ip) {
             // Locked so a delete cannot remove them meanwhile.
             if (!Database::fetchValue('SELECT id FROM categories WHERE id = ? AND tenant_id = ? FOR UPDATE', [$row['category_id'], $tid])) throw new \DomainException('That category was just removed. Choose another.');
             if ($row['tax_class_id'] !== null && !Database::fetchValue('SELECT id FROM tax_classes WHERE id = ? AND tenant_id = ? FOR UPDATE', [$row['tax_class_id'], $tid])) throw new \DomainException('That tax class was just removed. Choose another.');
             if ($id === null) {
-                Database::query('INSERT INTO products (tenant_id, category_id, name, image_path, cost_price, selling_price, unit, reorder_level, description, tax_class_id) VALUES (?,?,?,?,?,?,?,?,?,?)',
-                    [$tid, $row['category_id'], $row['name'], $imagePath, $row['cost_price'], $row['selling_price'], $row['unit'], $row['reorder_level'], $row['description'], $row['tax_class_id']]);
+                Database::query('INSERT INTO products (tenant_id, category_id, name, image_path, cost_price, selling_price, unit, reorder_level, description, tax_class_id, track_serials) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+                    [$tid, $row['category_id'], $row['name'], $imagePath, $row['cost_price'], $row['selling_price'], $row['unit'], $row['reorder_level'], $row['description'], $row['tax_class_id'], $row['track_serials']]);
                 $id = (int)Database::lastInsertId();
                 // Opening stock is posted through the stock ledger.
                 \InventoryModel::postCount($id, (float)($form->get('initial_quantity') ?? 0), 'adjustment', null, 'Initial stock on product creation', $tid);
                 Audit::record($ctx, 'product.create', 'product', $id, null, array_intersect_key($row, array_flip(self::AUDIT_FIELDS)), $ip);
             } else {
-                Database::query('UPDATE products SET category_id = ?, name = ?, cost_price = ?, selling_price = ?, unit = ?, reorder_level = ?, description = ?, tax_class_id = ?'
+                Database::query('UPDATE products SET category_id = ?, name = ?, cost_price = ?, selling_price = ?, unit = ?, reorder_level = ?, description = ?, tax_class_id = ?, track_serials = ?'
                     . ($imagePath !== null ? ', image_path = ?' : '') . ' WHERE id = ? AND tenant_id = ?',
-                    array_merge([$row['category_id'], $row['name'], $row['cost_price'], $row['selling_price'], $row['unit'], $row['reorder_level'], $row['description'], $row['tax_class_id']],
+                    array_merge([$row['category_id'], $row['name'], $row['cost_price'], $row['selling_price'], $row['unit'], $row['reorder_level'], $row['description'], $row['tax_class_id'], $row['track_serials']],
                         $imagePath !== null ? [$imagePath] : [], [$id, $tid]));
                 Audit::record($ctx, 'product.update', 'product', $id, array_intersect_key($old, array_flip(self::AUDIT_FIELDS)), array_intersect_key($row, array_flip(self::AUDIT_FIELDS)), $ip);
             }

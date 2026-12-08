@@ -12,7 +12,8 @@ $filters = '<form method="get" action="' . e($inventoryUrl) . '" class="flex fle
     . bz_select('category', [0 => 'All categories'] + array_column($cats, 'name', 'id'), $listFilters['category'], ['aria-label' => 'Category', 'data-autosubmit' => true, 'class' => 'w-full sm:w-48'])
     . bz_select('status', ['' => 'All stock', 'ok' => 'In stock', 'low' => 'Low', 'out' => 'Out of stock'], $listFilters['status'], ['aria-label' => 'Stock level', 'data-autosubmit' => true, 'class' => 'w-full sm:w-40'])
     . '</form>';
-$actions = bz_button('Export', ['href' => $exportUrl, 'variant' => 'secondary', 'icon' => 'download', 'class' => 'flex-1 sm:flex-none']);
+$actions = ($hasSerials ? bz_button('Find a serial', ['href' => BASE_URL . '/serials.php', 'variant' => 'secondary', 'icon' => 'search', 'class' => 'flex-1 sm:flex-none']) : '')
+    . bz_button('Export', ['href' => $exportUrl, 'variant' => 'secondary', 'icon' => 'download', 'class' => 'flex-1 sm:flex-none']);
 
 $heads = ['Product', 'Category', ['Quantity', 'right']];
 if ($canMoney) { $heads[] = ['Cost price', 'right']; $heads[] = ['Inventory value', 'right']; }
@@ -93,6 +94,9 @@ $heads[] = '';
       <label class="relative"><input type="radio" name="reason" value="found" x-model="adjust.reason" class="peer sr-only"><span class="flex items-center justify-center h-11 px-2 text-sm font-medium text-ink-2 cursor-pointer bg-surface hover:bg-surface-2 peer-checked:bg-primary-soft peer-checked:text-primary-strong peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-primary">Found</span></label>
       <label class="relative"><input type="radio" name="reason" value="correction" x-model="adjust.reason" class="peer sr-only"><span class="flex items-center justify-center h-11 px-2 text-sm font-medium text-ink-2 cursor-pointer bg-surface hover:bg-surface-2 peer-checked:bg-primary-soft peer-checked:text-primary-strong peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-primary">Correction</span></label>
     </div></fieldset>
+    <div x-show="askSerials()" x-cloak>
+      <?= bz_field('Serial numbers (optional)', bz_textarea('serials', '', ['id' => 'adj_sn', 'rows' => 3, 'placeholder' => 'One per line']), ['for' => 'adj_sn', 'hint' => 'Which units left or came back.']) ?>
+    </div>
     <?= bz_field('Note (optional)', bz_input('note', ['id' => 'adj_note', 'maxlength' => 500, 'placeholder' => 'For example: dropped in delivery']), ['for' => 'adj_note']) ?>
   </form>
 <?= bz_sheet_close(bz_button('Save adjustment', ['type' => 'submit', 'size' => 'lg', 'attrs' => 'form="stock-adjust-f" :disabled="cannotSave()"'])) ?>

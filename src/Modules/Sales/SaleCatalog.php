@@ -47,7 +47,7 @@ final class SaleCatalog
         $ids = array_slice(array_values(array_unique(array_filter(array_map('intval', $ids)))), 0, 200);
         if (!$ids) return [];
         $rows = Database::fetchAll(
-            'SELECT p.id, p.name, p.unit, p.sku, p.image_path, p.selling_price, p.cost_price, p.category_id, COALESCE(i.quantity, 0) AS quantity
+            'SELECT p.id, p.name, p.unit, p.sku, p.image_path, p.selling_price, p.cost_price, p.category_id, p.track_serials, COALESCE(i.quantity, 0) AS quantity
                FROM products p LEFT JOIN inventory i ON i.product_id = p.id AND i.tenant_id = p.tenant_id
               WHERE p.tenant_id = ? AND p.is_deleted = 0 AND p.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', array_merge([$tid], $ids));
         return self::shape($tid, $rows, $locationId, $opt);
@@ -57,7 +57,7 @@ final class SaleCatalog
     {
         if ($only) $where[] = 'p.id IN (' . implode(',', array_map('intval', $only)) . ')';
         return Database::fetchAll(
-            'SELECT p.id, p.name, p.unit, p.sku, p.image_path, p.selling_price, p.cost_price, p.category_id, COALESCE(i.quantity, 0) AS quantity
+            'SELECT p.id, p.name, p.unit, p.sku, p.image_path, p.selling_price, p.cost_price, p.category_id, p.track_serials, COALESCE(i.quantity, 0) AS quantity
                FROM products p LEFT JOIN inventory i ON i.product_id = p.id AND i.tenant_id = p.tenant_id
               WHERE ' . implode(' AND ', $where) . ' ORDER BY ' . $order . ' LIMIT ' . max(1, $limit), $args);
     }
@@ -81,6 +81,7 @@ final class SaleCatalog
                 'price' => (int)$r['selling_price'], 'cost' => !empty($opt['money']) ? (int)$r['cost_price'] : 0, 'qty' => $qty,
                 'rate' => !empty($opt['tax']) ? (float)\Ims\Modules\Tax\TaxService::resolve($tid, $pid)['rate'] : 0.0,
                 'uoms' => $uoms[$pid] ?? [],
+                'sn' => (int)$r['track_serials'] === 1,
             ];
         }
         return $out;

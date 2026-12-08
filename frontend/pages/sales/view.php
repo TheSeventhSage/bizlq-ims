@@ -30,7 +30,7 @@ $actions = ob_get_clean();
     <?= bz_table_open($headers) ?>
       <?php foreach ($items as $item): ?>
       <tr>
-        <td class="<?= bz_td_class('', 'title') ?>"><?= e($item['product_name']) ?></td>
+        <td class="<?= bz_td_class('', 'title') ?>"><?= e($item['product_name']) ?><?php if (!empty($serials[(int)$item['id']])): ?><span class="block mt-1 text-sm font-normal font-mono text-ink-3 [overflow-wrap:anywhere]">S/N: <?= e(implode(', ', $serials[(int)$item['id']])) ?></span><?php endif; ?></td>
         <td class="<?= bz_td_class('right', 'sub') ?> text-ink-2">
           <?php if (!empty($item['uom_id']) && $item['uom_quantity'] !== null): ?>
             <?= fmt_qty($item['uom_quantity']) ?> × <?= rtrim(rtrim(number_format((float)$item['uom_factor'], 2), '0'), '.') ?> = <?= fmt_qty($item['quantity']) ?>

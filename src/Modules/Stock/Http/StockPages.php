@@ -6,7 +6,7 @@ namespace Ims\Modules\Stock\Http;
 use Bizlq\Core\Kernel\{Context, Request, Response};
 use Ims\Kernel\Page;
 use Ims\Modules\Day\Day;
-use Ims\Modules\Stock\{Qty, Stock};
+use Ims\Modules\Stock\{Qty, Serials, Stock};
 
 // Stock list, changes, intake, counts, and opening and closing the day.
 final class StockPages
@@ -28,7 +28,7 @@ final class StockPages
             try {
                 if (!\Permission::canUseLocation($loc, $tid)) throw new \RuntimeException('No access to that location.');
                 $q = Stock::onHandAt($tid, \Sanitize::int($this->q($req, 'pid', '0')), $loc);
-                return Response::json(['ok' => true, 'qty' => fmt_qty(Qty::float($q), false)]);
+                return Response::json(['ok' => true, 'qty' => fmt_qty(Qty::float($q), false), 'sn' => Serials::tracked($tid, \Sanitize::int($this->q($req, 'pid', '0')))]);
             } catch (\RuntimeException $e) {
                 return Response::json(['ok' => false, 'error' => $e->getMessage()], 422);
             }
@@ -51,7 +51,8 @@ final class StockPages
         $chipBase = BASE_URL . '/inventory.php' . ($keep ? '?' . http_build_query($keep) : '');
         $baseUrl = BASE_URL . '/inventory.php?' . http_build_query(array_filter(['q' => $listFilters['search'], 'status' => $listFilters['status'], 'category' => $listFilters['category'] ?: null])) . '&';
         $exportUrl = BASE_URL . '/inventory.php?export=csv' . ($keep ? '&' . http_build_query($keep) : '') . ($listFilters['status'] ? '&status=' . $listFilters['status'] : '');
-        return $this->page('stock/inventory_list', compact('listFilters', 'canMoney', 'page', 'result', 'items', 'pg', 'total', 'cats', 'showPurchases', 'keep', 'chipBase', 'baseUrl', 'exportUrl'), 'Stock');
+        $hasSerials = Serials::inUse($tid);
+        return $this->page('stock/inventory_list', compact('listFilters', 'canMoney', 'page', 'result', 'items', 'pg', 'total', 'cats', 'showPurchases', 'keep', 'chipBase', 'baseUrl', 'exportUrl', 'hasSerials'), 'Stock');
     }
 
     private function inventoryCsv(Context $ctx, array $filters, bool $canMoney): Response
@@ -113,8 +114,15 @@ final class StockPages
         if (!\Permission::canUseLocation($loc, $tid)) return $this->to('inventory.php', 'error', 'You do not have access to that location.');
         $note = $note !== '' ? $note : (Stock::REASONS[$reason] ?? 'Adjustment');
         try {
-            $d = \Database::transaction(fn() => Stock::countIfUnchanged($tid, $productId, $count, $seen, $note, $loc, $dir !== 0 ? $reason : null), retry: true);
-            \AuditModel::log('stock.adjust', 'product', $productId, ['quantity' => $seen], ['quantity' => $count, 'delta' => $d, 'reason' => $reason, 'note' => $note, 'location_id' => $loc]);
+            $sn = $dir !== 0 && Serials::tracked($tid, $productId) ? Serials::parse($this->p($req, 'serials')) : [];
+            if ($sn && Qty::of((string)count($sn)) !== abs(Qty::of($count) - Qty::of($seen))) return $this->to('inventory.php', 'error', 'Name one serial number for each unit, or leave the serials empty.');
+            $d = \Database::transaction(function () use ($tid, $productId, $count, $seen, $note, $loc, $dir, $reason, $sn, $ctx) {
+                $d = Stock::countIfUnchanged($tid, $productId, $count, $seen, $note, $loc, $dir !== 0 ? $reason : null);
+                if ($sn && $dir < 0) Serials::remove($tid, $productId, $sn, $ctx->userId, $note);
+                if ($sn && $dir > 0) Serials::receive($tid, $productId, $sn, 'found', null, null, $ctx->userId, $note);
+                return $d;
+            }, retry: true);
+            \AuditModel::log('stock.adjust', 'product', $productId, ['quantity' => $seen], ['quantity' => $count, 'delta' => $d, 'reason' => $reason, 'note' => $note, 'location_id' => $loc, 'serials' => $sn]);
             return $this->to('inventory.php', 'success', $d == 0 ? 'No change: stock already matched.' : 'Stock updated.');
         } catch (\RuntimeException $e) {
             return $this->to('inventory.php', 'error', $e->getMessage());
@@ -164,6 +172,14 @@ final class StockPages
         return $this->page('stock/movements', compact('tid', 'cats', 'cat', 'filters', 'showLoc', 'page', 'result', 'moves', 'pg', 'summary', 'allCount', 'products', 'keep', 'link', 'baseUrl', 'qty', 'typesIn'), 'Stock changes');
     }
 
+    public function serials(Request $req, Context $ctx): Response
+    {
+        $tid = $ctx->requireBusiness();
+        $q = trim(mb_substr($this->q($req, 'q'), 0, Serials::MAX));
+        $found = $q !== '' ? Serials::find($tid, $q) : [];
+        return $this->page('stock/serials', compact('q', 'found'), 'Find a serial');
+    }
+
     public function intake(Request $req, Context $ctx): Response
     {
         if ($this->q($req, 'ajax') === 'scan') {
@@ -171,23 +187,84 @@ final class StockPages
             return Response::json($hit ? [
                 'product_id' => (int)$hit['product_id'], 'name' => $hit['name'], 'unit' => $hit['unit'],
                 'is_batch_tracked' => (bool)$hit['is_batch_tracked'] && $ctx->feature('batches'),
+                'track_serials' => Serials::tracked($ctx->requireBusiness(), (int)$hit['product_id']),
                 // Naira, for the form field.
                 'cost_price' => ((int)$hit['cost_price']) / 100,
-            ] : ['error' => 'No product matches that code.']);
+            ] : ['error' => 'No product has this code yet.', 'unknown' => true]);
         }
         $csrfToken = \CSRF::token();
-        return $this->page('stock/intake', compact('csrfToken'), 'Add new stock');
+        $canCreate = $ctx->can('products.manage');
+        $cats = $canCreate ? \Database::fetchAll('SELECT id, name FROM categories WHERE tenant_id = ? ORDER BY name', [$ctx->requireBusiness()]) : [];
+        return $this->page('stock/intake', compact('csrfToken', 'canCreate', 'cats'), 'Add new stock');
     }
 
     public function receive(Request $req, Context $ctx): Response
     {
+        if ($this->p($req, 'ajax') === 'create') return Response::json($this->createScanned($req, $ctx));
         if ($this->p($req, 'ajax') !== 'receive') return $this->to('stock_intake.php');
         $pid = (int)$this->p($req, 'product_id', '0');
         $product = \ProductModel::find($pid);
         if (!$product) return Response::json(['success' => false, 'error' => 'Product not found.']);
+        if ((int)$product['track_serials'] === 1) return Response::json($this->receiveSerials($req, $ctx, $product) + ['product_name' => $product['name'], 'unit' => $product['unit']]);
         $result = \BatchModel::receiveStock($pid, \Sanitize::decimal($this->p($req, 'quantity', '0')), \Sanitize::string($this->p($req, 'code'), 80) ?: null,
             \Sanitize::date($this->p($req, 'expiry_date')) ?: null, \Sanitize::money($this->p($req, 'unit_cost', '0')));
         return Response::json($result + ['product_name' => $product['name'], 'unit' => $product['unit']]);
+    }
+
+    // An unknown code becomes a product, with its first stock.
+    private function createScanned(Request $req, Context $ctx): array
+    {
+        if (!$ctx->can('products.manage')) return ['success' => false, 'error' => 'You may not add products.'];
+        $tid = $ctx->requireBusiness();
+        $code = trim(\Sanitize::string($this->p($req, 'code'), 64));
+        if ($code === '') return ['success' => false, 'error' => 'Scan or type the code first.'];
+        if (\BarcodeModel::resolve($code, $tid)) return ['success' => false, 'error' => 'That code already belongs to a product. Scan it again.'];
+        $qty = $this->p($req, 'quantity', '0');
+        if (!preg_match('/^\d+(\.\d{1,4})?$/', $qty) || Qty::of($qty) <= 0) return ['success' => false, 'errors' => ['quantity' => 'Type how many came in.']];
+        $in = ['name' => $this->p($req, 'name'), 'category_id' => $this->p($req, 'category_id'), 'selling_price' => $this->p($req, 'selling_price'),
+               'cost_price' => $this->p($req, 'cost_price'), 'unit' => $this->p($req, 'unit') ?: 'pieces', 'initial_quantity' => '0'];
+        try {
+            $r = \Database::transaction(function () use ($ctx, $tid, $in, $code, $qty, $req) {
+                [$ok, $res] = (new \Ims\Modules\Catalog\CatalogService())->saveProduct($ctx, null, $in, null, $req->ip);
+                if (!$ok) throw new \DomainException(json_encode($res));
+                $pid = (int)$res;
+                \Database::query('UPDATE products SET sku = ? WHERE id = ? AND tenant_id = ?', [$code, $pid, $tid]);
+                $cost = (int)\Database::fetchValue('SELECT cost_price FROM products WHERE id = ?', [$pid]);
+                $now = Stock::post($tid, $pid, $qty, 'intake', null, 'Stock intake, new product', null, $cost > 0 ? $cost : null);
+                return ['success' => true, 'product_id' => $pid, 'new_quantity' => $now];
+            });
+        } catch (\DomainException $e) {
+            return ['success' => false, 'errors' => json_decode($e->getMessage(), true) ?: ['name' => 'Could not add this product.']];
+        }
+        \AuditModel::log('stock.intake', 'product', $r['product_id'], null, ['quantity' => $qty, 'new_product' => true, 'code' => $code], $tid);
+        return $r + ['product_name' => (string)$in['name'], 'unit' => (string)$in['unit'], 'quantity' => $qty];
+    }
+
+    // Serial products: the serials set the quantity.
+    private function receiveSerials(Request $req, Context $ctx, array $product): array
+    {
+        $tid = $ctx->requireBusiness();
+        $pid = (int)$product['id'];
+        $batch = $ctx->feature('batches') && (int)$product['is_batch_tracked'] === 1;
+        $code = \Sanitize::string($this->p($req, 'code'), 80);
+        if ($batch && $code === '') return ['success' => false, 'error' => 'A batch code is required for this product.'];
+        try {
+            $sn = Serials::parse($this->p($req, 'serials'));
+            if (!$sn) return ['success' => false, 'error' => 'Add one serial number for each unit.'];
+            $cost = \Sanitize::money($this->p($req, 'unit_cost', '0'));
+            $expiry = \Sanitize::date($this->p($req, 'expiry_date')) ?: null;
+            $qty = \Database::transaction(function () use ($tid, $pid, $sn, $cost, $batch, $code, $expiry, $ctx) {
+                Stock::lock($tid, [$pid]);
+                $ref = $batch ? \BatchModel::addBatch($pid, $code, $expiry, count($sn), $cost, null, $tid) : null;
+                $now = Stock::post($tid, $pid, count($sn), 'intake', $ref, 'Stock intake, ' . count($sn) . ' serial' . (count($sn) === 1 ? '' : 's'), null, $cost > 0 ? $cost : null);
+                Serials::receive($tid, $pid, $sn, 'received', 'intake', $ref, $ctx->userId);
+                return $now;
+            });
+        } catch (\RuntimeException $e) {
+            return ['success' => false, 'error' => $e->getMessage()];
+        }
+        \AuditModel::log('stock.intake', 'product', $pid, null, ['quantity' => count($sn), 'serials' => $sn, 'unit_cost' => $cost], $tid);
+        return ['success' => true, 'new_quantity' => $qty, 'quantity' => count($sn)];
     }
 
     // One location at a time when the business has several.

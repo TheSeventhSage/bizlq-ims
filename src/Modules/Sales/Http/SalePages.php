@@ -7,6 +7,7 @@ use Bizlq\Core\Database;
 use Bizlq\Core\Kernel\{Context, Request, Response};
 use Ims\Kernel\Page;
 use Ims\Modules\Sales\SaleCatalog;
+use Ims\Modules\Stock\Serials;
 
 // Sales: the till, the list, one sale and its receipt.
 final class SalePages
@@ -73,11 +74,12 @@ final class SalePages
                 'discount' => $tax ? \Sanitize::money($item['discount'] ?? 0) : 0,
                 'uom_id' => $uom ? ((int)($item['uom_id'] ?? 0) ?: null) : null,
                 'free' => !empty($req->post['free_items']),
+                'serials' => (string)($item['serials'] ?? ''),
             ];
         }
         if (!$items) return $this->to('sales.php?action=new', 'error', 'Add at least one product to the sale.');
         $method = $this->p($req, 'payment_method', 'cash');
-        $opts = ['idem_key' => \Sanitize::string($this->p($req, 'idem_key'), 64), 'method' => in_array($method, ['cash', 'pos', 'transfer', 'ussd'], true) ? $method : 'cash'];
+        $opts = ['require_serials' => true, 'idem_key' => \Sanitize::string($this->p($req, 'idem_key'), 64), 'method' => in_array($method, ['cash', 'pos', 'transfer', 'ussd'], true) ? $method : 'cash'];
         if ($ctx->feature('customers') && (int)$this->p($req, 'customer_id', '0') > 0) {
             $opts['customer_id'] = (int)$this->p($req, 'customer_id');
             $opts['credit'] = $this->p($req, 'payment_type', 'cash') === 'credit';
@@ -107,10 +109,13 @@ final class SalePages
             return Response::json($p ? ['id' => $p['id'], 'name' => $p['name'], 'unit' => $p['unit'], 'selling_price' => $p['selling_price'],
                 'cost_price' => $canMoney ? $p['cost_price'] : null, 'quantity' => $p['quantity']] : ['error' => 'Not found']);
         }
-        if ($ajax === 'scan' && $ctx->feature('barcodes')) {
-            $hit = \BarcodeModel::resolve($this->q($req, 'code'));
-            return Response::json($hit ? ['product_id' => (int)$hit['product_id'], 'uom_id' => $hit['uom_id'] ? (int)$hit['uom_id'] : null] : ['error' => 'No product matches that code.']);
+        if ($ajax === 'scan') {
+            $hit = $ctx->feature('barcodes') ? \BarcodeModel::resolve($this->q($req, 'code')) : null;
+            if ($hit) return Response::json(['product_id' => (int)$hit['product_id'], 'uom_id' => $hit['uom_id'] ? (int)$hit['uom_id'] : null]);
+            $unit = Serials::lookupInStock($tid, $this->q($req, 'code'));
+            return Response::json($unit ? ['product_id' => $unit['product_id'], 'uom_id' => null, 'serial' => $unit['serial']] : ['error' => 'No product matches that code.']);
         }
+        if ($ajax === 'serials') return Response::json(['serials' => Serials::inStock($tid, (int)$this->q($req, 'pid', '0'))]);
         if ($ajax !== 'search' && $ajax !== 'items') return Response::json(['error' => 'Unknown lookup.'], 404);
         $loc = null;
         if ($ctx->feature('locations') && (int)$this->q($req, 'loc', '0') > 0) {
@@ -176,7 +181,8 @@ final class SalePages
         $payLabel = doc_pay_label($sale);
         $crmOn = \Crm::tenantEnabled();
         $canMoney = $ctx->can('financials.view');
-        return $this->page('sales/view', compact('sale', 'items', 'summary', 'back', 'saleCustomer', 'saleInvoice', 'canVoid', 'canRefund', 'payLabel', 'crmOn', 'canMoney'), 'Sale Details');
+        $serials = Serials::forSaleItems($tid, array_column($items, 'id'));
+        return $this->page('sales/view', compact('sale', 'items', 'summary', 'back', 'saleCustomer', 'saleInvoice', 'canVoid', 'canRefund', 'payLabel', 'crmOn', 'canMoney', 'serials'), 'Sale Details');
     }
 
     // A printable receipt, outside the app shell.
@@ -187,7 +193,7 @@ final class SalePages
         $business = ($ctx->business['business_name'] ?? '') ?: 'BIZLQ';
         require_once FRONTEND_PATH . '/partials/document.php';
         $brand = \Ims\Modules\Settings\Branding::for($tid);
-        [$docItems, $totals] = doc_sale_figures($sale, $items);
+        [$docItems, $totals] = doc_sale_figures($sale, $items, Serials::forSaleItems($tid, array_column($items, 'id')));
         $body = doc_render([
             'kind' => 'Receipt', 'number' => 'Sale #' . $sale['id'], 'business' => $business,
             'logo' => $brand['logo'] ? BASE_URL . '/' . $brand['logo'] : null, 'color' => $brand['color'], 'powered' => $brand['powered'],

@@ -134,6 +134,7 @@ final class ImsApp extends App
         $r->get('/inventory.php', [$stk, 'inventory'])->ability('stock.view');
         $r->post('/inventory.php', [$stk, 'adjust'])->ability('stock.adjust');
         $r->get('/movements.php', [$stk, 'movements'])->ability('stock.view');
+        $r->get('/serials.php', [$stk, 'serials'])->ability('stock.view');
         $r->get('/stock_intake.php', [$stk, 'intake'])->ability('stock.receive');
         $r->post('/stock_intake.php', [$stk, 'receive'])->ability('stock.receive');
         $r->get('/cycle_count.php', [$stk, 'count'])->ability('stock.count');

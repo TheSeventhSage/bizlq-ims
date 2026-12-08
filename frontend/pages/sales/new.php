@@ -1,7 +1,7 @@
 <?php
 // New sale: pick products, check the total, record it.
 $cfg = [
-    'search' => BASE_URL . '/sales.php?ajax=search', 'scan' => $scanEnabled ? BASE_URL . '/sales.php?ajax=scan' : null,
+    'search' => BASE_URL . '/sales.php?ajax=search', 'scan' => BASE_URL . '/sales.php?ajax=scan', 'serials' => BASE_URL . '/sales.php?ajax=serials',
     'tax' => $taxEnabled, 'uom' => $uomEnabled, 'vatInclusive' => $vatInclusive, 'cust' => $custEnabled,
     'key' => $cartKey, 'confirm' => !$skipPreview,
 ];

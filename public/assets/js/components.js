@@ -3,10 +3,10 @@ document.addEventListener('alpine:init', function () {
   // Inventory page: the "Adjust stock" modal.
   Alpine.data('inventoryAdjust', function () {
     return {
-      adjust: { open: false, id: null, name: '', current: '', qty: '', loc: '', loading: false, reason: '' },
+      adjust: { open: false, id: null, name: '', current: '', qty: '', loc: '', loading: false, reason: '', sn: false },
       openAdjust: function (id, name, current) {
         var loc = this.$root.querySelector('select[name="location_id"]');
-        this.adjust = { open: true, id: id, name: name, current: current, qty: current, loc: loc ? loc.value : '', loading: false, reason: '' };
+        this.adjust = { open: true, id: id, name: name, current: current, qty: current, loc: loc ? loc.value : '', loading: false, reason: '', sn: false };
         this.loadStock();
       },
       loadStock: function () {
@@ -17,7 +17,7 @@ document.addEventListener('alpine:init', function () {
           .then(function (d) {
             if (ticket !== self.ticket) return;
             if (!d.ok) { if (window.bizz) window.bizz.error(d.error || 'Could not load the stock.'); return; }
-            a.current = d.qty; a.qty = d.qty;
+            a.current = d.qty; a.qty = d.qty; a.sn = !!d.sn;
             self.$nextTick(function () { if (self.$refs.adjQty) self.$refs.adjQty.select(); });
           })
           .catch(function () { if (window.bizz) window.bizz.error('No connection. Try again.'); })
@@ -30,6 +30,7 @@ document.addEventListener('alpine:init', function () {
       noChange: function () { return this.adjust.loading || this.change() === 0; },
       isLoss: function () { return this.change() < 0; },
       isGain: function () { return this.change() > 0; },
+      askSerials: function () { return this.adjust.sn && this.change() !== 0; },
       cannotSave: function () {
         var r = this.adjust.reason, ok = this.isLoss() ? ['damaged', 'expired', 'missing', 'correction'] : ['found', 'correction'];
         return this.noChange() || ok.indexOf(r) < 0;

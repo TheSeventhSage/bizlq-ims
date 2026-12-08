@@ -696,3 +696,11 @@ What was wrong: date filters wrote `DATE(created_at) >= ?`, which cannot use the
 - **Built on the kernel:** `Ims\Modules\Reports\Holding` and `Costing::value` in the Stock module; no banned calls.
 - **Evidence:** new gate `holding_scenarios.php` 23/23; full suite 2,324 of 2,324, dev database untouched. Checked by screenshot at 360px and 1366px.
 - **Known limit:** losses recorded before this change have no cost, so the first periods under-report them.
+
+## Serial numbers, stock-in for new products, menu (2026-12-08)
+
+- **Confirm dialog fixed.** Its styles had been dropped from `tailwind.css` in a72a7cc, so every in-app confirm showed as plain text. Restored, with 48px buttons and a bottom sheet on phones; the CSP gate now checks that every class `ui.js` builds is styled.
+- **Serial numbers** (migration 060, `Ims\Modules\Stock\Serials`). A product can track serials (product form, More options). Stock-in takes one serial per unit; the till asks for each unit's serial, and scanning a serial finds the product; a serial already sold is refused with its sale. Receipts and the sale page print the serials. Returns tick the serials that came back; voids put them back; the adjust sheet can name lost or found units. `/serials.php` (Stock page, "Find a serial") shows a unit's status and history with the sale and customer. Stock from before tracking sells by typing its serial and is marked "Not received on record". Online orders and the API still sell without serials.
+- **Stock-in adds new products.** A code that matches nothing offers "Add it as a new product": name, category, prices and quantity, saved with the code as its SKU and the stock as an intake. Needs `products.manage`.
+- **Menu.** A "Products and Stock" section holds Stock, Add new stock, Products and Categories; Refunds, Expenses and the day pages join Home and Sales at the top; Count the till moved under More.
+- **Evidence:** new gate `serials_scenarios.php` 34/34; screenshots at 360px of the till, stock-in, the new-product form and the serial lookup.

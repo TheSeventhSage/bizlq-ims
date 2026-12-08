@@ -252,6 +252,13 @@ class SaleModel
                         "Insufficient stock for {$product['name']}{$where}. Available: {$available} {$product['unit']}."
                     );
                 }
+                $item['sn'] = [];
+                if (!empty($product['track_serials']) && (!empty($opts['require_serials']) || !empty($item['serials']))) {
+                    // One serial per unit; the till always sends them.
+                    if ($uomId) throw new RuntimeException("Sell {$product['name']} in {$product['unit']}, one serial number each.");
+                    $item['sn'] = \Ims\Modules\Stock\Serials::parse($item['serials'] ?? []);
+                    if (count($item['sn']) != $baseQty) throw new RuntimeException("{$product['name']} needs one serial number for each unit sold ({$baseQty}).");
+                }
 
                 $item['unit_cost']  = (int)$product['cost_price'];         // kobo, always per BASE unit
                 $item['unit_price'] = isset($item['unit_price']) ? (int)$item['unit_price'] : (int)$product['selling_price'];
@@ -372,6 +379,7 @@ class SaleModel
                     ]
                 );
                 $saleItemId = (int)Database::lastInsertId();
+                if ($item['sn']) \Ims\Modules\Stock\Serials::sell($tenantId, (int)$item['product_id'], $saleId, $saleItemId, $item['sn'], null);
 
                 // Deduct inventory + log movement via the append-only, row-locking
                 // primitive (FR-RECON-05/08). Its FOR UPDATE lock is the real oversell
@@ -522,6 +530,7 @@ class SaleModel
             if (class_exists('BatchModel')) {
                 BatchModel::restoreForSale($saleId, $tenantId);
             }
+            \Ims\Modules\Stock\Serials::voidSale($tenantId, $saleId, null);
             // FR-CUST: void the sale's receivable too (refuses if it already has payments -
             // that path needs a return/credit note, Phase 6). No-op for a cash/SMB sale.
             if (class_exists('InvoiceModel')) {

@@ -7,7 +7,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var search = $('sale-search'), list = $('sale-list'), status = $('sale-status');
   var linesEl = $('cart-lines'), totalsEl = $('cart-totals'), submit = $('sale-submit');
-  var cart = [], shown = [], cat = 0, ticket = 0, timer = null, open = -1;
+  var cart = [], shown = [], cat = 0, ticket = 0, timer = null, open = -1, snCache = {};
 
   // Integer kobo, rounded once, half away from zero.
   var K = {
@@ -49,7 +49,7 @@
 
   function save() {
     try {
-      sessionStorage.setItem(cfg.key, JSON.stringify(cart.map(function (l) { return { id: l.p.id, qty: l.qty, price: l.price, disc: l.disc, uom: l.uom }; })));
+      sessionStorage.setItem(cfg.key, JSON.stringify(cart.map(function (l) { return { id: l.p.id, qty: l.qty, price: l.price, disc: l.disc, uom: l.uom, sn: l.sn }; })));
     } catch (e) {}
   }
 
@@ -63,7 +63,9 @@
       saved.forEach(function (s) {
         var p = byId[s.id]; if (!p) return;
         var u = (p.uoms || []).filter(function (x) { return String(x.id) === String(s.uom); })[0];
-        cart.push({ p: p, qty: s.qty, price: s.price, disc: s.disc || 0, uom: u ? String(u.id) : '', factor: u ? u.factor : 1 });
+        var sn = p.sn ? (s.sn || []) : null;
+        cart.push({ p: p, qty: sn ? sn.length : s.qty, price: s.price, disc: s.disc || 0, uom: u ? String(u.id) : '', factor: u ? u.factor : 1, sn: sn });
+        if (sn) serialsFor(p.id);
       });
       renderCart(); renderList();
     }).catch(function () {});
@@ -110,12 +112,50 @@
     }).join('');
   }
 
+  // Serial lines: quantity is the number of serials.
+  function serialsFor(pid) {
+    if (snCache[pid] || !cfg.serials) return;
+    snCache[pid] = [];
+    get(cfg.serials + '&pid=' + pid).then(function (d) { snCache[pid] = d.serials || []; renderCart(); }).catch(function () {});
+  }
+  function focusSerial(l) {
+    var el = linesEl.querySelector('[data-sn-input="' + cart.indexOf(l) + '"]');
+    if (el) el.focus();
+  }
+  function addSerial(l, raw) {
+    var v = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (!v) return false;
+    if (l.sn.some(function (x) { return x.toUpperCase() === v.toUpperCase(); })) { toast(v + ' is already on this sale.', 'warning'); return false; }
+    l.sn.push(v); l.qty = l.sn.length;
+    if (l.qty > l.p.qty) toast('Only ' + qtyText(l.p.qty) + ' of ' + l.p.name + ' in stock.', 'warning');
+    renderCart(); renderList(); focusSerial(l);
+    return true;
+  }
+
   function add(p) {
     var line = inCart(p.id);
+    if (p.sn) {
+      if (!line) { cart.push(line = { p: p, qty: 0, price: p.price, disc: 0, uom: '', factor: 1, sn: [] }); serialsFor(p.id); }
+      renderCart(); renderList(); openCart(window.innerWidth < 1024); focusSerial(line);
+      return;
+    }
     if (line) line.qty = Math.round((line.qty + 1) * 10000) / 10000;
     else cart.push(line = { p: p, qty: 1, price: p.price, disc: 0, uom: '', factor: 1 });
     if (line.qty * line.factor > p.qty) toast('Only ' + qtyText(p.qty) + ' ' + p.unit + ' of ' + p.name + ' in stock.', 'warning');
     renderCart(); renderList();
+  }
+
+  function serialHtml(l, i) {
+    var have = l.sn.map(function (x) { return x.toUpperCase(); });
+    var opts = (snCache[l.p.id] || []).filter(function (x) { return have.indexOf(x.toUpperCase()) < 0; });
+    return '<div class="pb-3"><div class="flex gap-2">' +
+      '<input type="text" data-sn-input="' + i + '" list="sn-opts-' + i + '" autocomplete="off" maxlength="80" placeholder="Scan or type serial" aria-label="Serial number for ' + esc(l.p.name) + '" class="flex-1 min-w-0 h-11 px-3 rounded-lg border border-line bg-surface text-base font-mono">' +
+      '<button type="button" data-sn-add="' + i + '" class="h-11 px-4 rounded-lg border border-line text-base font-semibold text-ink hover:bg-surface-2">Add</button></div>' +
+      '<datalist id="sn-opts-' + i + '">' + opts.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>' +
+      (l.sn.length ? '<ul class="mt-2 flex flex-wrap gap-2">' + l.sn.map(function (x, j) {
+        return '<li class="inline-flex items-center h-11 pl-3 rounded-lg bg-surface-2 text-sm font-mono text-ink">' + esc(x) +
+          '<button type="button" data-sn-rm="' + i + ':' + j + '" class="w-11 h-11 text-lg text-ink-3 hover:text-danger-fg" aria-label="Remove serial ' + esc(x) + '">×</button></li>';
+      }).join('') + '</ul>' : '<p class="mt-2 text-sm text-warning-fg">Add one serial number per unit.</p>') + '</div>';
   }
 
   function lineHtml(l, i) {
@@ -123,18 +163,19 @@
     var bin = '<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
     var head = '<div class="flex items-start gap-3 pt-3"><span class="flex-1 min-w-0 text-base font-semibold text-ink [overflow-wrap:anywhere]">' + esc(l.p.name) + '</span>' +
       '<span class="text-base font-semibold text-ink tabular-nums" data-total="' + i + '"></span></div>' +
-      '<div class="flex items-center gap-2 pt-2 pb-3"><div class="inline-flex items-center rounded-lg border border-line">' +
+      '<div class="flex items-center gap-2 pt-2 pb-3">' + (l.sn ? '<span class="text-sm text-ink-2 tabular-nums">' + l.sn.length + '</span>' : '<div class="inline-flex items-center rounded-lg border border-line">' +
       '<button type="button" data-step="-1" data-i="' + i + '" class="w-11 h-11 text-lg text-ink-2 hover:bg-surface-2 rounded-l-lg" aria-label="One less">−</button>' +
       '<input type="number" inputmode="decimal" step="0.0001" min="0.0001" value="' + qtyText(l.qty) + '" data-qty="' + i + '" aria-label="Quantity" class="w-12 h-11 text-center text-base font-semibold border-0 bg-transparent">' +
-      '<button type="button" data-step="1" data-i="' + i + '" class="w-11 h-11 text-lg text-ink-2 hover:bg-surface-2 rounded-r-lg" aria-label="One more">+</button></div>' +
+      '<button type="button" data-step="1" data-i="' + i + '" class="w-11 h-11 text-lg text-ink-2 hover:bg-surface-2 rounded-r-lg" aria-label="One more">+</button></div>') +
       '<span class="text-sm text-ink-3 tabular-nums" data-unit="' + i + '">× ' + K.fmt(l.price) + '</span>' +
       '<button type="button" data-open="' + i + '" aria-expanded="' + edit + '" class="ml-auto min-h-[44px] px-2 text-sm font-semibold text-primary-strong hover:underline">' + (edit ? 'Done' : 'Edit') + '</button>' +
       '<button type="button" data-rm="' + i + '" class="inline-flex items-center justify-center w-11 h-11 rounded-lg text-ink-2 hover:bg-danger-bg hover:text-danger-fg" aria-label="Remove">' + bin + '</button></div>';
+    if (l.sn) head += serialHtml(l, i);
     if (!edit) return '<li>' + head + '</li>';
     return '<li>' + head + '<div class="pb-4 space-y-3">' +
       '<label class="block text-sm text-ink-3">Price (₦)<input type="number" step="0.01" min="0" value="' + K.input(l.price) + '" data-price="' + i + '" class="mt-1 ' + inp + '"></label>' +
       (cfg.tax ? '<label class="block text-sm text-ink-3">Discount (₦)<input type="number" step="0.01" min="0" value="' + K.input(l.disc) + '" data-disc="' + i + '" class="mt-1 ' + inp + '"></label>' : '') +
-      (uoms ? '<label class="block text-sm text-ink-3">Unit<select data-uom="' + i + '" class="mt-1 ' + inp + '"><option value="">' + esc(l.p.unit) + '</option>' +
+      (uoms && !l.sn ? '<label class="block text-sm text-ink-3">Unit<select data-uom="' + i + '" class="mt-1 ' + inp + '"><option value="">' + esc(l.p.unit) + '</option>' +
         l.p.uoms.map(function (u) { return '<option value="' + u.id + '"' + (String(u.id) === String(l.uom) ? ' selected' : '') + '>' + esc(u.name) + ' (×' + u.factor + ')</option>'; }).join('') + '</select></label>' : '') +
       '</div></li>';
   }
@@ -204,6 +245,7 @@
       if (!d.product_id) return false;
       return get(itemsUrl([d.product_id])).then(function (r) {
         var p = (r.items || [])[0]; if (!p) return false;
+        if (d.serial && p.sn) { add(p); addSerial(inCart(p.id), d.serial); toast(p.name + ' added.', 'success'); return true; }
         add(p);
         var l = inCart(p.id), u = (p.uoms || []).filter(function (x) { return x.id === d.uom_id; })[0];
         if (l && u) { l.uom = String(u.id); l.factor = u.factor; l.price = K.mulQty(p.price, u.factor); renderCart(); }
@@ -223,7 +265,7 @@
       if (!ok && shown.length === 1) { add(shown[0]); ok = true; }
       if (ok) { search.value = ''; load(); }
     };
-    if (cfg.scan) scan(code).then(done); else done(false);
+    scan(code).then(done);
   });
 
   var catSel = $('sale-cat');
@@ -233,6 +275,7 @@
     var b = e.target.closest('[data-pick]'); if (b) { add(shown[+b.getAttribute('data-pick')]); return; }
     var less = e.target.closest('[data-less]'), l = less && inCart(shown[+less.getAttribute('data-less')].id);
     if (!l) return;
+    if (l.sn) { l.sn.pop(); l.qty = l.sn.length; if (!l.qty) { cart.splice(cart.indexOf(l), 1); open = -1; } renderCart(); renderList(); return; }
     var q = Math.round((l.qty - 1) * 10000) / 10000;
     if (q <= 0) { cart.splice(cart.indexOf(l), 1); open = -1; } else l.qty = q;
     renderCart(); renderList();
@@ -240,6 +283,9 @@
 
   linesEl.addEventListener('click', function (e) {
     var op = e.target.closest('[data-open]'), rm = e.target.closest('[data-rm]'), st = e.target.closest('[data-step]');
+    var sa = e.target.closest('[data-sn-add]'), sr = e.target.closest('[data-sn-rm]');
+    if (sa) { var si = +sa.getAttribute('data-sn-add'), inp = linesEl.querySelector('[data-sn-input="' + si + '"]'); if (inp) addSerial(cart[si], inp.value); return; }
+    if (sr) { var ij = sr.getAttribute('data-sn-rm').split(':'), sl = cart[+ij[0]]; sl.sn.splice(+ij[1], 1); sl.qty = sl.sn.length; renderCart(); renderList(); focusSerial(sl); return; }
     if (op) { var i = +op.getAttribute('data-open'); open = open === i ? -1 : i; renderCart(); return; }
     if (rm) { cart.splice(+rm.getAttribute('data-rm'), 1); open = -1; renderCart(); renderList(); }
     if (st) {
@@ -248,6 +294,10 @@
       if (q <= 0) { cart.splice(k, 1); open = -1; } else l.qty = q;
       renderCart(); renderList();
     }
+  });
+  linesEl.addEventListener('keydown', function (e) {
+    var t = e.target;
+    if (e.key === 'Enter' && t.hasAttribute('data-sn-input')) { e.preventDefault(); addSerial(cart[+t.getAttribute('data-sn-input')], t.value); }
   });
   linesEl.addEventListener('input', function (e) {
     var t = e.target, i;
@@ -343,7 +393,7 @@
   if (!okBtn || !backBtn) dlg = null;
   function askConfirm(due) {
     $('confirm-lines').innerHTML = cart.map(function (l) {
-      return '<li class="flex justify-between gap-3 py-2"><span class="min-w-0 truncate">' + esc(qtyText(l.qty)) + ' × ' + esc(l.p.name) + '</span><span class="tabular-nums">' + K.fmt(Math.max(K.mulQty(l.price, l.qty) - l.disc, 0)) + '</span></li>';
+      return '<li class="flex justify-between gap-3 py-2"><span class="min-w-0"><span class="block truncate">' + esc(qtyText(l.qty)) + ' × ' + esc(l.p.name) + '</span>' + (l.sn ? '<span class="block text-sm text-ink-3 font-mono [overflow-wrap:anywhere]">' + esc(l.sn.join(', ')) + '</span>' : '') + '</span><span class="tabular-nums">' + K.fmt(Math.max(K.mulQty(l.price, l.qty) - l.disc, 0)) + '</span></li>';
     }).join('');
     $('confirm-total').textContent = submit.textContent.replace(/^Record sale · /, '');
     var m = form.querySelector('[name="payment_method"]:checked'), who = $('cust-link').textContent;
@@ -366,12 +416,12 @@
 
   form.addEventListener('submit', function (e) {
     var bad = cart.filter(function (l) { return !(l.qty > 0); })[0];
-    if (!cart.length || bad) { e.preventDefault(); toast(bad ? 'Each item needs a quantity above 0.' : 'Add at least one product.', 'warning'); return; }
+    if (!cart.length || bad) { e.preventDefault(); toast(!bad ? 'Add at least one product.' : (bad.sn ? 'Add the serial number for ' + bad.p.name + '.' : 'Each item needs a quantity above 0.'), 'warning'); if (bad && bad.sn) { openCart(window.innerWidth < 1024); focusSerial(bad); } return; }
     if (credit && credit.checked && custSel && !custSel.value) { e.preventDefault(); toast('Pick the account customer for a credit sale.', 'warning'); $('cust-box').hidden = false; return; }
     var html = '';
     cart.forEach(function (l, i) {
       var f = function (k, v) { return '<input type="hidden" name="items[' + i + '][' + k + ']" value="' + esc(v) + '">'; };
-      html += f('product_id', l.p.id) + f('quantity', qtyText(l.qty)) + f('unit_price', K.input(l.price)) + (cfg.tax ? f('discount', K.input(l.disc)) : '') + (l.uom ? f('uom_id', l.uom) : '');
+      html += f('product_id', l.p.id) + f('quantity', qtyText(l.qty)) + f('unit_price', K.input(l.price)) + (cfg.tax ? f('discount', K.input(l.disc)) : '') + (l.uom ? f('uom_id', l.uom) : '') + (l.sn ? f('serials', l.sn.join('\n')) : '');
     });
     $('sale-lines-out').innerHTML = html;
     if (cfg.confirm && dlg && !confirmed) { e.preventDefault(); askConfirm(); return; }
